@@ -71,7 +71,7 @@ model:
       massFlowRate: 3.0
       totalTemperature: 480.0
   - id: Junction_1
-    type: Junction
+    type: IdealMixer
     attributes:
       label: mix-plenum
       index: 2

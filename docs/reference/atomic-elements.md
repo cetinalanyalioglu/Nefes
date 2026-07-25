@@ -347,6 +347,20 @@ inertance is **not** a manifold parameter — model it as an explicit neck `duct
 | `static_pressure` | — | tie a common static pressure (mutually exclusive with `recovery` / `K`; low-Mach only) | — | `False` |
 | `volume` | $V$ | chamber volume (plenum compliance) | m³ | `0.0`, $\ge 0$ |
 
+### `lossless_splitter(volume=0.0)` and `ideal_mixer(volume=0.0)`
+Two settings of the junction, under the name of what each does; both take the chamber `volume` and
+nothing else, since the name fixes the closure.
+
+| Factory | Is | Use it for |
+| --- | --- | --- |
+| `lossless_splitter()` | `junction(K=0.0)` | a distribution plenum: every branch leaves at the feed's own total pressure, exactly and with no smoothing floor, so the split is isentropic and set entirely by the branch resistances downstream |
+| `ideal_mixer()` | `junction(recovery=1.0)` | a merge that generates the least entropy the second law allows: each inflow gives up only its excess over the weakest feed. Adds no flow resistance of its own, so the network must pin every inflow |
+
+They build the same element the general factory does — the same residual, parameters, and
+addresses (`node.K`, `node.recovery`, `node.volume`) — and a model written back to the UI format
+returns as the node it was placed with. Edit the setting away (a loss coefficient on a mixer, a
+recovery on a splitter) and it is a plain junction again, in the model and in the saved file.
+
 ### `forced_splitter(fractions)`
 One inflow (port 0) split into $N$ outflows at **prescribed mass fractions**:
 

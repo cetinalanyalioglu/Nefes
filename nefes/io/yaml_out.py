@@ -1164,6 +1164,28 @@ def _manifold_attrs(fp):
     return out
 
 
+# Junction settings a named factory stands for (``cat.lossless_splitter`` / ``cat.ideal_mixer``),
+# and the test that the spec still holds that setting.  The name is kept only while it remains
+# true: give a mixer a loss coefficient and it serializes as the general Junction instead.
+_JUNCTION_ALIASES = {
+    "LosslessSplitter": lambda attrs: attrs.get("K") == 0.0,
+    "IdealMixer": lambda attrs: not {"K", "recovery", "staticPressure"} & set(attrs),
+}
+
+
+def _junction_ui(spec):
+    """UI ``(type, attributes)`` for a junction, under the name it was built with.
+
+    The closure is implied by the name of an alias node, so only the chamber ``volume`` travels
+    with it; a general junction carries its closure attributes as usual.
+    """
+    attrs = _manifold_attrs(spec.fparams)
+    alias = getattr(spec, "ui_type", None)
+    if alias in _JUNCTION_ALIASES and _JUNCTION_ALIASES[alias](attrs):
+        return alias, {k: attrs[k] for k in ("volume",) if k in attrs}
+    return "Junction", attrs
+
+
 # Composite kind -> (UI node type, factory-params -> UI attributes).  The factory params are
 # retained on the spec (``CompositeElementSpec.params``), so a composite serializes as the single
 # element the user specified -- never its expanded internals.
@@ -1247,7 +1269,7 @@ def _spec_to_ui(spec):
     if rid == LINEAR_RESISTANCE:
         return "LinearResistance", {"resistance": float(fp[0]), **_length_attrs(fp, 1)}
     if rid == JUNCTION:
-        return "Junction", _manifold_attrs(fp)
+        return _junction_ui(spec)
     if rid == FORCED_SPLITTER:
         # fparams are the N-1 controlled outflow betas, in port order
         return "ForcedSplitter", {"fractions": ", ".join(f"{float(b):g}" for b in fp)}

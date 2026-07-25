@@ -146,7 +146,8 @@ Both formulations become the ordinary Darcy pressure drop at low Mach number, bu
 ## The junction {#sec-elements-junctions-splitters}
 
 A junction is a multi-port node that merges and distributes streams while conserving mass, energy, and species and never manufacturing total pressure.
-A single element serves both roles at any port Mach number: the special cases historically drawn as a distinct static-pressure header, a lossless splitter, and a mixer are recovered as limits of its two closures, discussed below.
+A single element serves both roles at any port Mach number: the special cases drawn elsewhere as a distinct static-pressure header, a lossless splitter, and a mixer are recovered as limits of its two closures, discussed below.
+Two of those limits are common enough to keep their names, as settings of this same element rather than elements of their own: the lossless splitter ($K = 0$) and the ideal mixer ($\sigma = 1$).
 It accepts any number of ports ($n \ge 2$) with the flow direction at each port discovered by the solve, and it supplies one mass balance together with $n-1$ pressure couplings of its remaining ports against port $0$.
 
 The couplings tie every port to a common *effective* total pressure, given as:

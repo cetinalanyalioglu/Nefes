@@ -133,6 +133,10 @@ _UI_NODE_BUILDERS = {
             volume=a.get("volume", 0.0) or 0.0,
         )
     ),
+    # The two named junction settings: the closure follows from the node type, so only the
+    # chamber volume is read (see nefes.elements.catalog.lossless_splitter / ideal_mixer).
+    "LosslessSplitter": lambda a: cat.lossless_splitter(volume=a.get("volume", 0.0) or 0.0),
+    "IdealMixer": lambda a: cat.ideal_mixer(volume=a.get("volume", 0.0) or 0.0),
     "ForcedSplitter": lambda a: cat.forced_splitter(_parse_fractions(a.get("fractions"))),
     # Composite elements: each expands at build time into its atomic recipe (see
     # nefes.elements.catalog); the UI carries only the composite's own parameters.

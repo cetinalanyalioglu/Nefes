@@ -13,7 +13,7 @@
 
 ## To verify
 
-- [ ] Re-run the example notebooks end-to-end after the junction consolidation (acoustics/combustion/flow): the code and saved cases load and solve, but the plots and acoustic sweeps are unverified. The combustor saved-case YAMLs (`rql_combustor`, `can_annular_combustor`, `gas_turbine_large`) still carry node-ID *labels* from the old element names (functional but inconsistent); regenerating them from their notebooks would clean that up.
+- [ ] Read the figures in the example notebooks after the junction consolidation: all 39 execute, every saved case round-trips to an identical mean flow, and the junction closures and their prose have been audited, but the plots and acoustic sweeps have not been looked at.
 
 ## To brainstorm
 

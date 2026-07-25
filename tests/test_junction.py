@@ -11,17 +11,22 @@ feed mean.  Two closures set that loss:
   low Mach ties the incident static pressures equal);
 * per-branch loss coefficients ``K`` from tabulated junction data (see ``test_junction_loss``).
 
+Two named factories stand for one setting each: ``lossless_splitter`` (``K = 0``, the loss-free
+split) and ``ideal_mixer`` (``recovery = 1``, the least-dissipative merge).
+
 These tests pin the guarantees (non-negative entropy production, no manufactured total pressure),
 the recovery limits (recovery lowers the merge entropy toward the minimum; high recovery
 distributes near-isentropically), the well-posedness diagnostic for an under-pinned high-recovery
-merge, the parameter addressing and YAML round-trip, the chamber-volume compliance, and that the
-acoustic operator accepts the element.
+merge, the parameter addressing and YAML round-trip, the chamber-volume compliance, that the
+acoustic operator accepts the element, and that the two named settings build (and serialize back
+as) exactly the junction they name.
 """
 
 import warnings
 
 import numpy as np
 import pytest
+import yaml
 
 import nefes
 from nefes.elements import catalog as cat
@@ -431,3 +436,80 @@ def test_perturbation_operator_builds():
     resp = perturbation_response(sol, np.array([200.0, 600.0]))
     tm = resp.transfer_matrix(2, 3)
     assert np.all(np.isfinite(tm))
+
+
+# -- the two named settings: lossless_splitter and ideal_mixer ------------------
+
+
+def test_named_settings_build_the_junction_they_name():
+    """Each named factory is the junction at one setting: same element, same parameters."""
+    assert cat.lossless_splitter(name="x") == cat.junction(K=0.0, name="x")
+    assert cat.ideal_mixer(name="x") == cat.junction(recovery=1.0, name="x")
+    assert cat.lossless_splitter(volume=3.0e-3, name="x") == cat.junction(K=0.0, volume=3.0e-3, name="x")
+
+
+def test_lossless_splitter_splits_at_constant_total_pressure():
+    """Every branch of the loss-free split leaves at the feed's own total pressure, exactly."""
+    sol = _distribution_network(cat.lossless_splitter()).solve()
+    assert sol.converged
+    pt = sol.field("p_t")
+    assert pt[1] == pytest.approx(pt[0], rel=1e-9)
+    assert pt[2] == pytest.approx(pt[0], rel=1e-9)
+
+
+def test_ideal_mixer_merges_at_the_minimum_entropy_limit():
+    """The named merge is the full-recovery junction: same solve, and the least entropy of the family.
+
+    Its inflows are pinned (prescribed rates), as the resistance-free limit requires.
+    """
+    named = _pinned_merge_network(cat.ideal_mixer()).solve()
+    general = _pinned_merge_network(cat.junction(recovery=1.0)).solve()
+    dumped = _pinned_merge_network(cat.junction(recovery=0.0)).solve()
+    assert named.converged and general.converged and dumped.converged
+    assert np.allclose(named.field("mdot"), general.field("mdot"), rtol=1e-12)
+    s_named = _node_entropy_production(named, in_edges=(0, 1), out_edges=(2,))
+    assert s_named > 0.0  # a merge is irreversible even at the least-dissipative limit
+    assert s_named < _node_entropy_production(dumped, in_edges=(0, 1), out_edges=(2,))
+
+
+def test_named_settings_are_addressable_like_any_junction():
+    """The names change nothing about the parameters: the junction's inventory, unchanged."""
+    net = _distribution_network(cat.lossless_splitter(name="sp"))
+    assert net.get("sp.K") == [0.0]
+    assert net.parameters()["sp.volume"].layer == "perturbation"
+
+
+def test_named_settings_roundtrip_as_their_own_node(tmp_path):
+    """A model saved and reloaded comes back as the node the user placed, with its volume."""
+    net = nefes.Network(
+        _gas(),
+        nodes=[
+            cat.total_pressure_inlet(2.0e5, 300.0),
+            cat.lossless_splitter(name="sp"),
+            cat.loss(2.0),
+            cat.loss(3.0),
+            cat.ideal_mixer(volume=4.0e-3, name="mx"),
+            cat.pressure_outlet(1.5e5),
+        ],
+        edges=[(0, 1, 0.02), (1, 2, 0.01), (1, 3, 0.01), (2, 4, 0.01), (3, 4, 0.01), (4, 5, 0.02)],
+    )
+    path = tmp_path / "case.yaml"
+    nefes.save_case(net, path)
+    types = [n["type"] for n in yaml.safe_load(path.read_text())["model"]["nodes"]]
+    assert "LosslessSplitter" in types and "IdealMixer" in types
+
+    back = nefes.load_case(path)
+    assert [e.ui_type for e in back._elements] == [None, "LosslessSplitter", None, None, "IdealMixer", None]
+    assert back.get("mx.volume") == pytest.approx(4.0e-3)
+    assert np.allclose(net.solve().field("mdot"), back.solve().field("mdot"), rtol=1e-12)
+
+
+def test_a_setting_edited_away_serializes_as_the_general_junction(tmp_path):
+    """The name holds only while the setting does: write a recovery onto the mixer and it is a junction."""
+    net = _merge_network(cat.ideal_mixer(name="mx"))
+    net.set("mx", recovery=0.4)
+    path = tmp_path / "case.yaml"
+    nefes.save_case(net, path)
+    node = next(n for n in yaml.safe_load(path.read_text())["model"]["nodes"] if n["attributes"]["label"] == "mx")
+    assert node["type"] == "Junction"
+    assert node["attributes"]["recovery"] == pytest.approx(0.4)

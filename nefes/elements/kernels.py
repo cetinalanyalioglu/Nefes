@@ -34,7 +34,7 @@ from .ids import (
     WALL,
 )
 
-# Mixer smooth-minimum tuning, as fractions of a port total pressure.  The ideal
+# Junction smooth-minimum tuning, as fractions of a port total pressure.  The ideal
 # (recovery = 1) merge holds the node total pressure at the smallest inflow total pressure;
 # MIX_MIN_SMOOTH is the smoothing width of that minimum (a small under-estimate that keeps the
 # weakest feed feasible), and MIX_MIN_SEED seeds the running minimum above every port so the

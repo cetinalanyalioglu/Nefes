@@ -85,6 +85,11 @@ class ElementSpec:
     # numbers a lone default ("duct" -> "duct-1") but keeps an explicitly chosen name bare.  Set by
     # the factory wrapper, not the user; excluded from equality / repr.
     name_auto: bool = field(default=False, compare=False, repr=False)
+    # UI node type this spec was built as, where a factory is a named setting of a more general
+    # element (``lossless_splitter`` / ``ideal_mixer`` -> a junction).  Kept so a model written back
+    # to the UI format returns as the node the user placed; presentation only, never read by a
+    # kernel, and excluded from equality (two specs with the same physics stay equal).
+    ui_type: Optional[str] = field(default=None, compare=False)
 
 
 def _validate_marker(marker, name):
@@ -847,6 +852,8 @@ def junction(recovery=1.0, K=None, volume=0.0, static_pressure=False, name="junc
 
     See Also
     --------
+    lossless_splitter : this element at ``K = 0``, named for the loss-free split.
+    ideal_mixer : this element at ``recovery = 1``, named for the least-dissipative merge.
     forced_splitter : a flow divider whose branch split is prescribed rather than discovered.
 
     Examples
@@ -859,6 +866,80 @@ def junction(recovery=1.0, K=None, volume=0.0, static_pressure=False, name="junc
     >>> header = cat.junction(static_pressure=True)  # classical common-static-pressure header
     """
     return ElementSpec(JUNCTION, _manifold_block("junction", recovery, K, volume, static_pressure), name)
+
+
+def lossless_splitter(volume=0.0, name="splitter"):
+    """A distribution plenum that splits its feed at constant total pressure: a loss-free node.
+
+    The :func:`junction` at ``K = 0``, under the name of what that setting does: every branch
+    leaves at exactly the feed's total pressure, so the split is isentropic and carries no
+    smoothing floor.  The branch flows are then set entirely by what lies downstream of them, so
+    each branch needs a real resistance (an orifice, a duct, a back pressure) for the split to be
+    determinate.  Any wiring the junction accepts is accepted here; the name records the intent.
+
+    Parameters
+    ----------
+    volume : float, optional
+        Chamber volume [m^3] for the acoustic compliance (default ``0.0``, a lengthless node).
+    name : str, optional
+        Display name.
+
+    Returns
+    -------
+    ElementSpec
+
+    Examples
+    --------
+    >>> import nefes.elements.catalog as cat
+    >>> feed = cat.lossless_splitter()  # one feed into metered branches
+    >>> plenum = cat.lossless_splitter(volume=1.0e-3)  # the same, with a resonating chamber
+
+    See Also
+    --------
+    junction : the general manifold, with the other closures.
+    ideal_mixer : the merge counterpart.
+    forced_splitter : a flow divider whose branch split is prescribed rather than discovered.
+    """
+    spec = junction(K=0.0, volume=volume, name=name)
+    spec.ui_type = "LosslessSplitter"
+    return spec
+
+
+def ideal_mixer(volume=0.0, name="mixer"):
+    """A merge that mixes its feeds with the least entropy the second law allows.
+
+    The :func:`junction` at ``recovery = 1``, under the name of what that setting does: each
+    inflow gives up only its excess total pressure over the weakest feed, so the merged stream
+    leaves at that weakest feed's total pressure and nothing further is dissipated.  The element
+    adds no flow resistance of its own at this limit, so the network must pin every inflow (a
+    prescribed rate or a branch resistance); where the feeds are bare, use
+    :func:`junction` with a lower ``recovery``.
+
+    Parameters
+    ----------
+    volume : float, optional
+        Chamber volume [m^3] for the acoustic compliance (default ``0.0``, a lengthless node).
+    name : str, optional
+        Display name.
+
+    Returns
+    -------
+    ElementSpec
+
+    Examples
+    --------
+    >>> import nefes.elements.catalog as cat
+    >>> mix = cat.ideal_mixer()  # merge metered feeds without spurious loss
+    >>> chamber = cat.ideal_mixer(volume=5.0e-3)  # the same, with a mixing-chamber compliance
+
+    See Also
+    --------
+    junction : the general manifold, with the other closures.
+    lossless_splitter : the split counterpart.
+    """
+    spec = junction(recovery=1.0, volume=volume, name=name)
+    spec.ui_type = "IdealMixer"
+    return spec
 
 
 def forced_splitter(fractions, name="splitter"):

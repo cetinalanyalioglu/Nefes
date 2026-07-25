@@ -16,10 +16,9 @@ model:
     referenceTemperature: 720.0
     referenceMassFlow: 0
   nodes:
-  - id: LosslessSplitter1-1ly
-    type: Junction
+  - id: Junction1-1ly
+    type: LosslessSplitter
     attributes:
-      K: 0.0
       label: sw-split-1
       index: 0
       rightPorts: 2
@@ -91,7 +90,7 @@ model:
       width: 69
       height: 52
       index: 23
-  - id: JunctionStaticP1-69w
+  - id: Junction1-69w
     type: Junction
     attributes:
       recovery: 0.0
@@ -108,10 +107,9 @@ model:
       height: 52
       index: 4
       length: 0.03
-  - id: LosslessSplitter2-tsy
-    type: Junction
+  - id: Junction2-tsy
+    type: LosslessSplitter
     attributes:
-      K: 0.0
       label: dome-split-1
       index: 6
       rightPorts: 2
@@ -142,7 +140,7 @@ model:
       height: 52
       index: 24
       throatArea: 0.002
-  - id: JunctionStaticP2-mp3
+  - id: Junction2-mp3
     type: Junction
     attributes:
       recovery: 0.0
@@ -151,10 +149,9 @@ model:
       leftPorts: 3
       rightPorts: 2
       volume: 0
-  - id: LosslessSplitter3-2ms
-    type: Junction
+  - id: Junction3-2ms
+    type: LosslessSplitter
     attributes:
-      K: 0.0
       label: dome-split-2
       index: 13
       rightPorts: 2
@@ -167,7 +164,7 @@ model:
       height: 52
       index: 58
       length: 0.18
-  - id: JunctionStaticP3-ryk
+  - id: Junction3-ryk
     type: Junction
     attributes:
       recovery: 0.0
@@ -220,10 +217,9 @@ model:
       height: 52
       index: 59
       length: 0.05
-  - id: LosslessSplitter4-35g
-    type: Junction
+  - id: Junction4-35g
+    type: LosslessSplitter
     attributes:
-      K: 0.0
       label: sw-split-2
       index: 44
       rightPorts: 2
@@ -295,7 +291,7 @@ model:
       width: 69
       height: 52
       index: 124
-  - id: JunctionStaticP4-8wu
+  - id: Junction4-8wu
     type: Junction
     attributes:
       recovery: 0.0
@@ -312,10 +308,9 @@ model:
       height: 52
       index: 93
       length: 0.03
-  - id: LosslessSplitter5-t4s
-    type: Junction
+  - id: Junction5-t4s
+    type: LosslessSplitter
     attributes:
-      K: 0.0
       label: dome-split-3
       index: 15
       rightPorts: 2
@@ -346,7 +341,7 @@ model:
       height: 52
       index: 64
       throatArea: 0.002
-  - id: JunctionStaticP5-zjw
+  - id: Junction5-zjw
     type: Junction
     attributes:
       recovery: 0.0
@@ -355,10 +350,9 @@ model:
       leftPorts: 3
       rightPorts: 2
       volume: 0
-  - id: LosslessSplitter6-psb
-    type: Junction
+  - id: Junction6-psb
+    type: LosslessSplitter
     attributes:
-      K: 0.0
       label: dome-split-4
       index: 45
       rightPorts: 2
@@ -371,7 +365,7 @@ model:
       height: 52
       index: 125
       length: 0.18
-  - id: JunctionStaticP6-4jp
+  - id: Junction6-4jp
     type: Junction
     attributes:
       recovery: 0.0
@@ -424,10 +418,9 @@ model:
       height: 52
       index: 126
       length: 0.05
-  - id: LosslessSplitter7-pt7
-    type: Junction
+  - id: Junction7-pt7
+    type: LosslessSplitter
     attributes:
-      K: 0.0
       label: sw-split-3
       index: 46
       rightPorts: 2
@@ -499,7 +492,7 @@ model:
       width: 69
       height: 52
       index: 130
-  - id: JunctionStaticP7-f5z
+  - id: Junction7-f5z
     type: Junction
     attributes:
       recovery: 0.0
@@ -516,10 +509,9 @@ model:
       height: 52
       index: 97
       length: 0.03
-  - id: LosslessSplitter8-vnb
-    type: Junction
+  - id: Junction8-vnb
+    type: LosslessSplitter
     attributes:
-      K: 0.0
       label: dome-split-5
       index: 16
       rightPorts: 2
@@ -550,7 +542,7 @@ model:
       height: 52
       index: 68
       throatArea: 0.002
-  - id: JunctionStaticP8-p3z
+  - id: Junction8-p3z
     type: Junction
     attributes:
       recovery: 0.0
@@ -559,10 +551,9 @@ model:
       leftPorts: 3
       rightPorts: 2
       volume: 0
-  - id: LosslessSplitter9-osh
-    type: Junction
+  - id: Junction9-osh
+    type: LosslessSplitter
     attributes:
-      K: 0.0
       label: dome-split-6
       index: 47
       rightPorts: 2
@@ -575,7 +566,7 @@ model:
       height: 52
       index: 131
       length: 0.18
-  - id: JunctionStaticP9-cr6
+  - id: Junction9-cr6
     type: Junction
     attributes:
       recovery: 0.0
@@ -628,10 +619,9 @@ model:
       height: 52
       index: 132
       length: 0.05
-  - id: LosslessSplitter10-jqr
-    type: Junction
+  - id: Junction10-jqr
+    type: LosslessSplitter
     attributes:
-      K: 0.0
       label: sw-split-4
       index: 48
       rightPorts: 2
@@ -703,7 +693,7 @@ model:
       width: 69
       height: 52
       index: 137
-  - id: JunctionStaticP10-x3k
+  - id: Junction10-x3k
     type: Junction
     attributes:
       recovery: 0.0
@@ -720,10 +710,9 @@ model:
       height: 52
       index: 101
       length: 0.03
-  - id: LosslessSplitter11-pnx
-    type: Junction
+  - id: Junction11-pnx
+    type: LosslessSplitter
     attributes:
-      K: 0.0
       label: dome-split-7
       index: 18
       rightPorts: 2
@@ -754,7 +743,7 @@ model:
       height: 52
       index: 72
       throatArea: 0.002
-  - id: JunctionStaticP11-d9p
+  - id: Junction11-d9p
     type: Junction
     attributes:
       recovery: 0.0
@@ -763,10 +752,9 @@ model:
       leftPorts: 3
       rightPorts: 2
       volume: 0
-  - id: LosslessSplitter12-cyq
-    type: Junction
+  - id: Junction12-cyq
+    type: LosslessSplitter
     attributes:
-      K: 0.0
       label: dome-split-8
       index: 49
       rightPorts: 2
@@ -779,7 +767,7 @@ model:
       height: 52
       index: 138
       length: 0.18
-  - id: JunctionStaticP12-nsk
+  - id: Junction12-nsk
     type: Junction
     attributes:
       recovery: 0.0
@@ -832,10 +820,9 @@ model:
       height: 52
       index: 139
       length: 0.05
-  - id: LosslessSplitter13-4id
-    type: Junction
+  - id: Junction13-4id
+    type: LosslessSplitter
     attributes:
-      K: 0.0
       label: sw-split-5
       index: 50
       rightPorts: 2
@@ -907,7 +894,7 @@ model:
       width: 69
       height: 52
       index: 144
-  - id: JunctionStaticP13-pmk
+  - id: Junction13-pmk
     type: Junction
     attributes:
       recovery: 0.0
@@ -924,10 +911,9 @@ model:
       height: 52
       index: 105
       length: 0.03
-  - id: LosslessSplitter14-2ob
-    type: Junction
+  - id: Junction14-2ob
+    type: LosslessSplitter
     attributes:
-      K: 0.0
       label: dome-split-9
       index: 19
       rightPorts: 2
@@ -958,7 +944,7 @@ model:
       height: 52
       index: 76
       throatArea: 0.002
-  - id: JunctionStaticP14-bg3
+  - id: Junction14-bg3
     type: Junction
     attributes:
       recovery: 0.0
@@ -967,10 +953,9 @@ model:
       leftPorts: 3
       rightPorts: 2
       volume: 0
-  - id: LosslessSplitter15-sb8
-    type: Junction
+  - id: Junction15-sb8
+    type: LosslessSplitter
     attributes:
-      K: 0.0
       label: dome-split-10
       index: 51
       rightPorts: 2
@@ -983,7 +968,7 @@ model:
       height: 52
       index: 145
       length: 0.18
-  - id: JunctionStaticP15-ztt
+  - id: Junction15-ztt
     type: Junction
     attributes:
       recovery: 0.0
@@ -1036,10 +1021,9 @@ model:
       height: 52
       index: 146
       length: 0.05
-  - id: LosslessSplitter16-ngm
-    type: Junction
+  - id: Junction16-ngm
+    type: LosslessSplitter
     attributes:
-      K: 0.0
       label: sw-split-6
       index: 52
       rightPorts: 2
@@ -1111,7 +1095,7 @@ model:
       width: 69
       height: 52
       index: 151
-  - id: JunctionStaticP16-6fd
+  - id: Junction16-6fd
     type: Junction
     attributes:
       recovery: 0.0
@@ -1128,10 +1112,9 @@ model:
       height: 52
       index: 109
       length: 0.03
-  - id: LosslessSplitter17-ljj
-    type: Junction
+  - id: Junction17-ljj
+    type: LosslessSplitter
     attributes:
-      K: 0.0
       label: dome-split-11
       index: 20
       rightPorts: 2
@@ -1162,7 +1145,7 @@ model:
       height: 52
       index: 80
       throatArea: 0.002
-  - id: JunctionStaticP17-cxi
+  - id: Junction17-cxi
     type: Junction
     attributes:
       recovery: 0.0
@@ -1171,10 +1154,9 @@ model:
       leftPorts: 3
       rightPorts: 2
       volume: 0
-  - id: LosslessSplitter18-ek4
-    type: Junction
+  - id: Junction18-ek4
+    type: LosslessSplitter
     attributes:
-      K: 0.0
       label: dome-split-12
       index: 53
       rightPorts: 2
@@ -1187,7 +1169,7 @@ model:
       height: 52
       index: 152
       length: 0.18
-  - id: JunctionStaticP18-ord
+  - id: Junction18-ord
     type: Junction
     attributes:
       recovery: 0.0
@@ -1240,10 +1222,9 @@ model:
       height: 52
       index: 153
       length: 0.05
-  - id: LosslessSplitter19-p2i
-    type: Junction
+  - id: Junction19-p2i
+    type: LosslessSplitter
     attributes:
-      K: 0.0
       label: sw-split-7
       index: 54
       rightPorts: 2
@@ -1315,7 +1296,7 @@ model:
       width: 69
       height: 52
       index: 158
-  - id: JunctionStaticP19-5n7
+  - id: Junction19-5n7
     type: Junction
     attributes:
       recovery: 0.0
@@ -1332,10 +1313,9 @@ model:
       height: 52
       index: 113
       length: 0.03
-  - id: LosslessSplitter20-w5b
-    type: Junction
+  - id: Junction20-w5b
+    type: LosslessSplitter
     attributes:
-      K: 0.0
       label: dome-split-13
       index: 21
       rightPorts: 2
@@ -1366,7 +1346,7 @@ model:
       height: 52
       index: 84
       throatArea: 0.002
-  - id: JunctionStaticP20-1bv
+  - id: Junction20-1bv
     type: Junction
     attributes:
       recovery: 0.0
@@ -1375,10 +1355,9 @@ model:
       leftPorts: 3
       rightPorts: 2
       volume: 0
-  - id: LosslessSplitter21-qw8
-    type: Junction
+  - id: Junction21-qw8
+    type: LosslessSplitter
     attributes:
-      K: 0.0
       label: dome-split-14
       index: 55
       rightPorts: 2
@@ -1391,7 +1370,7 @@ model:
       height: 52
       index: 159
       length: 0.18
-  - id: JunctionStaticP21-uv4
+  - id: Junction21-uv4
     type: Junction
     attributes:
       recovery: 0.0
@@ -1444,10 +1423,9 @@ model:
       height: 52
       index: 160
       length: 0.05
-  - id: LosslessSplitter22-2x5
-    type: Junction
+  - id: Junction22-2x5
+    type: LosslessSplitter
     attributes:
-      K: 0.0
       label: sw-split-8
       index: 56
       rightPorts: 2
@@ -1519,7 +1497,7 @@ model:
       width: 69
       height: 52
       index: 165
-  - id: JunctionStaticP22-vlb
+  - id: Junction22-vlb
     type: Junction
     attributes:
       recovery: 0.0
@@ -1536,10 +1514,9 @@ model:
       height: 52
       index: 117
       length: 0.03
-  - id: LosslessSplitter23-hbl
-    type: Junction
+  - id: Junction23-hbl
+    type: LosslessSplitter
     attributes:
-      K: 0.0
       label: dome-split-15
       index: 22
       rightPorts: 2
@@ -1570,7 +1547,7 @@ model:
       height: 52
       index: 88
       throatArea: 0.002
-  - id: JunctionStaticP23-5e5
+  - id: Junction23-5e5
     type: Junction
     attributes:
       recovery: 0.0
@@ -1579,10 +1556,9 @@ model:
       leftPorts: 3
       rightPorts: 2
       volume: 0
-  - id: LosslessSplitter24-vye
-    type: Junction
+  - id: Junction24-vye
+    type: LosslessSplitter
     attributes:
-      K: 0.0
       label: dome-split-16
       index: 57
       rightPorts: 2
@@ -1595,7 +1571,7 @@ model:
       height: 52
       index: 166
       length: 0.18
-  - id: JunctionStaticP24-krn
+  - id: Junction24-krn
     type: Junction
     attributes:
       recovery: 0.0
@@ -1648,8 +1624,8 @@ model:
       height: 52
       index: 91
       length: 0.05
-  - id: Mixer1-c1h
-    type: Junction
+  - id: Junction1-c1h
+    type: IdealMixer
     attributes:
       label: ngv-collector
       index: 121
@@ -1682,10 +1658,9 @@ model:
       boundaryType: inherit
       impedanceMagnitude: 1
       impedancePhase: 0
-  - id: LosslessSplitter25-9jl
-    type: Junction
+  - id: Junction25-9jl
+    type: LosslessSplitter
     attributes:
-      K: 0.0
       label: plenum
       index: 10
       rightPorts: 9
@@ -1726,20 +1701,20 @@ model:
       impedanceMagnitude: 1
       impedancePhase: 0
   edges:
-  - id: reactflow__edge-LosslessSplitter1-1lyLosslessSplitter1-1ly-port-1-Orifice2-jxiOrifice2-jxi-port-0
-    source: LosslessSplitter1-1ly
+  - id: reactflow__edge-Junction1-1lyJunction1-1ly-port-1-Orifice2-jxiOrifice2-jxi-port-0
+    source: Junction1-1ly
     target: Orifice2-jxi
-    sourceHandle: LosslessSplitter1-1ly-port-1
+    sourceHandle: Junction1-1ly-port-1
     targetHandle: Orifice2-jxi-port-0
     type: flow
     attributes:
       index: 0
       thermoModel: auto
       area: 0.002
-  - id: reactflow__edge-LosslessSplitter1-1lyLosslessSplitter1-1ly-port-2-IsentropicAreaChange2-ahuIsentropicAreaChange2-ahu-port-0
-    source: LosslessSplitter1-1ly
+  - id: reactflow__edge-Junction1-1lyJunction1-1ly-port-2-IsentropicAreaChange2-ahuIsentropicAreaChange2-ahu-port-0
+    source: Junction1-1ly
     target: IsentropicAreaChange2-ahu
-    sourceHandle: LosslessSplitter1-1ly-port-2
+    sourceHandle: Junction1-1ly-port-2
     targetHandle: IsentropicAreaChange2-ahu-port-0
     type: flow
     attributes:
@@ -1786,20 +1761,20 @@ model:
       index: 23
       thermoModel: auto
       area: 0.01
-  - id: reactflow__edge-SuddenAreaChange2-r8rSuddenAreaChange2-r8r-port-1-JunctionStaticP1-69wJunctionStaticP1-69w-port-1
+  - id: reactflow__edge-SuddenAreaChange2-r8rSuddenAreaChange2-r8r-port-1-Junction1-69wJunction1-69w-port-1
     source: SuddenAreaChange2-r8r
-    target: JunctionStaticP1-69w
+    target: Junction1-69w
     sourceHandle: SuddenAreaChange2-r8r-port-1
-    targetHandle: JunctionStaticP1-69w-port-1
+    targetHandle: Junction1-69w-port-1
     type: flow
     attributes:
       index: 10
       thermoModel: auto
       area: 0.01
-  - id: reactflow__edge-JunctionStaticP1-69wJunctionStaticP1-69w-port-2-Duct1-5wzDuct1-5wz-port-0
-    source: JunctionStaticP1-69w
+  - id: reactflow__edge-Junction1-69wJunction1-69w-port-2-Duct1-5wzDuct1-5wz-port-0
+    source: Junction1-69w
     target: Duct1-5wz
-    sourceHandle: JunctionStaticP1-69w-port-2
+    sourceHandle: Junction1-69w-port-2
     targetHandle: Duct1-5wz-port-0
     type: flow
     attributes:
@@ -1816,100 +1791,100 @@ model:
       index: 3
       thermoModel: auto
       area: 0.002
-  - id: reactflow__edge-Duct2-decDuct2-dec-port-1-JunctionStaticP1-69wJunctionStaticP1-69w-port-0
+  - id: reactflow__edge-Duct2-decDuct2-dec-port-1-Junction1-69wJunction1-69w-port-0
     source: Duct2-dec
-    target: JunctionStaticP1-69w
+    target: Junction1-69w
     sourceHandle: Duct2-dec-port-1
-    targetHandle: JunctionStaticP1-69w-port-0
+    targetHandle: Junction1-69w-port-0
     type: flow
     attributes:
       index: 6
       thermoModel: auto
       area: 0.002
-  - id: reactflow__edge-Pipe2-dr4Pipe2-dr4-port-1-LosslessSplitter1-1lyLosslessSplitter1-1ly-port-0
+  - id: reactflow__edge-Pipe2-dr4Pipe2-dr4-port-1-Junction1-1lyJunction1-1ly-port-0
     source: Pipe2-dr4
-    target: LosslessSplitter1-1ly
+    target: Junction1-1ly
     sourceHandle: Pipe2-dr4-port-1
-    targetHandle: LosslessSplitter1-1ly-port-0
+    targetHandle: Junction1-1ly-port-0
     type: flow
     attributes:
       index: 2
       thermoModel: auto
       area: 0.008
-  - id: reactflow__edge-Orifice3-kvnOrifice3-kvn-port-1-JunctionStaticP2-mp3JunctionStaticP2-mp3-port-0
+  - id: reactflow__edge-Orifice3-kvnOrifice3-kvn-port-1-Junction2-mp3Junction2-mp3-port-0
     source: Orifice3-kvn
-    target: JunctionStaticP2-mp3
+    target: Junction2-mp3
     sourceHandle: Orifice3-kvn-port-1
-    targetHandle: JunctionStaticP2-mp3-port-0
+    targetHandle: Junction2-mp3-port-0
     type: flow
     attributes:
       index: 43
       thermoModel: auto
       area: 0.0035
-  - id: reactflow__edge-EquilibriumFlame1-bw7EquilibriumFlame1-bw7-port-1-JunctionStaticP2-mp3JunctionStaticP2-mp3-port-1
+  - id: reactflow__edge-EquilibriumFlame1-bw7EquilibriumFlame1-bw7-port-1-Junction2-mp3Junction2-mp3-port-1
     source: EquilibriumFlame1-bw7
-    target: JunctionStaticP2-mp3
+    target: Junction2-mp3
     sourceHandle: EquilibriumFlame1-bw7-port-1
-    targetHandle: JunctionStaticP2-mp3-port-1
+    targetHandle: Junction2-mp3-port-1
     type: flow
     attributes:
       index: 42
       thermoModel: auto
       area: 0.01
-  - id: reactflow__edge-LosslessSplitter2-tsyLosslessSplitter2-tsy-port-1-Pipe2-dr4Pipe2-dr4-port-0
-    source: LosslessSplitter2-tsy
+  - id: reactflow__edge-Junction2-tsyJunction2-tsy-port-1-Pipe2-dr4Pipe2-dr4-port-0
+    source: Junction2-tsy
     target: Pipe2-dr4
-    sourceHandle: LosslessSplitter2-tsy-port-1
+    sourceHandle: Junction2-tsy-port-1
     targetHandle: Pipe2-dr4-port-0
     type: flow
     attributes:
       index: 5
       thermoModel: auto
       area: 0.008
-  - id: reactflow__edge-LosslessSplitter2-tsyLosslessSplitter2-tsy-port-2-Duct3-gxtDuct3-gxt-port-0
-    source: LosslessSplitter2-tsy
+  - id: reactflow__edge-Junction2-tsyJunction2-tsy-port-2-Duct3-gxtDuct3-gxt-port-0
+    source: Junction2-tsy
     target: Duct3-gxt
-    sourceHandle: LosslessSplitter2-tsy-port-2
+    sourceHandle: Junction2-tsy-port-2
     targetHandle: Duct3-gxt-port-0
     type: flow
     attributes:
       index: 8
       thermoModel: auto
       area: 0.01
-  - id: reactflow__edge-Duct3-gxtDuct3-gxt-port-1-LosslessSplitter3-2msLosslessSplitter3-2ms-port-0
+  - id: reactflow__edge-Duct3-gxtDuct3-gxt-port-1-Junction3-2msJunction3-2ms-port-0
     source: Duct3-gxt
-    target: LosslessSplitter3-2ms
+    target: Junction3-2ms
     sourceHandle: Duct3-gxt-port-1
-    targetHandle: LosslessSplitter3-2ms-port-0
+    targetHandle: Junction3-2ms-port-0
     type: flow
     attributes:
       index: 13
       thermoModel: auto
       area: 0.01
-  - id: reactflow__edge-LosslessSplitter3-2msLosslessSplitter3-2ms-port-1-Orifice3-kvnOrifice3-kvn-port-0
-    source: LosslessSplitter3-2ms
+  - id: reactflow__edge-Junction3-2msJunction3-2ms-port-1-Orifice3-kvnOrifice3-kvn-port-0
+    source: Junction3-2ms
     target: Orifice3-kvn
-    sourceHandle: LosslessSplitter3-2ms-port-1
+    sourceHandle: Junction3-2ms-port-1
     targetHandle: Orifice3-kvn-port-0
     type: flow
     attributes:
       index: 24
       thermoModel: auto
       area: 0.0035
-  - id: reactflow__edge-Duct5-rmcDuct5-rmc-port-1-JunctionStaticP3-rykJunctionStaticP3-ryk-port-0
+  - id: reactflow__edge-Duct5-rmcDuct5-rmc-port-1-Junction3-rykJunction3-ryk-port-0
     source: Duct5-rmc
-    target: JunctionStaticP3-ryk
+    target: Junction3-ryk
     sourceHandle: Duct5-rmc-port-1
-    targetHandle: JunctionStaticP3-ryk-port-0
+    targetHandle: Junction3-ryk-port-0
     type: flow
     attributes:
       index: 91
       thermoModel: auto
       area: 0.012
-  - id: reactflow__edge-LosslessSplitter3-2msLosslessSplitter3-2ms-port-2-Duct6-qklDuct6-qkl-port-0
-    source: LosslessSplitter3-2ms
+  - id: reactflow__edge-Junction3-2msJunction3-2ms-port-2-Duct6-qklDuct6-qkl-port-0
+    source: Junction3-2ms
     target: Duct6-qkl
-    sourceHandle: LosslessSplitter3-2ms-port-2
+    sourceHandle: Junction3-2ms-port-2
     targetHandle: Duct6-qkl-port-0
     type: flow
     attributes:
@@ -1926,41 +1901,41 @@ model:
       index: 44
       thermoModel: auto
       area: 0.0045
-  - id: reactflow__edge-Orifice4-vzwOrifice4-vzw-port-1-JunctionStaticP3-rykJunctionStaticP3-ryk-port-1
+  - id: reactflow__edge-Orifice4-vzwOrifice4-vzw-port-1-Junction3-rykJunction3-ryk-port-1
     source: Orifice4-vzw
-    target: JunctionStaticP3-ryk
+    target: Junction3-ryk
     sourceHandle: Orifice4-vzw-port-1
-    targetHandle: JunctionStaticP3-ryk-port-1
+    targetHandle: Junction3-ryk-port-1
     type: flow
     attributes:
       index: 62
       thermoModel: auto
       area: 0.0045
-  - id: reactflow__edge-JunctionStaticP3-rykJunctionStaticP3-ryk-port-2-IsentropicAreaChange3-u23IsentropicAreaChange3-u23-port-0
-    source: JunctionStaticP3-ryk
+  - id: reactflow__edge-Junction3-rykJunction3-ryk-port-2-IsentropicAreaChange3-u23IsentropicAreaChange3-u23-port-0
+    source: Junction3-ryk
     target: IsentropicAreaChange3-u23
-    sourceHandle: JunctionStaticP3-ryk-port-2
+    sourceHandle: Junction3-ryk-port-2
     targetHandle: IsentropicAreaChange3-u23-port-0
     type: flow
     attributes:
       index: 94
       thermoModel: auto
       area: 0.012
-  - id: reactflow__edge-JunctionStaticP2-mp3JunctionStaticP2-mp3-port-3-Duct5-rmcDuct5-rmc-port-0
-    source: JunctionStaticP2-mp3
+  - id: reactflow__edge-Junction2-mp3Junction2-mp3-port-3-Duct5-rmcDuct5-rmc-port-0
+    source: Junction2-mp3
     target: Duct5-rmc
-    sourceHandle: JunctionStaticP2-mp3-port-3
+    sourceHandle: Junction2-mp3-port-3
     targetHandle: Duct5-rmc-port-0
     type: flow
     attributes:
       index: 59
       thermoModel: auto
       area: 0.012
-  - id: reactflow__edge-Duct7-xtdDuct7-xtd-port-1-JunctionStaticP2-mp3JunctionStaticP2-mp3-port-2
+  - id: reactflow__edge-Duct7-xtdDuct7-xtd-port-1-Junction2-mp3Junction2-mp3-port-2
     source: Duct7-xtd
-    target: JunctionStaticP2-mp3
+    target: Junction2-mp3
     sourceHandle: Duct7-xtd-port-1
-    targetHandle: JunctionStaticP2-mp3-port-2
+    targetHandle: Junction2-mp3-port-2
     type: flow
     attributes:
       index: 60
@@ -1976,20 +1951,20 @@ model:
       index: 92
       thermoModel: auto
       area: 0.0015
-  - id: reactflow__edge-LosslessSplitter4-35gLosslessSplitter4-35g-port-1-Orifice6-d7hOrifice6-d7h-port-0
-    source: LosslessSplitter4-35g
+  - id: reactflow__edge-Junction4-35gJunction4-35g-port-1-Orifice6-d7hOrifice6-d7h-port-0
+    source: Junction4-35g
     target: Orifice6-d7h
-    sourceHandle: LosslessSplitter4-35g-port-1
+    sourceHandle: Junction4-35g-port-1
     targetHandle: Orifice6-d7h-port-0
     type: flow
     attributes:
       index: 63
       thermoModel: auto
       area: 0.002
-  - id: reactflow__edge-LosslessSplitter4-35gLosslessSplitter4-35g-port-2-IsentropicAreaChange4-3acIsentropicAreaChange4-3ac-port-0
-    source: LosslessSplitter4-35g
+  - id: reactflow__edge-Junction4-35gJunction4-35g-port-2-IsentropicAreaChange4-3acIsentropicAreaChange4-3ac-port-0
+    source: Junction4-35g
     target: IsentropicAreaChange4-3ac
-    sourceHandle: LosslessSplitter4-35g-port-2
+    sourceHandle: Junction4-35g-port-2
     targetHandle: IsentropicAreaChange4-3ac-port-0
     type: flow
     attributes:
@@ -2036,20 +2011,20 @@ model:
       index: 184
       thermoModel: auto
       area: 0.01
-  - id: reactflow__edge-SuddenAreaChange3-mwxSuddenAreaChange3-mwx-port-1-JunctionStaticP4-8wuJunctionStaticP4-8wu-port-1
+  - id: reactflow__edge-SuddenAreaChange3-mwxSuddenAreaChange3-mwx-port-1-Junction4-8wuJunction4-8wu-port-1
     source: SuddenAreaChange3-mwx
-    target: JunctionStaticP4-8wu
+    target: Junction4-8wu
     sourceHandle: SuddenAreaChange3-mwx-port-1
-    targetHandle: JunctionStaticP4-8wu-port-1
+    targetHandle: Junction4-8wu-port-1
     type: flow
     attributes:
       index: 181
       thermoModel: auto
       area: 0.01
-  - id: reactflow__edge-JunctionStaticP4-8wuJunctionStaticP4-8wu-port-2-Duct8-sijDuct8-sij-port-0
-    source: JunctionStaticP4-8wu
+  - id: reactflow__edge-Junction4-8wuJunction4-8wu-port-2-Duct8-sijDuct8-sij-port-0
+    source: Junction4-8wu
     target: Duct8-sij
-    sourceHandle: JunctionStaticP4-8wu-port-2
+    sourceHandle: Junction4-8wu-port-2
     targetHandle: Duct8-sij-port-0
     type: flow
     attributes:
@@ -2066,100 +2041,100 @@ model:
       index: 95
       thermoModel: auto
       area: 0.002
-  - id: reactflow__edge-Duct9-i6yDuct9-i6y-port-1-JunctionStaticP4-8wuJunctionStaticP4-8wu-port-0
+  - id: reactflow__edge-Duct9-i6yDuct9-i6y-port-1-Junction4-8wuJunction4-8wu-port-0
     source: Duct9-i6y
-    target: JunctionStaticP4-8wu
+    target: Junction4-8wu
     sourceHandle: Duct9-i6y-port-1
-    targetHandle: JunctionStaticP4-8wu-port-0
+    targetHandle: Junction4-8wu-port-0
     type: flow
     attributes:
       index: 126
       thermoModel: auto
       area: 0.002
-  - id: reactflow__edge-Pipe5-a77Pipe5-a77-port-1-LosslessSplitter4-35gLosslessSplitter4-35g-port-0
+  - id: reactflow__edge-Pipe5-a77Pipe5-a77-port-1-Junction4-35gJunction4-35g-port-0
     source: Pipe5-a77
-    target: LosslessSplitter4-35g
+    target: Junction4-35g
     sourceHandle: Pipe5-a77-port-1
-    targetHandle: LosslessSplitter4-35g-port-0
+    targetHandle: Junction4-35g-port-0
     type: flow
     attributes:
       index: 45
       thermoModel: auto
       area: 0.008
-  - id: reactflow__edge-Orifice7-9p4Orifice7-9p4-port-1-JunctionStaticP5-zjwJunctionStaticP5-zjw-port-0
+  - id: reactflow__edge-Orifice7-9p4Orifice7-9p4-port-1-Junction5-zjwJunction5-zjw-port-0
     source: Orifice7-9p4
-    target: JunctionStaticP5-zjw
+    target: Junction5-zjw
     sourceHandle: Orifice7-9p4-port-1
-    targetHandle: JunctionStaticP5-zjw-port-0
+    targetHandle: Junction5-zjw-port-0
     type: flow
     attributes:
       index: 97
       thermoModel: auto
       area: 0.0035
-  - id: reactflow__edge-EquilibriumFlame2-1h8EquilibriumFlame2-1h8-port-1-JunctionStaticP5-zjwJunctionStaticP5-zjw-port-1
+  - id: reactflow__edge-EquilibriumFlame2-1h8EquilibriumFlame2-1h8-port-1-Junction5-zjwJunction5-zjw-port-1
     source: EquilibriumFlame2-1h8
-    target: JunctionStaticP5-zjw
+    target: Junction5-zjw
     sourceHandle: EquilibriumFlame2-1h8-port-1
-    targetHandle: JunctionStaticP5-zjw-port-1
+    targetHandle: Junction5-zjw-port-1
     type: flow
     attributes:
       index: 128
       thermoModel: auto
       area: 0.01
-  - id: reactflow__edge-LosslessSplitter5-t4sLosslessSplitter5-t4s-port-1-Pipe5-a77Pipe5-a77-port-0
-    source: LosslessSplitter5-t4s
+  - id: reactflow__edge-Junction5-t4sJunction5-t4s-port-1-Pipe5-a77Pipe5-a77-port-0
+    source: Junction5-t4s
     target: Pipe5-a77
-    sourceHandle: LosslessSplitter5-t4s-port-1
+    sourceHandle: Junction5-t4s-port-1
     targetHandle: Pipe5-a77-port-0
     type: flow
     attributes:
       index: 27
       thermoModel: auto
       area: 0.008
-  - id: reactflow__edge-LosslessSplitter5-t4sLosslessSplitter5-t4s-port-2-Duct10-rjdDuct10-rjd-port-0
-    source: LosslessSplitter5-t4s
+  - id: reactflow__edge-Junction5-t4sJunction5-t4s-port-2-Duct10-rjdDuct10-rjd-port-0
+    source: Junction5-t4s
     target: Duct10-rjd
-    sourceHandle: LosslessSplitter5-t4s-port-2
+    sourceHandle: Junction5-t4s-port-2
     targetHandle: Duct10-rjd-port-0
     type: flow
     attributes:
       index: 28
       thermoModel: auto
       area: 0.01
-  - id: reactflow__edge-Duct10-rjdDuct10-rjd-port-1-LosslessSplitter6-psbLosslessSplitter6-psb-port-0
+  - id: reactflow__edge-Duct10-rjdDuct10-rjd-port-1-Junction6-psbJunction6-psb-port-0
     source: Duct10-rjd
-    target: LosslessSplitter6-psb
+    target: Junction6-psb
     sourceHandle: Duct10-rjd-port-1
-    targetHandle: LosslessSplitter6-psb-port-0
+    targetHandle: Junction6-psb-port-0
     type: flow
     attributes:
       index: 46
       thermoModel: auto
       area: 0.01
-  - id: reactflow__edge-LosslessSplitter6-psbLosslessSplitter6-psb-port-1-Orifice7-9p4Orifice7-9p4-port-0
-    source: LosslessSplitter6-psb
+  - id: reactflow__edge-Junction6-psbJunction6-psb-port-1-Orifice7-9p4Orifice7-9p4-port-0
+    source: Junction6-psb
     target: Orifice7-9p4
-    sourceHandle: LosslessSplitter6-psb-port-1
+    sourceHandle: Junction6-psb-port-1
     targetHandle: Orifice7-9p4-port-0
     type: flow
     attributes:
       index: 65
       thermoModel: auto
       area: 0.0035
-  - id: reactflow__edge-Duct11-tx4Duct11-tx4-port-1-JunctionStaticP6-4jpJunctionStaticP6-4jp-port-0
+  - id: reactflow__edge-Duct11-tx4Duct11-tx4-port-1-Junction6-4jpJunction6-4jp-port-0
     source: Duct11-tx4
-    target: JunctionStaticP6-4jp
+    target: Junction6-4jp
     sourceHandle: Duct11-tx4-port-1
-    targetHandle: JunctionStaticP6-4jp-port-0
+    targetHandle: Junction6-4jp-port-0
     type: flow
     attributes:
       index: 185
       thermoModel: auto
       area: 0.012
-  - id: reactflow__edge-LosslessSplitter6-psbLosslessSplitter6-psb-port-2-Duct12-5vqDuct12-5vq-port-0
-    source: LosslessSplitter6-psb
+  - id: reactflow__edge-Junction6-psbJunction6-psb-port-2-Duct12-5vqDuct12-5vq-port-0
+    source: Junction6-psb
     target: Duct12-5vq
-    sourceHandle: LosslessSplitter6-psb-port-2
+    sourceHandle: Junction6-psb-port-2
     targetHandle: Duct12-5vq-port-0
     type: flow
     attributes:
@@ -2176,41 +2151,41 @@ model:
       index: 98
       thermoModel: auto
       area: 0.0045
-  - id: reactflow__edge-Orifice8-0k2Orifice8-0k2-port-1-JunctionStaticP6-4jpJunctionStaticP6-4jp-port-1
+  - id: reactflow__edge-Orifice8-0k2Orifice8-0k2-port-1-Junction6-4jpJunction6-4jp-port-1
     source: Orifice8-0k2
-    target: JunctionStaticP6-4jp
+    target: Junction6-4jp
     sourceHandle: Orifice8-0k2-port-1
-    targetHandle: JunctionStaticP6-4jp-port-1
+    targetHandle: Junction6-4jp-port-1
     type: flow
     attributes:
       index: 131
       thermoModel: auto
       area: 0.0045
-  - id: reactflow__edge-JunctionStaticP6-4jpJunctionStaticP6-4jp-port-2-IsentropicAreaChange5-3qtIsentropicAreaChange5-3qt-port-0
-    source: JunctionStaticP6-4jp
+  - id: reactflow__edge-Junction6-4jpJunction6-4jp-port-2-IsentropicAreaChange5-3qtIsentropicAreaChange5-3qt-port-0
+    source: Junction6-4jp
     target: IsentropicAreaChange5-3qt
-    sourceHandle: JunctionStaticP6-4jp-port-2
+    sourceHandle: Junction6-4jp-port-2
     targetHandle: IsentropicAreaChange5-3qt-port-0
     type: flow
     attributes:
       index: 187
       thermoModel: auto
       area: 0.012
-  - id: reactflow__edge-JunctionStaticP5-zjwJunctionStaticP5-zjw-port-3-Duct11-tx4Duct11-tx4-port-0
-    source: JunctionStaticP5-zjw
+  - id: reactflow__edge-Junction5-zjwJunction5-zjw-port-3-Duct11-tx4Duct11-tx4-port-0
+    source: Junction5-zjw
     target: Duct11-tx4
-    sourceHandle: JunctionStaticP5-zjw-port-3
+    sourceHandle: Junction5-zjw-port-3
     targetHandle: Duct11-tx4-port-0
     type: flow
     attributes:
       index: 129
       thermoModel: auto
       area: 0.012
-  - id: reactflow__edge-Duct13-jozDuct13-joz-port-1-JunctionStaticP5-zjwJunctionStaticP5-zjw-port-2
+  - id: reactflow__edge-Duct13-jozDuct13-joz-port-1-Junction5-zjwJunction5-zjw-port-2
     source: Duct13-joz
-    target: JunctionStaticP5-zjw
+    target: Junction5-zjw
     sourceHandle: Duct13-joz-port-1
-    targetHandle: JunctionStaticP5-zjw-port-2
+    targetHandle: Junction5-zjw-port-2
     type: flow
     attributes:
       index: 130
@@ -2226,30 +2201,30 @@ model:
       index: 186
       thermoModel: auto
       area: 0.0015
-  - id: reactflow__edge-JunctionStaticP5-zjwJunctionStaticP5-zjw-port-4-Orifice5-sviOrifice5-svi-port-0
-    source: JunctionStaticP5-zjw
+  - id: reactflow__edge-Junction5-zjwJunction5-zjw-port-4-Orifice5-sviOrifice5-svi-port-0
+    source: Junction5-zjw
     target: Orifice5-svi
-    sourceHandle: JunctionStaticP5-zjw-port-4
+    sourceHandle: Junction5-zjw-port-4
     targetHandle: Orifice5-svi-port-0
     type: flow
     attributes:
       index: 123
       thermoModel: auto
       area: 0.0015
-  - id: reactflow__edge-LosslessSplitter7-pt7LosslessSplitter7-pt7-port-1-Orifice10-xxyOrifice10-xxy-port-0
-    source: LosslessSplitter7-pt7
+  - id: reactflow__edge-Junction7-pt7Junction7-pt7-port-1-Orifice10-xxyOrifice10-xxy-port-0
+    source: Junction7-pt7
     target: Orifice10-xxy
-    sourceHandle: LosslessSplitter7-pt7-port-1
+    sourceHandle: Junction7-pt7-port-1
     targetHandle: Orifice10-xxy-port-0
     type: flow
     attributes:
       index: 67
       thermoModel: auto
       area: 0.002
-  - id: reactflow__edge-LosslessSplitter7-pt7LosslessSplitter7-pt7-port-2-IsentropicAreaChange6-8rcIsentropicAreaChange6-8rc-port-0
-    source: LosslessSplitter7-pt7
+  - id: reactflow__edge-Junction7-pt7Junction7-pt7-port-2-IsentropicAreaChange6-8rcIsentropicAreaChange6-8rc-port-0
+    source: Junction7-pt7
     target: IsentropicAreaChange6-8rc
-    sourceHandle: LosslessSplitter7-pt7-port-2
+    sourceHandle: Junction7-pt7-port-2
     targetHandle: IsentropicAreaChange6-8rc-port-0
     type: flow
     attributes:
@@ -2296,20 +2271,20 @@ model:
       index: 191
       thermoModel: auto
       area: 0.01
-  - id: reactflow__edge-SuddenAreaChange4-1w0SuddenAreaChange4-1w0-port-1-JunctionStaticP7-f5zJunctionStaticP7-f5z-port-1
+  - id: reactflow__edge-SuddenAreaChange4-1w0SuddenAreaChange4-1w0-port-1-Junction7-f5zJunction7-f5z-port-1
     source: SuddenAreaChange4-1w0
-    target: JunctionStaticP7-f5z
+    target: Junction7-f5z
     sourceHandle: SuddenAreaChange4-1w0-port-1
-    targetHandle: JunctionStaticP7-f5z-port-1
+    targetHandle: Junction7-f5z-port-1
     type: flow
     attributes:
       index: 188
       thermoModel: auto
       area: 0.01
-  - id: reactflow__edge-JunctionStaticP7-f5zJunctionStaticP7-f5z-port-2-Duct14-bwcDuct14-bwc-port-0
-    source: JunctionStaticP7-f5z
+  - id: reactflow__edge-Junction7-f5zJunction7-f5z-port-2-Duct14-bwcDuct14-bwc-port-0
+    source: Junction7-f5z
     target: Duct14-bwc
-    sourceHandle: JunctionStaticP7-f5z-port-2
+    sourceHandle: Junction7-f5z-port-2
     targetHandle: Duct14-bwc-port-0
     type: flow
     attributes:
@@ -2326,100 +2301,100 @@ model:
       index: 99
       thermoModel: auto
       area: 0.002
-  - id: reactflow__edge-Duct15-nuaDuct15-nua-port-1-JunctionStaticP7-f5zJunctionStaticP7-f5z-port-0
+  - id: reactflow__edge-Duct15-nuaDuct15-nua-port-1-Junction7-f5zJunction7-f5z-port-0
     source: Duct15-nua
-    target: JunctionStaticP7-f5z
+    target: Junction7-f5z
     sourceHandle: Duct15-nua-port-1
-    targetHandle: JunctionStaticP7-f5z-port-0
+    targetHandle: Junction7-f5z-port-0
     type: flow
     attributes:
       index: 132
       thermoModel: auto
       area: 0.002
-  - id: reactflow__edge-Pipe7-fxaPipe7-fxa-port-1-LosslessSplitter7-pt7LosslessSplitter7-pt7-port-0
+  - id: reactflow__edge-Pipe7-fxaPipe7-fxa-port-1-Junction7-pt7Junction7-pt7-port-0
     source: Pipe7-fxa
-    target: LosslessSplitter7-pt7
+    target: Junction7-pt7
     sourceHandle: Pipe7-fxa-port-1
-    targetHandle: LosslessSplitter7-pt7-port-0
+    targetHandle: Junction7-pt7-port-0
     type: flow
     attributes:
       index: 47
       thermoModel: auto
       area: 0.008
-  - id: reactflow__edge-Orifice11-k1gOrifice11-k1g-port-1-JunctionStaticP8-p3zJunctionStaticP8-p3z-port-0
+  - id: reactflow__edge-Orifice11-k1gOrifice11-k1g-port-1-Junction8-p3zJunction8-p3z-port-0
     source: Orifice11-k1g
-    target: JunctionStaticP8-p3z
+    target: Junction8-p3z
     sourceHandle: Orifice11-k1g-port-1
-    targetHandle: JunctionStaticP8-p3z-port-0
+    targetHandle: Junction8-p3z-port-0
     type: flow
     attributes:
       index: 101
       thermoModel: auto
       area: 0.0035
-  - id: reactflow__edge-EquilibriumFlame3-ef8EquilibriumFlame3-ef8-port-1-JunctionStaticP8-p3zJunctionStaticP8-p3z-port-1
+  - id: reactflow__edge-EquilibriumFlame3-ef8EquilibriumFlame3-ef8-port-1-Junction8-p3zJunction8-p3z-port-1
     source: EquilibriumFlame3-ef8
-    target: JunctionStaticP8-p3z
+    target: Junction8-p3z
     sourceHandle: EquilibriumFlame3-ef8-port-1
-    targetHandle: JunctionStaticP8-p3z-port-1
+    targetHandle: Junction8-p3z-port-1
     type: flow
     attributes:
       index: 134
       thermoModel: auto
       area: 0.01
-  - id: reactflow__edge-LosslessSplitter8-vnbLosslessSplitter8-vnb-port-1-Pipe7-fxaPipe7-fxa-port-0
-    source: LosslessSplitter8-vnb
+  - id: reactflow__edge-Junction8-vnbJunction8-vnb-port-1-Pipe7-fxaPipe7-fxa-port-0
+    source: Junction8-vnb
     target: Pipe7-fxa
-    sourceHandle: LosslessSplitter8-vnb-port-1
+    sourceHandle: Junction8-vnb-port-1
     targetHandle: Pipe7-fxa-port-0
     type: flow
     attributes:
       index: 29
       thermoModel: auto
       area: 0.008
-  - id: reactflow__edge-LosslessSplitter8-vnbLosslessSplitter8-vnb-port-2-Duct16-xtfDuct16-xtf-port-0
-    source: LosslessSplitter8-vnb
+  - id: reactflow__edge-Junction8-vnbJunction8-vnb-port-2-Duct16-xtfDuct16-xtf-port-0
+    source: Junction8-vnb
     target: Duct16-xtf
-    sourceHandle: LosslessSplitter8-vnb-port-2
+    sourceHandle: Junction8-vnb-port-2
     targetHandle: Duct16-xtf-port-0
     type: flow
     attributes:
       index: 30
       thermoModel: auto
       area: 0.01
-  - id: reactflow__edge-Duct16-xtfDuct16-xtf-port-1-LosslessSplitter9-oshLosslessSplitter9-osh-port-0
+  - id: reactflow__edge-Duct16-xtfDuct16-xtf-port-1-Junction9-oshJunction9-osh-port-0
     source: Duct16-xtf
-    target: LosslessSplitter9-osh
+    target: Junction9-osh
     sourceHandle: Duct16-xtf-port-1
-    targetHandle: LosslessSplitter9-osh-port-0
+    targetHandle: Junction9-osh-port-0
     type: flow
     attributes:
       index: 48
       thermoModel: auto
       area: 0.01
-  - id: reactflow__edge-LosslessSplitter9-oshLosslessSplitter9-osh-port-1-Orifice11-k1gOrifice11-k1g-port-0
-    source: LosslessSplitter9-osh
+  - id: reactflow__edge-Junction9-oshJunction9-osh-port-1-Orifice11-k1gOrifice11-k1g-port-0
+    source: Junction9-osh
     target: Orifice11-k1g
-    sourceHandle: LosslessSplitter9-osh-port-1
+    sourceHandle: Junction9-osh-port-1
     targetHandle: Orifice11-k1g-port-0
     type: flow
     attributes:
       index: 69
       thermoModel: auto
       area: 0.0035
-  - id: reactflow__edge-Duct17-57iDuct17-57i-port-1-JunctionStaticP9-cr6JunctionStaticP9-cr6-port-0
+  - id: reactflow__edge-Duct17-57iDuct17-57i-port-1-Junction9-cr6Junction9-cr6-port-0
     source: Duct17-57i
-    target: JunctionStaticP9-cr6
+    target: Junction9-cr6
     sourceHandle: Duct17-57i-port-1
-    targetHandle: JunctionStaticP9-cr6-port-0
+    targetHandle: Junction9-cr6-port-0
     type: flow
     attributes:
       index: 192
       thermoModel: auto
       area: 0.012
-  - id: reactflow__edge-LosslessSplitter9-oshLosslessSplitter9-osh-port-2-Duct18-aiiDuct18-aii-port-0
-    source: LosslessSplitter9-osh
+  - id: reactflow__edge-Junction9-oshJunction9-osh-port-2-Duct18-aiiDuct18-aii-port-0
+    source: Junction9-osh
     target: Duct18-aii
-    sourceHandle: LosslessSplitter9-osh-port-2
+    sourceHandle: Junction9-osh-port-2
     targetHandle: Duct18-aii-port-0
     type: flow
     attributes:
@@ -2436,41 +2411,41 @@ model:
       index: 102
       thermoModel: auto
       area: 0.0045
-  - id: reactflow__edge-Orifice12-wthOrifice12-wth-port-1-JunctionStaticP9-cr6JunctionStaticP9-cr6-port-1
+  - id: reactflow__edge-Orifice12-wthOrifice12-wth-port-1-Junction9-cr6Junction9-cr6-port-1
     source: Orifice12-wth
-    target: JunctionStaticP9-cr6
+    target: Junction9-cr6
     sourceHandle: Orifice12-wth-port-1
-    targetHandle: JunctionStaticP9-cr6-port-1
+    targetHandle: Junction9-cr6-port-1
     type: flow
     attributes:
       index: 138
       thermoModel: auto
       area: 0.0045
-  - id: reactflow__edge-JunctionStaticP9-cr6JunctionStaticP9-cr6-port-2-IsentropicAreaChange7-ymgIsentropicAreaChange7-ymg-port-0
-    source: JunctionStaticP9-cr6
+  - id: reactflow__edge-Junction9-cr6Junction9-cr6-port-2-IsentropicAreaChange7-ymgIsentropicAreaChange7-ymg-port-0
+    source: Junction9-cr6
     target: IsentropicAreaChange7-ymg
-    sourceHandle: JunctionStaticP9-cr6-port-2
+    sourceHandle: Junction9-cr6-port-2
     targetHandle: IsentropicAreaChange7-ymg-port-0
     type: flow
     attributes:
       index: 194
       thermoModel: auto
       area: 0.012
-  - id: reactflow__edge-JunctionStaticP8-p3zJunctionStaticP8-p3z-port-3-Duct17-57iDuct17-57i-port-0
-    source: JunctionStaticP8-p3z
+  - id: reactflow__edge-Junction8-p3zJunction8-p3z-port-3-Duct17-57iDuct17-57i-port-0
+    source: Junction8-p3z
     target: Duct17-57i
-    sourceHandle: JunctionStaticP8-p3z-port-3
+    sourceHandle: Junction8-p3z-port-3
     targetHandle: Duct17-57i-port-0
     type: flow
     attributes:
       index: 135
       thermoModel: auto
       area: 0.012
-  - id: reactflow__edge-Duct19-npoDuct19-npo-port-1-JunctionStaticP8-p3zJunctionStaticP8-p3z-port-2
+  - id: reactflow__edge-Duct19-npoDuct19-npo-port-1-Junction8-p3zJunction8-p3z-port-2
     source: Duct19-npo
-    target: JunctionStaticP8-p3z
+    target: Junction8-p3z
     sourceHandle: Duct19-npo-port-1
-    targetHandle: JunctionStaticP8-p3z-port-2
+    targetHandle: Junction8-p3z-port-2
     type: flow
     attributes:
       index: 136
@@ -2486,20 +2461,20 @@ model:
       index: 193
       thermoModel: auto
       area: 0.0015
-  - id: reactflow__edge-LosslessSplitter10-jqrLosslessSplitter10-jqr-port-1-Orifice14-tpmOrifice14-tpm-port-0
-    source: LosslessSplitter10-jqr
+  - id: reactflow__edge-Junction10-jqrJunction10-jqr-port-1-Orifice14-tpmOrifice14-tpm-port-0
+    source: Junction10-jqr
     target: Orifice14-tpm
-    sourceHandle: LosslessSplitter10-jqr-port-1
+    sourceHandle: Junction10-jqr-port-1
     targetHandle: Orifice14-tpm-port-0
     type: flow
     attributes:
       index: 71
       thermoModel: auto
       area: 0.002
-  - id: reactflow__edge-LosslessSplitter10-jqrLosslessSplitter10-jqr-port-2-IsentropicAreaChange8-utuIsentropicAreaChange8-utu-port-0
-    source: LosslessSplitter10-jqr
+  - id: reactflow__edge-Junction10-jqrJunction10-jqr-port-2-IsentropicAreaChange8-utuIsentropicAreaChange8-utu-port-0
+    source: Junction10-jqr
     target: IsentropicAreaChange8-utu
-    sourceHandle: LosslessSplitter10-jqr-port-2
+    sourceHandle: Junction10-jqr-port-2
     targetHandle: IsentropicAreaChange8-utu-port-0
     type: flow
     attributes:
@@ -2546,20 +2521,20 @@ model:
       index: 198
       thermoModel: auto
       area: 0.01
-  - id: reactflow__edge-SuddenAreaChange5-p4cSuddenAreaChange5-p4c-port-1-JunctionStaticP10-x3kJunctionStaticP10-x3k-port-1
+  - id: reactflow__edge-SuddenAreaChange5-p4cSuddenAreaChange5-p4c-port-1-Junction10-x3kJunction10-x3k-port-1
     source: SuddenAreaChange5-p4c
-    target: JunctionStaticP10-x3k
+    target: Junction10-x3k
     sourceHandle: SuddenAreaChange5-p4c-port-1
-    targetHandle: JunctionStaticP10-x3k-port-1
+    targetHandle: Junction10-x3k-port-1
     type: flow
     attributes:
       index: 195
       thermoModel: auto
       area: 0.01
-  - id: reactflow__edge-JunctionStaticP10-x3kJunctionStaticP10-x3k-port-2-Duct20-x1dDuct20-x1d-port-0
-    source: JunctionStaticP10-x3k
+  - id: reactflow__edge-Junction10-x3kJunction10-x3k-port-2-Duct20-x1dDuct20-x1d-port-0
+    source: Junction10-x3k
     target: Duct20-x1d
-    sourceHandle: JunctionStaticP10-x3k-port-2
+    sourceHandle: Junction10-x3k-port-2
     targetHandle: Duct20-x1d-port-0
     type: flow
     attributes:
@@ -2576,100 +2551,100 @@ model:
       index: 103
       thermoModel: auto
       area: 0.002
-  - id: reactflow__edge-Duct21-jfpDuct21-jfp-port-1-JunctionStaticP10-x3kJunctionStaticP10-x3k-port-0
+  - id: reactflow__edge-Duct21-jfpDuct21-jfp-port-1-Junction10-x3kJunction10-x3k-port-0
     source: Duct21-jfp
-    target: JunctionStaticP10-x3k
+    target: Junction10-x3k
     sourceHandle: Duct21-jfp-port-1
-    targetHandle: JunctionStaticP10-x3k-port-0
+    targetHandle: Junction10-x3k-port-0
     type: flow
     attributes:
       index: 139
       thermoModel: auto
       area: 0.002
-  - id: reactflow__edge-Pipe9-3gzPipe9-3gz-port-1-LosslessSplitter10-jqrLosslessSplitter10-jqr-port-0
+  - id: reactflow__edge-Pipe9-3gzPipe9-3gz-port-1-Junction10-jqrJunction10-jqr-port-0
     source: Pipe9-3gz
-    target: LosslessSplitter10-jqr
+    target: Junction10-jqr
     sourceHandle: Pipe9-3gz-port-1
-    targetHandle: LosslessSplitter10-jqr-port-0
+    targetHandle: Junction10-jqr-port-0
     type: flow
     attributes:
       index: 49
       thermoModel: auto
       area: 0.008
-  - id: reactflow__edge-Orifice15-l6bOrifice15-l6b-port-1-JunctionStaticP11-d9pJunctionStaticP11-d9p-port-0
+  - id: reactflow__edge-Orifice15-l6bOrifice15-l6b-port-1-Junction11-d9pJunction11-d9p-port-0
     source: Orifice15-l6b
-    target: JunctionStaticP11-d9p
+    target: Junction11-d9p
     sourceHandle: Orifice15-l6b-port-1
-    targetHandle: JunctionStaticP11-d9p-port-0
+    targetHandle: Junction11-d9p-port-0
     type: flow
     attributes:
       index: 105
       thermoModel: auto
       area: 0.0035
-  - id: reactflow__edge-EquilibriumFlame4-kr5EquilibriumFlame4-kr5-port-1-JunctionStaticP11-d9pJunctionStaticP11-d9p-port-1
+  - id: reactflow__edge-EquilibriumFlame4-kr5EquilibriumFlame4-kr5-port-1-Junction11-d9pJunction11-d9p-port-1
     source: EquilibriumFlame4-kr5
-    target: JunctionStaticP11-d9p
+    target: Junction11-d9p
     sourceHandle: EquilibriumFlame4-kr5-port-1
-    targetHandle: JunctionStaticP11-d9p-port-1
+    targetHandle: Junction11-d9p-port-1
     type: flow
     attributes:
       index: 141
       thermoModel: auto
       area: 0.01
-  - id: reactflow__edge-LosslessSplitter11-pnxLosslessSplitter11-pnx-port-1-Pipe9-3gzPipe9-3gz-port-0
-    source: LosslessSplitter11-pnx
+  - id: reactflow__edge-Junction11-pnxJunction11-pnx-port-1-Pipe9-3gzPipe9-3gz-port-0
+    source: Junction11-pnx
     target: Pipe9-3gz
-    sourceHandle: LosslessSplitter11-pnx-port-1
+    sourceHandle: Junction11-pnx-port-1
     targetHandle: Pipe9-3gz-port-0
     type: flow
     attributes:
       index: 32
       thermoModel: auto
       area: 0.008
-  - id: reactflow__edge-LosslessSplitter11-pnxLosslessSplitter11-pnx-port-2-Duct22-4y0Duct22-4y0-port-0
-    source: LosslessSplitter11-pnx
+  - id: reactflow__edge-Junction11-pnxJunction11-pnx-port-2-Duct22-4y0Duct22-4y0-port-0
+    source: Junction11-pnx
     target: Duct22-4y0
-    sourceHandle: LosslessSplitter11-pnx-port-2
+    sourceHandle: Junction11-pnx-port-2
     targetHandle: Duct22-4y0-port-0
     type: flow
     attributes:
       index: 33
       thermoModel: auto
       area: 0.01
-  - id: reactflow__edge-Duct22-4y0Duct22-4y0-port-1-LosslessSplitter12-cyqLosslessSplitter12-cyq-port-0
+  - id: reactflow__edge-Duct22-4y0Duct22-4y0-port-1-Junction12-cyqJunction12-cyq-port-0
     source: Duct22-4y0
-    target: LosslessSplitter12-cyq
+    target: Junction12-cyq
     sourceHandle: Duct22-4y0-port-1
-    targetHandle: LosslessSplitter12-cyq-port-0
+    targetHandle: Junction12-cyq-port-0
     type: flow
     attributes:
       index: 50
       thermoModel: auto
       area: 0.01
-  - id: reactflow__edge-LosslessSplitter12-cyqLosslessSplitter12-cyq-port-1-Orifice15-l6bOrifice15-l6b-port-0
-    source: LosslessSplitter12-cyq
+  - id: reactflow__edge-Junction12-cyqJunction12-cyq-port-1-Orifice15-l6bOrifice15-l6b-port-0
+    source: Junction12-cyq
     target: Orifice15-l6b
-    sourceHandle: LosslessSplitter12-cyq-port-1
+    sourceHandle: Junction12-cyq-port-1
     targetHandle: Orifice15-l6b-port-0
     type: flow
     attributes:
       index: 73
       thermoModel: auto
       area: 0.0035
-  - id: reactflow__edge-Duct23-v05Duct23-v05-port-1-JunctionStaticP12-nskJunctionStaticP12-nsk-port-0
+  - id: reactflow__edge-Duct23-v05Duct23-v05-port-1-Junction12-nskJunction12-nsk-port-0
     source: Duct23-v05
-    target: JunctionStaticP12-nsk
+    target: Junction12-nsk
     sourceHandle: Duct23-v05-port-1
-    targetHandle: JunctionStaticP12-nsk-port-0
+    targetHandle: Junction12-nsk-port-0
     type: flow
     attributes:
       index: 199
       thermoModel: auto
       area: 0.012
-  - id: reactflow__edge-LosslessSplitter12-cyqLosslessSplitter12-cyq-port-2-Duct24-rvdDuct24-rvd-port-0
-    source: LosslessSplitter12-cyq
+  - id: reactflow__edge-Junction12-cyqJunction12-cyq-port-2-Duct24-rvdDuct24-rvd-port-0
+    source: Junction12-cyq
     target: Duct24-rvd
-    sourceHandle: LosslessSplitter12-cyq-port-2
+    sourceHandle: Junction12-cyq-port-2
     targetHandle: Duct24-rvd-port-0
     type: flow
     attributes:
@@ -2686,41 +2661,41 @@ model:
       index: 106
       thermoModel: auto
       area: 0.0045
-  - id: reactflow__edge-Orifice16-v46Orifice16-v46-port-1-JunctionStaticP12-nskJunctionStaticP12-nsk-port-1
+  - id: reactflow__edge-Orifice16-v46Orifice16-v46-port-1-Junction12-nskJunction12-nsk-port-1
     source: Orifice16-v46
-    target: JunctionStaticP12-nsk
+    target: Junction12-nsk
     sourceHandle: Orifice16-v46-port-1
-    targetHandle: JunctionStaticP12-nsk-port-1
+    targetHandle: Junction12-nsk-port-1
     type: flow
     attributes:
       index: 145
       thermoModel: auto
       area: 0.0045
-  - id: reactflow__edge-JunctionStaticP12-nskJunctionStaticP12-nsk-port-2-IsentropicAreaChange9-o26IsentropicAreaChange9-o26-port-0
-    source: JunctionStaticP12-nsk
+  - id: reactflow__edge-Junction12-nskJunction12-nsk-port-2-IsentropicAreaChange9-o26IsentropicAreaChange9-o26-port-0
+    source: Junction12-nsk
     target: IsentropicAreaChange9-o26
-    sourceHandle: JunctionStaticP12-nsk-port-2
+    sourceHandle: Junction12-nsk-port-2
     targetHandle: IsentropicAreaChange9-o26-port-0
     type: flow
     attributes:
       index: 201
       thermoModel: auto
       area: 0.012
-  - id: reactflow__edge-JunctionStaticP11-d9pJunctionStaticP11-d9p-port-3-Duct23-v05Duct23-v05-port-0
-    source: JunctionStaticP11-d9p
+  - id: reactflow__edge-Junction11-d9pJunction11-d9p-port-3-Duct23-v05Duct23-v05-port-0
+    source: Junction11-d9p
     target: Duct23-v05
-    sourceHandle: JunctionStaticP11-d9p-port-3
+    sourceHandle: Junction11-d9p-port-3
     targetHandle: Duct23-v05-port-0
     type: flow
     attributes:
       index: 142
       thermoModel: auto
       area: 0.012
-  - id: reactflow__edge-Duct25-y7eDuct25-y7e-port-1-JunctionStaticP11-d9pJunctionStaticP11-d9p-port-2
+  - id: reactflow__edge-Duct25-y7eDuct25-y7e-port-1-Junction11-d9pJunction11-d9p-port-2
     source: Duct25-y7e
-    target: JunctionStaticP11-d9p
+    target: Junction11-d9p
     sourceHandle: Duct25-y7e-port-1
-    targetHandle: JunctionStaticP11-d9p-port-2
+    targetHandle: Junction11-d9p-port-2
     type: flow
     attributes:
       index: 143
@@ -2736,40 +2711,40 @@ model:
       index: 200
       thermoModel: auto
       area: 0.0015
-  - id: reactflow__edge-JunctionStaticP11-d9pJunctionStaticP11-d9p-port-4-Orifice13-dzvOrifice13-dzv-port-0
-    source: JunctionStaticP11-d9p
+  - id: reactflow__edge-Junction11-d9pJunction11-d9p-port-4-Orifice13-dzvOrifice13-dzv-port-0
+    source: Junction11-d9p
     target: Orifice13-dzv
-    sourceHandle: JunctionStaticP11-d9p-port-4
+    sourceHandle: Junction11-d9p-port-4
     targetHandle: Orifice13-dzv-port-0
     type: flow
     attributes:
       index: 144
       thermoModel: auto
       area: 0.0015
-  - id: reactflow__edge-JunctionStaticP8-p3zJunctionStaticP8-p3z-port-4-Orifice9-whsOrifice9-whs-port-0
-    source: JunctionStaticP8-p3z
+  - id: reactflow__edge-Junction8-p3zJunction8-p3z-port-4-Orifice9-whsOrifice9-whs-port-0
+    source: Junction8-p3z
     target: Orifice9-whs
-    sourceHandle: JunctionStaticP8-p3z-port-4
+    sourceHandle: Junction8-p3z-port-4
     targetHandle: Orifice9-whs-port-0
     type: flow
     attributes:
       index: 137
       thermoModel: auto
       area: 0.0015
-  - id: reactflow__edge-LosslessSplitter13-4idLosslessSplitter13-4id-port-1-Orifice18-3aeOrifice18-3ae-port-0
-    source: LosslessSplitter13-4id
+  - id: reactflow__edge-Junction13-4idJunction13-4id-port-1-Orifice18-3aeOrifice18-3ae-port-0
+    source: Junction13-4id
     target: Orifice18-3ae
-    sourceHandle: LosslessSplitter13-4id-port-1
+    sourceHandle: Junction13-4id-port-1
     targetHandle: Orifice18-3ae-port-0
     type: flow
     attributes:
       index: 75
       thermoModel: auto
       area: 0.002
-  - id: reactflow__edge-LosslessSplitter13-4idLosslessSplitter13-4id-port-2-IsentropicAreaChange10-x2cIsentropicAreaChange10-x2c-port-0
-    source: LosslessSplitter13-4id
+  - id: reactflow__edge-Junction13-4idJunction13-4id-port-2-IsentropicAreaChange10-x2cIsentropicAreaChange10-x2c-port-0
+    source: Junction13-4id
     target: IsentropicAreaChange10-x2c
-    sourceHandle: LosslessSplitter13-4id-port-2
+    sourceHandle: Junction13-4id-port-2
     targetHandle: IsentropicAreaChange10-x2c-port-0
     type: flow
     attributes:
@@ -2816,20 +2791,20 @@ model:
       index: 205
       thermoModel: auto
       area: 0.01
-  - id: reactflow__edge-SuddenAreaChange6-d0nSuddenAreaChange6-d0n-port-1-JunctionStaticP13-pmkJunctionStaticP13-pmk-port-1
+  - id: reactflow__edge-SuddenAreaChange6-d0nSuddenAreaChange6-d0n-port-1-Junction13-pmkJunction13-pmk-port-1
     source: SuddenAreaChange6-d0n
-    target: JunctionStaticP13-pmk
+    target: Junction13-pmk
     sourceHandle: SuddenAreaChange6-d0n-port-1
-    targetHandle: JunctionStaticP13-pmk-port-1
+    targetHandle: Junction13-pmk-port-1
     type: flow
     attributes:
       index: 202
       thermoModel: auto
       area: 0.01
-  - id: reactflow__edge-JunctionStaticP13-pmkJunctionStaticP13-pmk-port-2-Duct26-lt5Duct26-lt5-port-0
-    source: JunctionStaticP13-pmk
+  - id: reactflow__edge-Junction13-pmkJunction13-pmk-port-2-Duct26-lt5Duct26-lt5-port-0
+    source: Junction13-pmk
     target: Duct26-lt5
-    sourceHandle: JunctionStaticP13-pmk-port-2
+    sourceHandle: Junction13-pmk-port-2
     targetHandle: Duct26-lt5-port-0
     type: flow
     attributes:
@@ -2846,100 +2821,100 @@ model:
       index: 107
       thermoModel: auto
       area: 0.002
-  - id: reactflow__edge-Duct27-6mbDuct27-6mb-port-1-JunctionStaticP13-pmkJunctionStaticP13-pmk-port-0
+  - id: reactflow__edge-Duct27-6mbDuct27-6mb-port-1-Junction13-pmkJunction13-pmk-port-0
     source: Duct27-6mb
-    target: JunctionStaticP13-pmk
+    target: Junction13-pmk
     sourceHandle: Duct27-6mb-port-1
-    targetHandle: JunctionStaticP13-pmk-port-0
+    targetHandle: Junction13-pmk-port-0
     type: flow
     attributes:
       index: 146
       thermoModel: auto
       area: 0.002
-  - id: reactflow__edge-Pipe11-szePipe11-sze-port-1-LosslessSplitter13-4idLosslessSplitter13-4id-port-0
+  - id: reactflow__edge-Pipe11-szePipe11-sze-port-1-Junction13-4idJunction13-4id-port-0
     source: Pipe11-sze
-    target: LosslessSplitter13-4id
+    target: Junction13-4id
     sourceHandle: Pipe11-sze-port-1
-    targetHandle: LosslessSplitter13-4id-port-0
+    targetHandle: Junction13-4id-port-0
     type: flow
     attributes:
       index: 51
       thermoModel: auto
       area: 0.008
-  - id: reactflow__edge-Orifice19-tl1Orifice19-tl1-port-1-JunctionStaticP14-bg3JunctionStaticP14-bg3-port-0
+  - id: reactflow__edge-Orifice19-tl1Orifice19-tl1-port-1-Junction14-bg3Junction14-bg3-port-0
     source: Orifice19-tl1
-    target: JunctionStaticP14-bg3
+    target: Junction14-bg3
     sourceHandle: Orifice19-tl1-port-1
-    targetHandle: JunctionStaticP14-bg3-port-0
+    targetHandle: Junction14-bg3-port-0
     type: flow
     attributes:
       index: 109
       thermoModel: auto
       area: 0.0035
-  - id: reactflow__edge-EquilibriumFlame5-ytuEquilibriumFlame5-ytu-port-1-JunctionStaticP14-bg3JunctionStaticP14-bg3-port-1
+  - id: reactflow__edge-EquilibriumFlame5-ytuEquilibriumFlame5-ytu-port-1-Junction14-bg3Junction14-bg3-port-1
     source: EquilibriumFlame5-ytu
-    target: JunctionStaticP14-bg3
+    target: Junction14-bg3
     sourceHandle: EquilibriumFlame5-ytu-port-1
-    targetHandle: JunctionStaticP14-bg3-port-1
+    targetHandle: Junction14-bg3-port-1
     type: flow
     attributes:
       index: 148
       thermoModel: auto
       area: 0.01
-  - id: reactflow__edge-LosslessSplitter14-2obLosslessSplitter14-2ob-port-1-Pipe11-szePipe11-sze-port-0
-    source: LosslessSplitter14-2ob
+  - id: reactflow__edge-Junction14-2obJunction14-2ob-port-1-Pipe11-szePipe11-sze-port-0
+    source: Junction14-2ob
     target: Pipe11-sze
-    sourceHandle: LosslessSplitter14-2ob-port-1
+    sourceHandle: Junction14-2ob-port-1
     targetHandle: Pipe11-sze-port-0
     type: flow
     attributes:
       index: 34
       thermoModel: auto
       area: 0.008
-  - id: reactflow__edge-LosslessSplitter14-2obLosslessSplitter14-2ob-port-2-Duct28-fy2Duct28-fy2-port-0
-    source: LosslessSplitter14-2ob
+  - id: reactflow__edge-Junction14-2obJunction14-2ob-port-2-Duct28-fy2Duct28-fy2-port-0
+    source: Junction14-2ob
     target: Duct28-fy2
-    sourceHandle: LosslessSplitter14-2ob-port-2
+    sourceHandle: Junction14-2ob-port-2
     targetHandle: Duct28-fy2-port-0
     type: flow
     attributes:
       index: 35
       thermoModel: auto
       area: 0.01
-  - id: reactflow__edge-Duct28-fy2Duct28-fy2-port-1-LosslessSplitter15-sb8LosslessSplitter15-sb8-port-0
+  - id: reactflow__edge-Duct28-fy2Duct28-fy2-port-1-Junction15-sb8Junction15-sb8-port-0
     source: Duct28-fy2
-    target: LosslessSplitter15-sb8
+    target: Junction15-sb8
     sourceHandle: Duct28-fy2-port-1
-    targetHandle: LosslessSplitter15-sb8-port-0
+    targetHandle: Junction15-sb8-port-0
     type: flow
     attributes:
       index: 52
       thermoModel: auto
       area: 0.01
-  - id: reactflow__edge-LosslessSplitter15-sb8LosslessSplitter15-sb8-port-1-Orifice19-tl1Orifice19-tl1-port-0
-    source: LosslessSplitter15-sb8
+  - id: reactflow__edge-Junction15-sb8Junction15-sb8-port-1-Orifice19-tl1Orifice19-tl1-port-0
+    source: Junction15-sb8
     target: Orifice19-tl1
-    sourceHandle: LosslessSplitter15-sb8-port-1
+    sourceHandle: Junction15-sb8-port-1
     targetHandle: Orifice19-tl1-port-0
     type: flow
     attributes:
       index: 77
       thermoModel: auto
       area: 0.0035
-  - id: reactflow__edge-Duct29-13cDuct29-13c-port-1-JunctionStaticP15-zttJunctionStaticP15-ztt-port-0
+  - id: reactflow__edge-Duct29-13cDuct29-13c-port-1-Junction15-zttJunction15-ztt-port-0
     source: Duct29-13c
-    target: JunctionStaticP15-ztt
+    target: Junction15-ztt
     sourceHandle: Duct29-13c-port-1
-    targetHandle: JunctionStaticP15-ztt-port-0
+    targetHandle: Junction15-ztt-port-0
     type: flow
     attributes:
       index: 206
       thermoModel: auto
       area: 0.012
-  - id: reactflow__edge-LosslessSplitter15-sb8LosslessSplitter15-sb8-port-2-Duct30-uhmDuct30-uhm-port-0
-    source: LosslessSplitter15-sb8
+  - id: reactflow__edge-Junction15-sb8Junction15-sb8-port-2-Duct30-uhmDuct30-uhm-port-0
+    source: Junction15-sb8
     target: Duct30-uhm
-    sourceHandle: LosslessSplitter15-sb8-port-2
+    sourceHandle: Junction15-sb8-port-2
     targetHandle: Duct30-uhm-port-0
     type: flow
     attributes:
@@ -2956,41 +2931,41 @@ model:
       index: 110
       thermoModel: auto
       area: 0.0045
-  - id: reactflow__edge-Orifice20-09nOrifice20-09n-port-1-JunctionStaticP15-zttJunctionStaticP15-ztt-port-1
+  - id: reactflow__edge-Orifice20-09nOrifice20-09n-port-1-Junction15-zttJunction15-ztt-port-1
     source: Orifice20-09n
-    target: JunctionStaticP15-ztt
+    target: Junction15-ztt
     sourceHandle: Orifice20-09n-port-1
-    targetHandle: JunctionStaticP15-ztt-port-1
+    targetHandle: Junction15-ztt-port-1
     type: flow
     attributes:
       index: 152
       thermoModel: auto
       area: 0.0045
-  - id: reactflow__edge-JunctionStaticP15-zttJunctionStaticP15-ztt-port-2-IsentropicAreaChange11-h3kIsentropicAreaChange11-h3k-port-0
-    source: JunctionStaticP15-ztt
+  - id: reactflow__edge-Junction15-zttJunction15-ztt-port-2-IsentropicAreaChange11-h3kIsentropicAreaChange11-h3k-port-0
+    source: Junction15-ztt
     target: IsentropicAreaChange11-h3k
-    sourceHandle: JunctionStaticP15-ztt-port-2
+    sourceHandle: Junction15-ztt-port-2
     targetHandle: IsentropicAreaChange11-h3k-port-0
     type: flow
     attributes:
       index: 208
       thermoModel: auto
       area: 0.012
-  - id: reactflow__edge-JunctionStaticP14-bg3JunctionStaticP14-bg3-port-3-Duct29-13cDuct29-13c-port-0
-    source: JunctionStaticP14-bg3
+  - id: reactflow__edge-Junction14-bg3Junction14-bg3-port-3-Duct29-13cDuct29-13c-port-0
+    source: Junction14-bg3
     target: Duct29-13c
-    sourceHandle: JunctionStaticP14-bg3-port-3
+    sourceHandle: Junction14-bg3-port-3
     targetHandle: Duct29-13c-port-0
     type: flow
     attributes:
       index: 149
       thermoModel: auto
       area: 0.012
-  - id: reactflow__edge-Duct31-1zsDuct31-1zs-port-1-JunctionStaticP14-bg3JunctionStaticP14-bg3-port-2
+  - id: reactflow__edge-Duct31-1zsDuct31-1zs-port-1-Junction14-bg3Junction14-bg3-port-2
     source: Duct31-1zs
-    target: JunctionStaticP14-bg3
+    target: Junction14-bg3
     sourceHandle: Duct31-1zs-port-1
-    targetHandle: JunctionStaticP14-bg3-port-2
+    targetHandle: Junction14-bg3-port-2
     type: flow
     attributes:
       index: 150
@@ -3006,20 +2981,20 @@ model:
       index: 207
       thermoModel: auto
       area: 0.0015
-  - id: reactflow__edge-LosslessSplitter16-ngmLosslessSplitter16-ngm-port-1-Orifice22-a8oOrifice22-a8o-port-0
-    source: LosslessSplitter16-ngm
+  - id: reactflow__edge-Junction16-ngmJunction16-ngm-port-1-Orifice22-a8oOrifice22-a8o-port-0
+    source: Junction16-ngm
     target: Orifice22-a8o
-    sourceHandle: LosslessSplitter16-ngm-port-1
+    sourceHandle: Junction16-ngm-port-1
     targetHandle: Orifice22-a8o-port-0
     type: flow
     attributes:
       index: 79
       thermoModel: auto
       area: 0.002
-  - id: reactflow__edge-LosslessSplitter16-ngmLosslessSplitter16-ngm-port-2-IsentropicAreaChange12-i3qIsentropicAreaChange12-i3q-port-0
-    source: LosslessSplitter16-ngm
+  - id: reactflow__edge-Junction16-ngmJunction16-ngm-port-2-IsentropicAreaChange12-i3qIsentropicAreaChange12-i3q-port-0
+    source: Junction16-ngm
     target: IsentropicAreaChange12-i3q
-    sourceHandle: LosslessSplitter16-ngm-port-2
+    sourceHandle: Junction16-ngm-port-2
     targetHandle: IsentropicAreaChange12-i3q-port-0
     type: flow
     attributes:
@@ -3066,20 +3041,20 @@ model:
       index: 212
       thermoModel: auto
       area: 0.01
-  - id: reactflow__edge-SuddenAreaChange7-h5pSuddenAreaChange7-h5p-port-1-JunctionStaticP16-6fdJunctionStaticP16-6fd-port-1
+  - id: reactflow__edge-SuddenAreaChange7-h5pSuddenAreaChange7-h5p-port-1-Junction16-6fdJunction16-6fd-port-1
     source: SuddenAreaChange7-h5p
-    target: JunctionStaticP16-6fd
+    target: Junction16-6fd
     sourceHandle: SuddenAreaChange7-h5p-port-1
-    targetHandle: JunctionStaticP16-6fd-port-1
+    targetHandle: Junction16-6fd-port-1
     type: flow
     attributes:
       index: 209
       thermoModel: auto
       area: 0.01
-  - id: reactflow__edge-JunctionStaticP16-6fdJunctionStaticP16-6fd-port-2-Duct32-69kDuct32-69k-port-0
-    source: JunctionStaticP16-6fd
+  - id: reactflow__edge-Junction16-6fdJunction16-6fd-port-2-Duct32-69kDuct32-69k-port-0
+    source: Junction16-6fd
     target: Duct32-69k
-    sourceHandle: JunctionStaticP16-6fd-port-2
+    sourceHandle: Junction16-6fd-port-2
     targetHandle: Duct32-69k-port-0
     type: flow
     attributes:
@@ -3096,100 +3071,100 @@ model:
       index: 111
       thermoModel: auto
       area: 0.002
-  - id: reactflow__edge-Duct33-pmeDuct33-pme-port-1-JunctionStaticP16-6fdJunctionStaticP16-6fd-port-0
+  - id: reactflow__edge-Duct33-pmeDuct33-pme-port-1-Junction16-6fdJunction16-6fd-port-0
     source: Duct33-pme
-    target: JunctionStaticP16-6fd
+    target: Junction16-6fd
     sourceHandle: Duct33-pme-port-1
-    targetHandle: JunctionStaticP16-6fd-port-0
+    targetHandle: Junction16-6fd-port-0
     type: flow
     attributes:
       index: 153
       thermoModel: auto
       area: 0.002
-  - id: reactflow__edge-Pipe13-52nPipe13-52n-port-1-LosslessSplitter16-ngmLosslessSplitter16-ngm-port-0
+  - id: reactflow__edge-Pipe13-52nPipe13-52n-port-1-Junction16-ngmJunction16-ngm-port-0
     source: Pipe13-52n
-    target: LosslessSplitter16-ngm
+    target: Junction16-ngm
     sourceHandle: Pipe13-52n-port-1
-    targetHandle: LosslessSplitter16-ngm-port-0
+    targetHandle: Junction16-ngm-port-0
     type: flow
     attributes:
       index: 53
       thermoModel: auto
       area: 0.008
-  - id: reactflow__edge-Orifice23-yn0Orifice23-yn0-port-1-JunctionStaticP17-cxiJunctionStaticP17-cxi-port-0
+  - id: reactflow__edge-Orifice23-yn0Orifice23-yn0-port-1-Junction17-cxiJunction17-cxi-port-0
     source: Orifice23-yn0
-    target: JunctionStaticP17-cxi
+    target: Junction17-cxi
     sourceHandle: Orifice23-yn0-port-1
-    targetHandle: JunctionStaticP17-cxi-port-0
+    targetHandle: Junction17-cxi-port-0
     type: flow
     attributes:
       index: 113
       thermoModel: auto
       area: 0.0035
-  - id: reactflow__edge-EquilibriumFlame6-ne7EquilibriumFlame6-ne7-port-1-JunctionStaticP17-cxiJunctionStaticP17-cxi-port-1
+  - id: reactflow__edge-EquilibriumFlame6-ne7EquilibriumFlame6-ne7-port-1-Junction17-cxiJunction17-cxi-port-1
     source: EquilibriumFlame6-ne7
-    target: JunctionStaticP17-cxi
+    target: Junction17-cxi
     sourceHandle: EquilibriumFlame6-ne7-port-1
-    targetHandle: JunctionStaticP17-cxi-port-1
+    targetHandle: Junction17-cxi-port-1
     type: flow
     attributes:
       index: 155
       thermoModel: auto
       area: 0.01
-  - id: reactflow__edge-LosslessSplitter17-ljjLosslessSplitter17-ljj-port-1-Pipe13-52nPipe13-52n-port-0
-    source: LosslessSplitter17-ljj
+  - id: reactflow__edge-Junction17-ljjJunction17-ljj-port-1-Pipe13-52nPipe13-52n-port-0
+    source: Junction17-ljj
     target: Pipe13-52n
-    sourceHandle: LosslessSplitter17-ljj-port-1
+    sourceHandle: Junction17-ljj-port-1
     targetHandle: Pipe13-52n-port-0
     type: flow
     attributes:
       index: 36
       thermoModel: auto
       area: 0.008
-  - id: reactflow__edge-LosslessSplitter17-ljjLosslessSplitter17-ljj-port-2-Duct34-11hDuct34-11h-port-0
-    source: LosslessSplitter17-ljj
+  - id: reactflow__edge-Junction17-ljjJunction17-ljj-port-2-Duct34-11hDuct34-11h-port-0
+    source: Junction17-ljj
     target: Duct34-11h
-    sourceHandle: LosslessSplitter17-ljj-port-2
+    sourceHandle: Junction17-ljj-port-2
     targetHandle: Duct34-11h-port-0
     type: flow
     attributes:
       index: 37
       thermoModel: auto
       area: 0.01
-  - id: reactflow__edge-Duct34-11hDuct34-11h-port-1-LosslessSplitter18-ek4LosslessSplitter18-ek4-port-0
+  - id: reactflow__edge-Duct34-11hDuct34-11h-port-1-Junction18-ek4Junction18-ek4-port-0
     source: Duct34-11h
-    target: LosslessSplitter18-ek4
+    target: Junction18-ek4
     sourceHandle: Duct34-11h-port-1
-    targetHandle: LosslessSplitter18-ek4-port-0
+    targetHandle: Junction18-ek4-port-0
     type: flow
     attributes:
       index: 54
       thermoModel: auto
       area: 0.01
-  - id: reactflow__edge-LosslessSplitter18-ek4LosslessSplitter18-ek4-port-1-Orifice23-yn0Orifice23-yn0-port-0
-    source: LosslessSplitter18-ek4
+  - id: reactflow__edge-Junction18-ek4Junction18-ek4-port-1-Orifice23-yn0Orifice23-yn0-port-0
+    source: Junction18-ek4
     target: Orifice23-yn0
-    sourceHandle: LosslessSplitter18-ek4-port-1
+    sourceHandle: Junction18-ek4-port-1
     targetHandle: Orifice23-yn0-port-0
     type: flow
     attributes:
       index: 81
       thermoModel: auto
       area: 0.0035
-  - id: reactflow__edge-Duct35-sz9Duct35-sz9-port-1-JunctionStaticP18-ordJunctionStaticP18-ord-port-0
+  - id: reactflow__edge-Duct35-sz9Duct35-sz9-port-1-Junction18-ordJunction18-ord-port-0
     source: Duct35-sz9
-    target: JunctionStaticP18-ord
+    target: Junction18-ord
     sourceHandle: Duct35-sz9-port-1
-    targetHandle: JunctionStaticP18-ord-port-0
+    targetHandle: Junction18-ord-port-0
     type: flow
     attributes:
       index: 213
       thermoModel: auto
       area: 0.012
-  - id: reactflow__edge-LosslessSplitter18-ek4LosslessSplitter18-ek4-port-2-Duct36-igsDuct36-igs-port-0
-    source: LosslessSplitter18-ek4
+  - id: reactflow__edge-Junction18-ek4Junction18-ek4-port-2-Duct36-igsDuct36-igs-port-0
+    source: Junction18-ek4
     target: Duct36-igs
-    sourceHandle: LosslessSplitter18-ek4-port-2
+    sourceHandle: Junction18-ek4-port-2
     targetHandle: Duct36-igs-port-0
     type: flow
     attributes:
@@ -3206,41 +3181,41 @@ model:
       index: 114
       thermoModel: auto
       area: 0.0045
-  - id: reactflow__edge-Orifice24-31bOrifice24-31b-port-1-JunctionStaticP18-ordJunctionStaticP18-ord-port-1
+  - id: reactflow__edge-Orifice24-31bOrifice24-31b-port-1-Junction18-ordJunction18-ord-port-1
     source: Orifice24-31b
-    target: JunctionStaticP18-ord
+    target: Junction18-ord
     sourceHandle: Orifice24-31b-port-1
-    targetHandle: JunctionStaticP18-ord-port-1
+    targetHandle: Junction18-ord-port-1
     type: flow
     attributes:
       index: 159
       thermoModel: auto
       area: 0.0045
-  - id: reactflow__edge-JunctionStaticP18-ordJunctionStaticP18-ord-port-2-IsentropicAreaChange13-hqbIsentropicAreaChange13-hqb-port-0
-    source: JunctionStaticP18-ord
+  - id: reactflow__edge-Junction18-ordJunction18-ord-port-2-IsentropicAreaChange13-hqbIsentropicAreaChange13-hqb-port-0
+    source: Junction18-ord
     target: IsentropicAreaChange13-hqb
-    sourceHandle: JunctionStaticP18-ord-port-2
+    sourceHandle: Junction18-ord-port-2
     targetHandle: IsentropicAreaChange13-hqb-port-0
     type: flow
     attributes:
       index: 215
       thermoModel: auto
       area: 0.012
-  - id: reactflow__edge-JunctionStaticP17-cxiJunctionStaticP17-cxi-port-3-Duct35-sz9Duct35-sz9-port-0
-    source: JunctionStaticP17-cxi
+  - id: reactflow__edge-Junction17-cxiJunction17-cxi-port-3-Duct35-sz9Duct35-sz9-port-0
+    source: Junction17-cxi
     target: Duct35-sz9
-    sourceHandle: JunctionStaticP17-cxi-port-3
+    sourceHandle: Junction17-cxi-port-3
     targetHandle: Duct35-sz9-port-0
     type: flow
     attributes:
       index: 156
       thermoModel: auto
       area: 0.012
-  - id: reactflow__edge-Duct37-ltuDuct37-ltu-port-1-JunctionStaticP17-cxiJunctionStaticP17-cxi-port-2
+  - id: reactflow__edge-Duct37-ltuDuct37-ltu-port-1-Junction17-cxiJunction17-cxi-port-2
     source: Duct37-ltu
-    target: JunctionStaticP17-cxi
+    target: Junction17-cxi
     sourceHandle: Duct37-ltu-port-1
-    targetHandle: JunctionStaticP17-cxi-port-2
+    targetHandle: Junction17-cxi-port-2
     type: flow
     attributes:
       index: 157
@@ -3256,30 +3231,30 @@ model:
       index: 214
       thermoModel: auto
       area: 0.0015
-  - id: reactflow__edge-JunctionStaticP17-cxiJunctionStaticP17-cxi-port-4-Orifice21-z14Orifice21-z14-port-0
-    source: JunctionStaticP17-cxi
+  - id: reactflow__edge-Junction17-cxiJunction17-cxi-port-4-Orifice21-z14Orifice21-z14-port-0
+    source: Junction17-cxi
     target: Orifice21-z14
-    sourceHandle: JunctionStaticP17-cxi-port-4
+    sourceHandle: Junction17-cxi-port-4
     targetHandle: Orifice21-z14-port-0
     type: flow
     attributes:
       index: 158
       thermoModel: auto
       area: 0.0015
-  - id: reactflow__edge-LosslessSplitter19-p2iLosslessSplitter19-p2i-port-1-Orifice26-32dOrifice26-32d-port-0
-    source: LosslessSplitter19-p2i
+  - id: reactflow__edge-Junction19-p2iJunction19-p2i-port-1-Orifice26-32dOrifice26-32d-port-0
+    source: Junction19-p2i
     target: Orifice26-32d
-    sourceHandle: LosslessSplitter19-p2i-port-1
+    sourceHandle: Junction19-p2i-port-1
     targetHandle: Orifice26-32d-port-0
     type: flow
     attributes:
       index: 83
       thermoModel: auto
       area: 0.002
-  - id: reactflow__edge-LosslessSplitter19-p2iLosslessSplitter19-p2i-port-2-IsentropicAreaChange14-d01IsentropicAreaChange14-d01-port-0
-    source: LosslessSplitter19-p2i
+  - id: reactflow__edge-Junction19-p2iJunction19-p2i-port-2-IsentropicAreaChange14-d01IsentropicAreaChange14-d01-port-0
+    source: Junction19-p2i
     target: IsentropicAreaChange14-d01
-    sourceHandle: LosslessSplitter19-p2i-port-2
+    sourceHandle: Junction19-p2i-port-2
     targetHandle: IsentropicAreaChange14-d01-port-0
     type: flow
     attributes:
@@ -3326,20 +3301,20 @@ model:
       index: 219
       thermoModel: auto
       area: 0.01
-  - id: reactflow__edge-SuddenAreaChange8-z8iSuddenAreaChange8-z8i-port-1-JunctionStaticP19-5n7JunctionStaticP19-5n7-port-1
+  - id: reactflow__edge-SuddenAreaChange8-z8iSuddenAreaChange8-z8i-port-1-Junction19-5n7Junction19-5n7-port-1
     source: SuddenAreaChange8-z8i
-    target: JunctionStaticP19-5n7
+    target: Junction19-5n7
     sourceHandle: SuddenAreaChange8-z8i-port-1
-    targetHandle: JunctionStaticP19-5n7-port-1
+    targetHandle: Junction19-5n7-port-1
     type: flow
     attributes:
       index: 216
       thermoModel: auto
       area: 0.01
-  - id: reactflow__edge-JunctionStaticP19-5n7JunctionStaticP19-5n7-port-2-Duct38-ct9Duct38-ct9-port-0
-    source: JunctionStaticP19-5n7
+  - id: reactflow__edge-Junction19-5n7Junction19-5n7-port-2-Duct38-ct9Duct38-ct9-port-0
+    source: Junction19-5n7
     target: Duct38-ct9
-    sourceHandle: JunctionStaticP19-5n7-port-2
+    sourceHandle: Junction19-5n7-port-2
     targetHandle: Duct38-ct9-port-0
     type: flow
     attributes:
@@ -3356,100 +3331,100 @@ model:
       index: 115
       thermoModel: auto
       area: 0.002
-  - id: reactflow__edge-Duct39-1o4Duct39-1o4-port-1-JunctionStaticP19-5n7JunctionStaticP19-5n7-port-0
+  - id: reactflow__edge-Duct39-1o4Duct39-1o4-port-1-Junction19-5n7Junction19-5n7-port-0
     source: Duct39-1o4
-    target: JunctionStaticP19-5n7
+    target: Junction19-5n7
     sourceHandle: Duct39-1o4-port-1
-    targetHandle: JunctionStaticP19-5n7-port-0
+    targetHandle: Junction19-5n7-port-0
     type: flow
     attributes:
       index: 160
       thermoModel: auto
       area: 0.002
-  - id: reactflow__edge-Pipe15-9tqPipe15-9tq-port-1-LosslessSplitter19-p2iLosslessSplitter19-p2i-port-0
+  - id: reactflow__edge-Pipe15-9tqPipe15-9tq-port-1-Junction19-p2iJunction19-p2i-port-0
     source: Pipe15-9tq
-    target: LosslessSplitter19-p2i
+    target: Junction19-p2i
     sourceHandle: Pipe15-9tq-port-1
-    targetHandle: LosslessSplitter19-p2i-port-0
+    targetHandle: Junction19-p2i-port-0
     type: flow
     attributes:
       index: 55
       thermoModel: auto
       area: 0.008
-  - id: reactflow__edge-Orifice27-eh1Orifice27-eh1-port-1-JunctionStaticP20-1bvJunctionStaticP20-1bv-port-0
+  - id: reactflow__edge-Orifice27-eh1Orifice27-eh1-port-1-Junction20-1bvJunction20-1bv-port-0
     source: Orifice27-eh1
-    target: JunctionStaticP20-1bv
+    target: Junction20-1bv
     sourceHandle: Orifice27-eh1-port-1
-    targetHandle: JunctionStaticP20-1bv-port-0
+    targetHandle: Junction20-1bv-port-0
     type: flow
     attributes:
       index: 117
       thermoModel: auto
       area: 0.0035
-  - id: reactflow__edge-EquilibriumFlame7-zpeEquilibriumFlame7-zpe-port-1-JunctionStaticP20-1bvJunctionStaticP20-1bv-port-1
+  - id: reactflow__edge-EquilibriumFlame7-zpeEquilibriumFlame7-zpe-port-1-Junction20-1bvJunction20-1bv-port-1
     source: EquilibriumFlame7-zpe
-    target: JunctionStaticP20-1bv
+    target: Junction20-1bv
     sourceHandle: EquilibriumFlame7-zpe-port-1
-    targetHandle: JunctionStaticP20-1bv-port-1
+    targetHandle: Junction20-1bv-port-1
     type: flow
     attributes:
       index: 162
       thermoModel: auto
       area: 0.01
-  - id: reactflow__edge-LosslessSplitter20-w5bLosslessSplitter20-w5b-port-1-Pipe15-9tqPipe15-9tq-port-0
-    source: LosslessSplitter20-w5b
+  - id: reactflow__edge-Junction20-w5bJunction20-w5b-port-1-Pipe15-9tqPipe15-9tq-port-0
+    source: Junction20-w5b
     target: Pipe15-9tq
-    sourceHandle: LosslessSplitter20-w5b-port-1
+    sourceHandle: Junction20-w5b-port-1
     targetHandle: Pipe15-9tq-port-0
     type: flow
     attributes:
       index: 38
       thermoModel: auto
       area: 0.008
-  - id: reactflow__edge-LosslessSplitter20-w5bLosslessSplitter20-w5b-port-2-Duct40-bweDuct40-bwe-port-0
-    source: LosslessSplitter20-w5b
+  - id: reactflow__edge-Junction20-w5bJunction20-w5b-port-2-Duct40-bweDuct40-bwe-port-0
+    source: Junction20-w5b
     target: Duct40-bwe
-    sourceHandle: LosslessSplitter20-w5b-port-2
+    sourceHandle: Junction20-w5b-port-2
     targetHandle: Duct40-bwe-port-0
     type: flow
     attributes:
       index: 39
       thermoModel: auto
       area: 0.01
-  - id: reactflow__edge-Duct40-bweDuct40-bwe-port-1-LosslessSplitter21-qw8LosslessSplitter21-qw8-port-0
+  - id: reactflow__edge-Duct40-bweDuct40-bwe-port-1-Junction21-qw8Junction21-qw8-port-0
     source: Duct40-bwe
-    target: LosslessSplitter21-qw8
+    target: Junction21-qw8
     sourceHandle: Duct40-bwe-port-1
-    targetHandle: LosslessSplitter21-qw8-port-0
+    targetHandle: Junction21-qw8-port-0
     type: flow
     attributes:
       index: 56
       thermoModel: auto
       area: 0.01
-  - id: reactflow__edge-LosslessSplitter21-qw8LosslessSplitter21-qw8-port-1-Orifice27-eh1Orifice27-eh1-port-0
-    source: LosslessSplitter21-qw8
+  - id: reactflow__edge-Junction21-qw8Junction21-qw8-port-1-Orifice27-eh1Orifice27-eh1-port-0
+    source: Junction21-qw8
     target: Orifice27-eh1
-    sourceHandle: LosslessSplitter21-qw8-port-1
+    sourceHandle: Junction21-qw8-port-1
     targetHandle: Orifice27-eh1-port-0
     type: flow
     attributes:
       index: 85
       thermoModel: auto
       area: 0.0035
-  - id: reactflow__edge-Duct41-2chDuct41-2ch-port-1-JunctionStaticP21-uv4JunctionStaticP21-uv4-port-0
+  - id: reactflow__edge-Duct41-2chDuct41-2ch-port-1-Junction21-uv4Junction21-uv4-port-0
     source: Duct41-2ch
-    target: JunctionStaticP21-uv4
+    target: Junction21-uv4
     sourceHandle: Duct41-2ch-port-1
-    targetHandle: JunctionStaticP21-uv4-port-0
+    targetHandle: Junction21-uv4-port-0
     type: flow
     attributes:
       index: 220
       thermoModel: auto
       area: 0.012
-  - id: reactflow__edge-LosslessSplitter21-qw8LosslessSplitter21-qw8-port-2-Duct42-un3Duct42-un3-port-0
-    source: LosslessSplitter21-qw8
+  - id: reactflow__edge-Junction21-qw8Junction21-qw8-port-2-Duct42-un3Duct42-un3-port-0
+    source: Junction21-qw8
     target: Duct42-un3
-    sourceHandle: LosslessSplitter21-qw8-port-2
+    sourceHandle: Junction21-qw8-port-2
     targetHandle: Duct42-un3-port-0
     type: flow
     attributes:
@@ -3466,41 +3441,41 @@ model:
       index: 118
       thermoModel: auto
       area: 0.0045
-  - id: reactflow__edge-Orifice28-8bxOrifice28-8bx-port-1-JunctionStaticP21-uv4JunctionStaticP21-uv4-port-1
+  - id: reactflow__edge-Orifice28-8bxOrifice28-8bx-port-1-Junction21-uv4Junction21-uv4-port-1
     source: Orifice28-8bx
-    target: JunctionStaticP21-uv4
+    target: Junction21-uv4
     sourceHandle: Orifice28-8bx-port-1
-    targetHandle: JunctionStaticP21-uv4-port-1
+    targetHandle: Junction21-uv4-port-1
     type: flow
     attributes:
       index: 166
       thermoModel: auto
       area: 0.0045
-  - id: reactflow__edge-JunctionStaticP21-uv4JunctionStaticP21-uv4-port-2-IsentropicAreaChange15-7wbIsentropicAreaChange15-7wb-port-0
-    source: JunctionStaticP21-uv4
+  - id: reactflow__edge-Junction21-uv4Junction21-uv4-port-2-IsentropicAreaChange15-7wbIsentropicAreaChange15-7wb-port-0
+    source: Junction21-uv4
     target: IsentropicAreaChange15-7wb
-    sourceHandle: JunctionStaticP21-uv4-port-2
+    sourceHandle: Junction21-uv4-port-2
     targetHandle: IsentropicAreaChange15-7wb-port-0
     type: flow
     attributes:
       index: 222
       thermoModel: auto
       area: 0.012
-  - id: reactflow__edge-JunctionStaticP20-1bvJunctionStaticP20-1bv-port-3-Duct41-2chDuct41-2ch-port-0
-    source: JunctionStaticP20-1bv
+  - id: reactflow__edge-Junction20-1bvJunction20-1bv-port-3-Duct41-2chDuct41-2ch-port-0
+    source: Junction20-1bv
     target: Duct41-2ch
-    sourceHandle: JunctionStaticP20-1bv-port-3
+    sourceHandle: Junction20-1bv-port-3
     targetHandle: Duct41-2ch-port-0
     type: flow
     attributes:
       index: 163
       thermoModel: auto
       area: 0.012
-  - id: reactflow__edge-Duct43-phtDuct43-pht-port-1-JunctionStaticP20-1bvJunctionStaticP20-1bv-port-2
+  - id: reactflow__edge-Duct43-phtDuct43-pht-port-1-Junction20-1bvJunction20-1bv-port-2
     source: Duct43-pht
-    target: JunctionStaticP20-1bv
+    target: Junction20-1bv
     sourceHandle: Duct43-pht-port-1
-    targetHandle: JunctionStaticP20-1bv-port-2
+    targetHandle: Junction20-1bv-port-2
     type: flow
     attributes:
       index: 164
@@ -3516,20 +3491,20 @@ model:
       index: 221
       thermoModel: auto
       area: 0.0015
-  - id: reactflow__edge-LosslessSplitter22-2x5LosslessSplitter22-2x5-port-1-Orifice30-znmOrifice30-znm-port-0
-    source: LosslessSplitter22-2x5
+  - id: reactflow__edge-Junction22-2x5Junction22-2x5-port-1-Orifice30-znmOrifice30-znm-port-0
+    source: Junction22-2x5
     target: Orifice30-znm
-    sourceHandle: LosslessSplitter22-2x5-port-1
+    sourceHandle: Junction22-2x5-port-1
     targetHandle: Orifice30-znm-port-0
     type: flow
     attributes:
       index: 87
       thermoModel: auto
       area: 0.002
-  - id: reactflow__edge-LosslessSplitter22-2x5LosslessSplitter22-2x5-port-2-IsentropicAreaChange16-z0zIsentropicAreaChange16-z0z-port-0
-    source: LosslessSplitter22-2x5
+  - id: reactflow__edge-Junction22-2x5Junction22-2x5-port-2-IsentropicAreaChange16-z0zIsentropicAreaChange16-z0z-port-0
+    source: Junction22-2x5
     target: IsentropicAreaChange16-z0z
-    sourceHandle: LosslessSplitter22-2x5-port-2
+    sourceHandle: Junction22-2x5-port-2
     targetHandle: IsentropicAreaChange16-z0z-port-0
     type: flow
     attributes:
@@ -3576,20 +3551,20 @@ model:
       index: 226
       thermoModel: auto
       area: 0.01
-  - id: reactflow__edge-SuddenAreaChange9-7hxSuddenAreaChange9-7hx-port-1-JunctionStaticP22-vlbJunctionStaticP22-vlb-port-1
+  - id: reactflow__edge-SuddenAreaChange9-7hxSuddenAreaChange9-7hx-port-1-Junction22-vlbJunction22-vlb-port-1
     source: SuddenAreaChange9-7hx
-    target: JunctionStaticP22-vlb
+    target: Junction22-vlb
     sourceHandle: SuddenAreaChange9-7hx-port-1
-    targetHandle: JunctionStaticP22-vlb-port-1
+    targetHandle: Junction22-vlb-port-1
     type: flow
     attributes:
       index: 223
       thermoModel: auto
       area: 0.01
-  - id: reactflow__edge-JunctionStaticP22-vlbJunctionStaticP22-vlb-port-2-Duct44-ho5Duct44-ho5-port-0
-    source: JunctionStaticP22-vlb
+  - id: reactflow__edge-Junction22-vlbJunction22-vlb-port-2-Duct44-ho5Duct44-ho5-port-0
+    source: Junction22-vlb
     target: Duct44-ho5
-    sourceHandle: JunctionStaticP22-vlb-port-2
+    sourceHandle: Junction22-vlb-port-2
     targetHandle: Duct44-ho5-port-0
     type: flow
     attributes:
@@ -3606,100 +3581,100 @@ model:
       index: 119
       thermoModel: auto
       area: 0.002
-  - id: reactflow__edge-Duct45-fbrDuct45-fbr-port-1-JunctionStaticP22-vlbJunctionStaticP22-vlb-port-0
+  - id: reactflow__edge-Duct45-fbrDuct45-fbr-port-1-Junction22-vlbJunction22-vlb-port-0
     source: Duct45-fbr
-    target: JunctionStaticP22-vlb
+    target: Junction22-vlb
     sourceHandle: Duct45-fbr-port-1
-    targetHandle: JunctionStaticP22-vlb-port-0
+    targetHandle: Junction22-vlb-port-0
     type: flow
     attributes:
       index: 167
       thermoModel: auto
       area: 0.002
-  - id: reactflow__edge-Pipe17-66tPipe17-66t-port-1-LosslessSplitter22-2x5LosslessSplitter22-2x5-port-0
+  - id: reactflow__edge-Pipe17-66tPipe17-66t-port-1-Junction22-2x5Junction22-2x5-port-0
     source: Pipe17-66t
-    target: LosslessSplitter22-2x5
+    target: Junction22-2x5
     sourceHandle: Pipe17-66t-port-1
-    targetHandle: LosslessSplitter22-2x5-port-0
+    targetHandle: Junction22-2x5-port-0
     type: flow
     attributes:
       index: 57
       thermoModel: auto
       area: 0.008
-  - id: reactflow__edge-Orifice31-c93Orifice31-c93-port-1-JunctionStaticP23-5e5JunctionStaticP23-5e5-port-0
+  - id: reactflow__edge-Orifice31-c93Orifice31-c93-port-1-Junction23-5e5Junction23-5e5-port-0
     source: Orifice31-c93
-    target: JunctionStaticP23-5e5
+    target: Junction23-5e5
     sourceHandle: Orifice31-c93-port-1
-    targetHandle: JunctionStaticP23-5e5-port-0
+    targetHandle: Junction23-5e5-port-0
     type: flow
     attributes:
       index: 121
       thermoModel: auto
       area: 0.0035
-  - id: reactflow__edge-EquilibriumFlame8-7c6EquilibriumFlame8-7c6-port-1-JunctionStaticP23-5e5JunctionStaticP23-5e5-port-1
+  - id: reactflow__edge-EquilibriumFlame8-7c6EquilibriumFlame8-7c6-port-1-Junction23-5e5Junction23-5e5-port-1
     source: EquilibriumFlame8-7c6
-    target: JunctionStaticP23-5e5
+    target: Junction23-5e5
     sourceHandle: EquilibriumFlame8-7c6-port-1
-    targetHandle: JunctionStaticP23-5e5-port-1
+    targetHandle: Junction23-5e5-port-1
     type: flow
     attributes:
       index: 169
       thermoModel: auto
       area: 0.01
-  - id: reactflow__edge-LosslessSplitter23-hblLosslessSplitter23-hbl-port-1-Pipe17-66tPipe17-66t-port-0
-    source: LosslessSplitter23-hbl
+  - id: reactflow__edge-Junction23-hblJunction23-hbl-port-1-Pipe17-66tPipe17-66t-port-0
+    source: Junction23-hbl
     target: Pipe17-66t
-    sourceHandle: LosslessSplitter23-hbl-port-1
+    sourceHandle: Junction23-hbl-port-1
     targetHandle: Pipe17-66t-port-0
     type: flow
     attributes:
       index: 40
       thermoModel: auto
       area: 0.008
-  - id: reactflow__edge-LosslessSplitter23-hblLosslessSplitter23-hbl-port-2-Duct46-kneDuct46-kne-port-0
-    source: LosslessSplitter23-hbl
+  - id: reactflow__edge-Junction23-hblJunction23-hbl-port-2-Duct46-kneDuct46-kne-port-0
+    source: Junction23-hbl
     target: Duct46-kne
-    sourceHandle: LosslessSplitter23-hbl-port-2
+    sourceHandle: Junction23-hbl-port-2
     targetHandle: Duct46-kne-port-0
     type: flow
     attributes:
       index: 41
       thermoModel: auto
       area: 0.01
-  - id: reactflow__edge-Duct46-kneDuct46-kne-port-1-LosslessSplitter24-vyeLosslessSplitter24-vye-port-0
+  - id: reactflow__edge-Duct46-kneDuct46-kne-port-1-Junction24-vyeJunction24-vye-port-0
     source: Duct46-kne
-    target: LosslessSplitter24-vye
+    target: Junction24-vye
     sourceHandle: Duct46-kne-port-1
-    targetHandle: LosslessSplitter24-vye-port-0
+    targetHandle: Junction24-vye-port-0
     type: flow
     attributes:
       index: 58
       thermoModel: auto
       area: 0.01
-  - id: reactflow__edge-LosslessSplitter24-vyeLosslessSplitter24-vye-port-1-Orifice31-c93Orifice31-c93-port-0
-    source: LosslessSplitter24-vye
+  - id: reactflow__edge-Junction24-vyeJunction24-vye-port-1-Orifice31-c93Orifice31-c93-port-0
+    source: Junction24-vye
     target: Orifice31-c93
-    sourceHandle: LosslessSplitter24-vye-port-1
+    sourceHandle: Junction24-vye-port-1
     targetHandle: Orifice31-c93-port-0
     type: flow
     attributes:
       index: 89
       thermoModel: auto
       area: 0.0035
-  - id: reactflow__edge-Duct47-z0aDuct47-z0a-port-1-JunctionStaticP24-krnJunctionStaticP24-krn-port-0
+  - id: reactflow__edge-Duct47-z0aDuct47-z0a-port-1-Junction24-krnJunction24-krn-port-0
     source: Duct47-z0a
-    target: JunctionStaticP24-krn
+    target: Junction24-krn
     sourceHandle: Duct47-z0a-port-1
-    targetHandle: JunctionStaticP24-krn-port-0
+    targetHandle: Junction24-krn-port-0
     type: flow
     attributes:
       index: 227
       thermoModel: auto
       area: 0.012
-  - id: reactflow__edge-LosslessSplitter24-vyeLosslessSplitter24-vye-port-2-Duct48-awzDuct48-awz-port-0
-    source: LosslessSplitter24-vye
+  - id: reactflow__edge-Junction24-vyeJunction24-vye-port-2-Duct48-awzDuct48-awz-port-0
+    source: Junction24-vye
     target: Duct48-awz
-    sourceHandle: LosslessSplitter24-vye-port-2
+    sourceHandle: Junction24-vye-port-2
     targetHandle: Duct48-awz-port-0
     type: flow
     attributes:
@@ -3716,80 +3691,80 @@ model:
       index: 122
       thermoModel: auto
       area: 0.0045
-  - id: reactflow__edge-Orifice32-h2tOrifice32-h2t-port-1-JunctionStaticP24-krnJunctionStaticP24-krn-port-1
+  - id: reactflow__edge-Orifice32-h2tOrifice32-h2t-port-1-Junction24-krnJunction24-krn-port-1
     source: Orifice32-h2t
-    target: JunctionStaticP24-krn
+    target: Junction24-krn
     sourceHandle: Orifice32-h2t-port-1
-    targetHandle: JunctionStaticP24-krn-port-1
+    targetHandle: Junction24-krn-port-1
     type: flow
     attributes:
       index: 172
       thermoModel: auto
       area: 0.0045
-  - id: reactflow__edge-JunctionStaticP24-krnJunctionStaticP24-krn-port-2-IsentropicAreaChange17-iziIsentropicAreaChange17-izi-port-0
-    source: JunctionStaticP24-krn
+  - id: reactflow__edge-Junction24-krnJunction24-krn-port-2-IsentropicAreaChange17-iziIsentropicAreaChange17-izi-port-0
+    source: Junction24-krn
     target: IsentropicAreaChange17-izi
-    sourceHandle: JunctionStaticP24-krn-port-2
+    sourceHandle: Junction24-krn-port-2
     targetHandle: IsentropicAreaChange17-izi-port-0
     type: flow
     attributes:
       index: 228
       thermoModel: auto
       area: 0.012
-  - id: reactflow__edge-JunctionStaticP23-5e5JunctionStaticP23-5e5-port-3-Duct47-z0aDuct47-z0a-port-0
-    source: JunctionStaticP23-5e5
+  - id: reactflow__edge-Junction23-5e5Junction23-5e5-port-3-Duct47-z0aDuct47-z0a-port-0
+    source: Junction23-5e5
     target: Duct47-z0a
-    sourceHandle: JunctionStaticP23-5e5-port-3
+    sourceHandle: Junction23-5e5-port-3
     targetHandle: Duct47-z0a-port-0
     type: flow
     attributes:
       index: 170
       thermoModel: auto
       area: 0.012
-  - id: reactflow__edge-JunctionStaticP23-5e5JunctionStaticP23-5e5-port-4-Orifice29-nzyOrifice29-nzy-port-0
-    source: JunctionStaticP23-5e5
+  - id: reactflow__edge-Junction23-5e5Junction23-5e5-port-4-Orifice29-nzyOrifice29-nzy-port-0
+    source: Junction23-5e5
     target: Orifice29-nzy
-    sourceHandle: JunctionStaticP23-5e5-port-4
+    sourceHandle: Junction23-5e5-port-4
     targetHandle: Orifice29-nzy-port-0
     type: flow
     attributes:
       index: 171
       thermoModel: auto
       area: 0.0015
-  - id: reactflow__edge-JunctionStaticP20-1bvJunctionStaticP20-1bv-port-4-Orifice25-l8dOrifice25-l8d-port-0
-    source: JunctionStaticP20-1bv
+  - id: reactflow__edge-Junction20-1bvJunction20-1bv-port-4-Orifice25-l8dOrifice25-l8d-port-0
+    source: Junction20-1bv
     target: Orifice25-l8d
-    sourceHandle: JunctionStaticP20-1bv-port-4
+    sourceHandle: Junction20-1bv-port-4
     targetHandle: Orifice25-l8d-port-0
     type: flow
     attributes:
       index: 165
       thermoModel: auto
       area: 0.0015
-  - id: reactflow__edge-JunctionStaticP14-bg3JunctionStaticP14-bg3-port-4-Orifice17-ch2Orifice17-ch2-port-0
-    source: JunctionStaticP14-bg3
+  - id: reactflow__edge-Junction14-bg3Junction14-bg3-port-4-Orifice17-ch2Orifice17-ch2-port-0
+    source: Junction14-bg3
     target: Orifice17-ch2
-    sourceHandle: JunctionStaticP14-bg3-port-4
+    sourceHandle: Junction14-bg3-port-4
     targetHandle: Orifice17-ch2-port-0
     type: flow
     attributes:
       index: 151
       thermoModel: auto
       area: 0.0015
-  - id: reactflow__edge-Duct49-5c3Duct49-5c3-port-1-JunctionStaticP23-5e5JunctionStaticP23-5e5-port-2
+  - id: reactflow__edge-Duct49-5c3Duct49-5c3-port-1-Junction23-5e5Junction23-5e5-port-2
     source: Duct49-5c3
-    target: JunctionStaticP23-5e5
+    target: Junction23-5e5
     sourceHandle: Duct49-5c3-port-1
-    targetHandle: JunctionStaticP23-5e5-port-2
+    targetHandle: Junction23-5e5-port-2
     type: flow
     attributes:
       index: 124
       thermoModel: auto
       area: 0.0015
-  - id: reactflow__edge-JunctionStaticP2-mp3JunctionStaticP2-mp3-port-4-Orifice33-xbaOrifice33-xba-port-0
-    source: JunctionStaticP2-mp3
+  - id: reactflow__edge-Junction2-mp3Junction2-mp3-port-4-Orifice33-xbaOrifice33-xba-port-0
+    source: Junction2-mp3
     target: Orifice33-xba
-    sourceHandle: JunctionStaticP2-mp3-port-4
+    sourceHandle: Junction2-mp3-port-4
     targetHandle: Orifice33-xba-port-0
     type: flow
     attributes:
@@ -3806,131 +3781,131 @@ model:
       index: 93
       thermoModel: auto
       area: 0.0015
-  - id: reactflow__edge-IsentropicAreaChange17-iziIsentropicAreaChange17-izi-port-1-Mixer1-c1hMixer1-c1h-port-7
+  - id: reactflow__edge-IsentropicAreaChange17-iziIsentropicAreaChange17-izi-port-1-Junction1-c1hJunction1-c1h-port-7
     source: IsentropicAreaChange17-izi
-    target: Mixer1-c1h
+    target: Junction1-c1h
     sourceHandle: IsentropicAreaChange17-izi-port-1
-    targetHandle: Mixer1-c1h-port-7
+    targetHandle: Junction1-c1h-port-7
     type: flow
     attributes:
       index: 173
       thermoModel: auto
       area: 0.008
-  - id: reactflow__edge-IsentropicAreaChange15-7wbIsentropicAreaChange15-7wb-port-1-Mixer1-c1hMixer1-c1h-port-6
+  - id: reactflow__edge-IsentropicAreaChange15-7wbIsentropicAreaChange15-7wb-port-1-Junction1-c1hJunction1-c1h-port-6
     source: IsentropicAreaChange15-7wb
-    target: Mixer1-c1h
+    target: Junction1-c1h
     sourceHandle: IsentropicAreaChange15-7wb-port-1
-    targetHandle: Mixer1-c1h-port-6
+    targetHandle: Junction1-c1h-port-6
     type: flow
     attributes:
       index: 174
       thermoModel: auto
       area: 0.008
-  - id: reactflow__edge-IsentropicAreaChange13-hqbIsentropicAreaChange13-hqb-port-1-Mixer1-c1hMixer1-c1h-port-5
+  - id: reactflow__edge-IsentropicAreaChange13-hqbIsentropicAreaChange13-hqb-port-1-Junction1-c1hJunction1-c1h-port-5
     source: IsentropicAreaChange13-hqb
-    target: Mixer1-c1h
+    target: Junction1-c1h
     sourceHandle: IsentropicAreaChange13-hqb-port-1
-    targetHandle: Mixer1-c1h-port-5
+    targetHandle: Junction1-c1h-port-5
     type: flow
     attributes:
       index: 175
       thermoModel: auto
       area: 0.008
-  - id: reactflow__edge-IsentropicAreaChange11-h3kIsentropicAreaChange11-h3k-port-1-Mixer1-c1hMixer1-c1h-port-4
+  - id: reactflow__edge-IsentropicAreaChange11-h3kIsentropicAreaChange11-h3k-port-1-Junction1-c1hJunction1-c1h-port-4
     source: IsentropicAreaChange11-h3k
-    target: Mixer1-c1h
+    target: Junction1-c1h
     sourceHandle: IsentropicAreaChange11-h3k-port-1
-    targetHandle: Mixer1-c1h-port-4
+    targetHandle: Junction1-c1h-port-4
     type: flow
     attributes:
       index: 176
       thermoModel: auto
       area: 0.008
-  - id: reactflow__edge-IsentropicAreaChange9-o26IsentropicAreaChange9-o26-port-1-Mixer1-c1hMixer1-c1h-port-3
+  - id: reactflow__edge-IsentropicAreaChange9-o26IsentropicAreaChange9-o26-port-1-Junction1-c1hJunction1-c1h-port-3
     source: IsentropicAreaChange9-o26
-    target: Mixer1-c1h
+    target: Junction1-c1h
     sourceHandle: IsentropicAreaChange9-o26-port-1
-    targetHandle: Mixer1-c1h-port-3
+    targetHandle: Junction1-c1h-port-3
     type: flow
     attributes:
       index: 177
       thermoModel: auto
       area: 0.008
-  - id: reactflow__edge-IsentropicAreaChange7-ymgIsentropicAreaChange7-ymg-port-1-Mixer1-c1hMixer1-c1h-port-2
+  - id: reactflow__edge-IsentropicAreaChange7-ymgIsentropicAreaChange7-ymg-port-1-Junction1-c1hJunction1-c1h-port-2
     source: IsentropicAreaChange7-ymg
-    target: Mixer1-c1h
+    target: Junction1-c1h
     sourceHandle: IsentropicAreaChange7-ymg-port-1
-    targetHandle: Mixer1-c1h-port-2
+    targetHandle: Junction1-c1h-port-2
     type: flow
     attributes:
       index: 178
       thermoModel: auto
       area: 0.008
-  - id: reactflow__edge-IsentropicAreaChange5-3qtIsentropicAreaChange5-3qt-port-1-Mixer1-c1hMixer1-c1h-port-1
+  - id: reactflow__edge-IsentropicAreaChange5-3qtIsentropicAreaChange5-3qt-port-1-Junction1-c1hJunction1-c1h-port-1
     source: IsentropicAreaChange5-3qt
-    target: Mixer1-c1h
+    target: Junction1-c1h
     sourceHandle: IsentropicAreaChange5-3qt-port-1
-    targetHandle: Mixer1-c1h-port-1
+    targetHandle: Junction1-c1h-port-1
     type: flow
     attributes:
       index: 179
       thermoModel: auto
       area: 0.008
-  - id: reactflow__edge-IsentropicAreaChange3-u23IsentropicAreaChange3-u23-port-1-Mixer1-c1hMixer1-c1h-port-0
+  - id: reactflow__edge-IsentropicAreaChange3-u23IsentropicAreaChange3-u23-port-1-Junction1-c1hJunction1-c1h-port-0
     source: IsentropicAreaChange3-u23
-    target: Mixer1-c1h
+    target: Junction1-c1h
     sourceHandle: IsentropicAreaChange3-u23-port-1
-    targetHandle: Mixer1-c1h-port-0
+    targetHandle: Junction1-c1h-port-0
     type: flow
     attributes:
       index: 125
       thermoModel: auto
       area: 0.008
-  - id: reactflow__edge-Mixer1-c1hMixer1-c1h-port-8-ChokedNozzleOutlet1-upwChokedNozzleOutlet1-upw-port-0
-    source: Mixer1-c1h
+  - id: reactflow__edge-Junction1-c1hJunction1-c1h-port-8-ChokedNozzleOutlet1-upwChokedNozzleOutlet1-upw-port-0
+    source: Junction1-c1h
     target: ChokedNozzleOutlet1-upw
-    sourceHandle: Mixer1-c1h-port-8
+    sourceHandle: Junction1-c1h-port-8
     targetHandle: ChokedNozzleOutlet1-upw-port-0
     type: flow
     attributes:
       index: 180
       thermoModel: auto
       area: 0.04
-  - id: reactflow__edge-LosslessSplitter25-9jlLosslessSplitter25-9jl-port-1-Pipe18-el1Pipe18-el1-port-0
-    source: LosslessSplitter25-9jl
+  - id: reactflow__edge-Junction25-9jlJunction25-9jl-port-1-Pipe18-el1Pipe18-el1-port-0
+    source: Junction25-9jl
     target: Pipe18-el1
-    sourceHandle: LosslessSplitter25-9jl-port-1
+    sourceHandle: Junction25-9jl-port-1
     targetHandle: Pipe18-el1-port-0
     type: flow
     attributes:
       index: 14
       thermoModel: auto
       area: 0.002
-  - id: reactflow__edge-LosslessSplitter25-9jlLosslessSplitter25-9jl-port-2-LosslessSplitter2-tsyLosslessSplitter2-tsy-port-0
-    source: LosslessSplitter25-9jl
-    target: LosslessSplitter2-tsy
-    sourceHandle: LosslessSplitter25-9jl-port-2
-    targetHandle: LosslessSplitter2-tsy-port-0
+  - id: reactflow__edge-Junction25-9jlJunction25-9jl-port-2-Junction2-tsyJunction2-tsy-port-0
+    source: Junction25-9jl
+    target: Junction2-tsy
+    sourceHandle: Junction25-9jl-port-2
+    targetHandle: Junction2-tsy-port-0
     type: flow
     attributes:
       index: 9
       thermoModel: auto
       area: 0.012
-  - id: reactflow__edge-LosslessSplitter25-9jlLosslessSplitter25-9jl-port-3-LosslessSplitter5-t4sLosslessSplitter5-t4s-port-0
-    source: LosslessSplitter25-9jl
-    target: LosslessSplitter5-t4s
-    sourceHandle: LosslessSplitter25-9jl-port-3
-    targetHandle: LosslessSplitter5-t4s-port-0
+  - id: reactflow__edge-Junction25-9jlJunction25-9jl-port-3-Junction5-t4sJunction5-t4s-port-0
+    source: Junction25-9jl
+    target: Junction5-t4s
+    sourceHandle: Junction25-9jl-port-3
+    targetHandle: Junction5-t4s-port-0
     type: flow
     attributes:
       index: 15
       thermoModel: auto
       area: 0.012
-  - id: reactflow__edge-LosslessSplitter25-9jlLosslessSplitter25-9jl-port-4-LosslessSplitter8-vnbLosslessSplitter8-vnb-port-0
-    source: LosslessSplitter25-9jl
-    target: LosslessSplitter8-vnb
-    sourceHandle: LosslessSplitter25-9jl-port-4
-    targetHandle: LosslessSplitter8-vnb-port-0
+  - id: reactflow__edge-Junction25-9jlJunction25-9jl-port-4-Junction8-vnbJunction8-vnb-port-0
+    source: Junction25-9jl
+    target: Junction8-vnb
+    sourceHandle: Junction25-9jl-port-4
+    targetHandle: Junction8-vnb-port-0
     type: flow
     attributes:
       index: 16
@@ -3946,61 +3921,61 @@ model:
       index: 31
       thermoModel: auto
       area: 0.06
-  - id: reactflow__edge-Pipe19-penPipe19-pen-port-1-LosslessSplitter25-9jlLosslessSplitter25-9jl-port-0
+  - id: reactflow__edge-Pipe19-penPipe19-pen-port-1-Junction25-9jlJunction25-9jl-port-0
     source: Pipe19-pen
-    target: LosslessSplitter25-9jl
+    target: Junction25-9jl
     sourceHandle: Pipe19-pen-port-1
-    targetHandle: LosslessSplitter25-9jl-port-0
+    targetHandle: Junction25-9jl-port-0
     type: flow
     attributes:
       index: 17
       thermoModel: auto
       area: 0.06
-  - id: reactflow__edge-LosslessSplitter25-9jlLosslessSplitter25-9jl-port-5-LosslessSplitter11-pnxLosslessSplitter11-pnx-port-0
-    source: LosslessSplitter25-9jl
-    target: LosslessSplitter11-pnx
-    sourceHandle: LosslessSplitter25-9jl-port-5
-    targetHandle: LosslessSplitter11-pnx-port-0
+  - id: reactflow__edge-Junction25-9jlJunction25-9jl-port-5-Junction11-pnxJunction11-pnx-port-0
+    source: Junction25-9jl
+    target: Junction11-pnx
+    sourceHandle: Junction25-9jl-port-5
+    targetHandle: Junction11-pnx-port-0
     type: flow
     attributes:
       index: 18
       thermoModel: auto
       area: 0.012
-  - id: reactflow__edge-LosslessSplitter25-9jlLosslessSplitter25-9jl-port-6-LosslessSplitter14-2obLosslessSplitter14-2ob-port-0
-    source: LosslessSplitter25-9jl
-    target: LosslessSplitter14-2ob
-    sourceHandle: LosslessSplitter25-9jl-port-6
-    targetHandle: LosslessSplitter14-2ob-port-0
+  - id: reactflow__edge-Junction25-9jlJunction25-9jl-port-6-Junction14-2obJunction14-2ob-port-0
+    source: Junction25-9jl
+    target: Junction14-2ob
+    sourceHandle: Junction25-9jl-port-6
+    targetHandle: Junction14-2ob-port-0
     type: flow
     attributes:
       index: 19
       thermoModel: auto
       area: 0.012
-  - id: reactflow__edge-LosslessSplitter25-9jlLosslessSplitter25-9jl-port-7-LosslessSplitter17-ljjLosslessSplitter17-ljj-port-0
-    source: LosslessSplitter25-9jl
-    target: LosslessSplitter17-ljj
-    sourceHandle: LosslessSplitter25-9jl-port-7
-    targetHandle: LosslessSplitter17-ljj-port-0
+  - id: reactflow__edge-Junction25-9jlJunction25-9jl-port-7-Junction17-ljjJunction17-ljj-port-0
+    source: Junction25-9jl
+    target: Junction17-ljj
+    sourceHandle: Junction25-9jl-port-7
+    targetHandle: Junction17-ljj-port-0
     type: flow
     attributes:
       index: 20
       thermoModel: auto
       area: 0.012
-  - id: reactflow__edge-LosslessSplitter25-9jlLosslessSplitter25-9jl-port-8-LosslessSplitter20-w5bLosslessSplitter20-w5b-port-0
-    source: LosslessSplitter25-9jl
-    target: LosslessSplitter20-w5b
-    sourceHandle: LosslessSplitter25-9jl-port-8
-    targetHandle: LosslessSplitter20-w5b-port-0
+  - id: reactflow__edge-Junction25-9jlJunction25-9jl-port-8-Junction20-w5bJunction20-w5b-port-0
+    source: Junction25-9jl
+    target: Junction20-w5b
+    sourceHandle: Junction25-9jl-port-8
+    targetHandle: Junction20-w5b-port-0
     type: flow
     attributes:
       index: 21
       thermoModel: auto
       area: 0.012
-  - id: reactflow__edge-LosslessSplitter25-9jlLosslessSplitter25-9jl-port-9-LosslessSplitter23-hblLosslessSplitter23-hbl-port-0
-    source: LosslessSplitter25-9jl
-    target: LosslessSplitter23-hbl
-    sourceHandle: LosslessSplitter25-9jl-port-9
-    targetHandle: LosslessSplitter23-hbl-port-0
+  - id: reactflow__edge-Junction25-9jlJunction25-9jl-port-9-Junction23-hblJunction23-hbl-port-0
+    source: Junction25-9jl
+    target: Junction23-hbl
+    sourceHandle: Junction25-9jl-port-9
+    targetHandle: Junction23-hbl-port-0
     type: flow
     attributes:
       index: 22
@@ -4018,7 +3993,7 @@ model:
       area: 0.002
 uiAttributes:
   nodes:
-  - id: LosslessSplitter1-1ly
+  - id: Junction1-1ly
     position:
       x: 650
       y: 201.83333333333334
@@ -4058,7 +4033,7 @@ uiAttributes:
       x: 1185
       y: 223.44391971664697
     data: {}
-  - id: JunctionStaticP1-69w
+  - id: Junction1-69w
     position:
       x: 1035
       y: 229.44391971664697
@@ -4071,7 +4046,7 @@ uiAttributes:
       x: 870
       y: 160
     data: {}
-  - id: LosslessSplitter2-tsy
+  - id: Junction2-tsy
     position:
       x: 470.1036904402396
       y: 268.369420694368
@@ -4091,7 +4066,7 @@ uiAttributes:
       x: 1095
       y: 285
     data: {}
-  - id: JunctionStaticP2-mp3
+  - id: Junction2-mp3
     position:
       x: 1275.04422158171
       y: 222.44391971664697
@@ -4102,7 +4077,7 @@ uiAttributes:
         '2': 270
         '3': 0
         '4': 90
-  - id: LosslessSplitter3-2ms
+  - id: Junction3-2ms
     position:
       x: 990
       y: 305
@@ -4112,7 +4087,7 @@ uiAttributes:
       x: 1345
       y: 223.44391971664697
     data: {}
-  - id: JunctionStaticP3-ryk
+  - id: Junction3-ryk
     position:
       x: 1435
       y: 229.44391971664697
@@ -4147,7 +4122,7 @@ uiAttributes:
       y: 318.2902065228742
     data:
       rotation: 270
-  - id: LosslessSplitter4-35g
+  - id: Junction4-35g
     position:
       x: 650.4752093575885
       y: 463.6113252713093
@@ -4187,7 +4162,7 @@ uiAttributes:
       x: 1185.4752093575885
       y: 485.2219116546229
     data: {}
-  - id: JunctionStaticP4-8wu
+  - id: Junction4-8wu
     position:
       x: 1035.4752093575885
       y: 491.2219116546229
@@ -4200,7 +4175,7 @@ uiAttributes:
       x: 870.4752093575885
       y: 421.7779919379759
     data: {}
-  - id: LosslessSplitter5-t4s
+  - id: Junction5-t4s
     position:
       x: 470.57889979782794
       y: 530.147412632344
@@ -4220,7 +4195,7 @@ uiAttributes:
       x: 1095.4752093575885
       y: 546.7779919379759
     data: {}
-  - id: JunctionStaticP5-zjw
+  - id: Junction5-zjw
     position:
       x: 1275.04422158171
       y: 484.2219116546229
@@ -4231,7 +4206,7 @@ uiAttributes:
         '2': 270
         '3': 0
         '4': 90
-  - id: LosslessSplitter6-psb
+  - id: Junction6-psb
     position:
       x: 990.4752093575885
       y: 566.7779919379759
@@ -4241,7 +4216,7 @@ uiAttributes:
       x: 1345.4752093575885
       y: 485.2219116546229
     data: {}
-  - id: JunctionStaticP6-4jp
+  - id: Junction6-4jp
     position:
       x: 1435.4752093575885
       y: 491.2219116546229
@@ -4276,7 +4251,7 @@ uiAttributes:
       y: 580.0681984608501
     data:
       rotation: 270
-  - id: LosslessSplitter7-pt7
+  - id: Junction7-pt7
     position:
       x: 649.4240347365146
       y: 727.3740478862645
@@ -4316,7 +4291,7 @@ uiAttributes:
       x: 1184.4240347365146
       y: 748.9846342695781
     data: {}
-  - id: JunctionStaticP7-f5z
+  - id: Junction7-f5z
     position:
       x: 1034.4240347365146
       y: 754.9846342695781
@@ -4329,7 +4304,7 @@ uiAttributes:
       x: 869.4240347365146
       y: 685.5407145529311
     data: {}
-  - id: LosslessSplitter8-vnb
+  - id: Junction8-vnb
     position:
       x: 469.5277251767543
       y: 793.9101352472992
@@ -4349,7 +4324,7 @@ uiAttributes:
       x: 1094.4240347365146
       y: 810.5407145529311
     data: {}
-  - id: JunctionStaticP8-p3z
+  - id: Junction8-p3z
     position:
       x: 1274.4682563182246
       y: 747.9846342695781
@@ -4360,7 +4335,7 @@ uiAttributes:
         '2': 270
         '3': 0
         '4': 90
-  - id: LosslessSplitter9-osh
+  - id: Junction9-osh
     position:
       x: 989.4240347365146
       y: 830.5407145529311
@@ -4370,7 +4345,7 @@ uiAttributes:
       x: 1344.4240347365146
       y: 748.9846342695781
     data: {}
-  - id: JunctionStaticP9-cr6
+  - id: Junction9-cr6
     position:
       x: 1434.4240347365146
       y: 754.9846342695781
@@ -4405,7 +4380,7 @@ uiAttributes:
       y: 843.8309210758053
     data:
       rotation: 270
-  - id: LosslessSplitter10-jqr
+  - id: Junction10-jqr
     position:
       x: 649.8992440941031
       y: 989.1520398242403
@@ -4445,7 +4420,7 @@ uiAttributes:
       x: 1184.899244094103
       y: 1010.7626262075539
     data: {}
-  - id: JunctionStaticP10-x3k
+  - id: Junction10-x3k
     position:
       x: 1034.899244094103
       y: 1016.7626262075539
@@ -4458,7 +4433,7 @@ uiAttributes:
       x: 869.8992440941031
       y: 947.3187064909071
     data: {}
-  - id: LosslessSplitter11-pnx
+  - id: Junction11-pnx
     position:
       x: 470.00293453434256
       y: 1055.688127185275
@@ -4478,7 +4453,7 @@ uiAttributes:
       x: 1094.899244094103
       y: 1072.318706490907
     data: {}
-  - id: JunctionStaticP11-d9p
+  - id: Junction11-d9p
     position:
       x: 1274.4682563182246
       y: 1009.7626262075539
@@ -4489,7 +4464,7 @@ uiAttributes:
         '2': 270
         '3': 0
         '4': 90
-  - id: LosslessSplitter12-cyq
+  - id: Junction12-cyq
     position:
       x: 989.8992440941031
       y: 1092.318706490907
@@ -4499,7 +4474,7 @@ uiAttributes:
       x: 1344.899244094103
       y: 1010.7626262075539
     data: {}
-  - id: JunctionStaticP12-nsk
+  - id: Junction12-nsk
     position:
       x: 1434.899244094103
       y: 1016.7626262075539
@@ -4534,7 +4509,7 @@ uiAttributes:
       y: 1105.6089130137814
     data:
       rotation: 270
-  - id: LosslessSplitter13-4id
+  - id: Junction13-4id
     position:
       x: 649.2519341365887
       y: 1255.3047548848551
@@ -4574,7 +4549,7 @@ uiAttributes:
       x: 1184.2519341365887
       y: 1276.9153412681687
     data: {}
-  - id: JunctionStaticP13-pmk
+  - id: Junction13-pmk
     position:
       x: 1034.2519341365887
       y: 1282.9153412681687
@@ -4587,7 +4562,7 @@ uiAttributes:
       x: 869.2519341365887
       y: 1213.4714215515216
     data: {}
-  - id: LosslessSplitter14-2ob
+  - id: Junction14-2ob
     position:
       x: 469.3556245768282
       y: 1321.8408422458897
@@ -4607,7 +4582,7 @@ uiAttributes:
       x: 1094.2519341365887
       y: 1338.4714215515216
     data: {}
-  - id: JunctionStaticP14-bg3
+  - id: Junction14-bg3
     position:
       x: 1274.2961557182987
       y: 1275.9153412681687
@@ -4618,7 +4593,7 @@ uiAttributes:
         '2': 270
         '3': 0
         '4': 90
-  - id: LosslessSplitter15-sb8
+  - id: Junction15-sb8
     position:
       x: 989.2519341365887
       y: 1358.4714215515216
@@ -4628,7 +4603,7 @@ uiAttributes:
       x: 1344.2519341365887
       y: 1276.9153412681687
     data: {}
-  - id: JunctionStaticP15-ztt
+  - id: Junction15-ztt
     position:
       x: 1434.2519341365887
       y: 1282.9153412681687
@@ -4663,7 +4638,7 @@ uiAttributes:
       y: 1371.7616280743957
     data:
       rotation: 270
-  - id: LosslessSplitter16-ngm
+  - id: Junction16-ngm
     position:
       x: 649.7271434941772
       y: 1517.082746822831
@@ -4703,7 +4678,7 @@ uiAttributes:
       x: 1184.7271434941772
       y: 1538.6933332061446
     data: {}
-  - id: JunctionStaticP16-6fd
+  - id: Junction16-6fd
     position:
       x: 1034.7271434941772
       y: 1544.6933332061446
@@ -4716,7 +4691,7 @@ uiAttributes:
       x: 869.7271434941772
       y: 1475.2494134894976
     data: {}
-  - id: LosslessSplitter17-ljj
+  - id: Junction17-ljj
     position:
       x: 469.83083393441666
       y: 1583.6188341838656
@@ -4736,7 +4711,7 @@ uiAttributes:
       x: 1094.7271434941772
       y: 1600.2494134894976
     data: {}
-  - id: JunctionStaticP17-cxi
+  - id: Junction17-cxi
     position:
       x: 1274.2961557182987
       y: 1537.6933332061446
@@ -4747,7 +4722,7 @@ uiAttributes:
         '2': 270
         '3': 0
         '4': 90
-  - id: LosslessSplitter18-ek4
+  - id: Junction18-ek4
     position:
       x: 989.7271434941772
       y: 1620.2494134894976
@@ -4757,7 +4732,7 @@ uiAttributes:
       x: 1344.7271434941772
       y: 1538.6933332061446
     data: {}
-  - id: JunctionStaticP18-ord
+  - id: Junction18-ord
     position:
       x: 1434.7271434941772
       y: 1544.6933332061446
@@ -4792,7 +4767,7 @@ uiAttributes:
       y: 1633.5396200123716
     data:
       rotation: 270
-  - id: LosslessSplitter19-p2i
+  - id: Junction19-p2i
     position:
       x: 648.6759688731033
       y: 1780.845469437786
@@ -4832,7 +4807,7 @@ uiAttributes:
       x: 1183.6759688731033
       y: 1802.4560558210997
     data: {}
-  - id: JunctionStaticP19-5n7
+  - id: Junction19-5n7
     position:
       x: 1033.6759688731033
       y: 1808.4560558210997
@@ -4845,7 +4820,7 @@ uiAttributes:
       x: 868.6759688731033
       y: 1739.0121361044528
     data: {}
-  - id: LosslessSplitter20-w5b
+  - id: Junction20-w5b
     position:
       x: 468.779659313343
       y: 1847.3815567988208
@@ -4865,7 +4840,7 @@ uiAttributes:
       x: 1093.6759688731033
       y: 1864.0121361044528
     data: {}
-  - id: JunctionStaticP20-1bv
+  - id: Junction20-1bv
     position:
       x: 1273.7201904548133
       y: 1801.4560558210997
@@ -4876,7 +4851,7 @@ uiAttributes:
         '2': 270
         '3': 0
         '4': 90
-  - id: LosslessSplitter21-qw8
+  - id: Junction21-qw8
     position:
       x: 988.6759688731033
       y: 1884.0121361044528
@@ -4886,7 +4861,7 @@ uiAttributes:
       x: 1343.6759688731033
       y: 1802.4560558210997
     data: {}
-  - id: JunctionStaticP21-uv4
+  - id: Junction21-uv4
     position:
       x: 1433.6759688731033
       y: 1808.4560558210997
@@ -4921,7 +4896,7 @@ uiAttributes:
       y: 1897.302342627327
     data:
       rotation: 270
-  - id: LosslessSplitter22-2x5
+  - id: Junction22-2x5
     position:
       x: 649.1511782306918
       y: 2042.623461375762
@@ -4961,7 +4936,7 @@ uiAttributes:
       x: 1184.1511782306918
       y: 2064.2340477590756
     data: {}
-  - id: JunctionStaticP22-vlb
+  - id: Junction22-vlb
     position:
       x: 1034.1511782306918
       y: 2070.2340477590756
@@ -4974,7 +4949,7 @@ uiAttributes:
       x: 869.1511782306918
       y: 2000.7901280424287
     data: {}
-  - id: LosslessSplitter23-hbl
+  - id: Junction23-hbl
     position:
       x: 469.2548686709313
       y: 2109.1595487367968
@@ -4994,7 +4969,7 @@ uiAttributes:
       x: 1094.1511782306918
       y: 2125.790128042429
     data: {}
-  - id: JunctionStaticP23-5e5
+  - id: Junction23-5e5
     position:
       x: 1273.7201904548133
       y: 2063.2340477590756
@@ -5005,7 +4980,7 @@ uiAttributes:
         '2': 270
         '3': 0
         '4': 90
-  - id: LosslessSplitter24-vye
+  - id: Junction24-vye
     position:
       x: 989.1511782306918
       y: 2145.790128042429
@@ -5015,7 +4990,7 @@ uiAttributes:
       x: 1344.1511782306918
       y: 2064.2340477590756
     data: {}
-  - id: JunctionStaticP24-krn
+  - id: Junction24-krn
     position:
       x: 1434.1511782306918
       y: 2070.2340477590756
@@ -5050,7 +5025,7 @@ uiAttributes:
       y: 2176.3423183365717
     data:
       rotation: 90
-  - id: Mixer1-c1h
+  - id: Junction1-c1h
     position:
       x: 1938.4286821312844
       y: 1111.6377100813747
@@ -5072,7 +5047,7 @@ uiAttributes:
       x: -162.19776243251468
       y: 1183.3994867465146
     data: {}
-  - id: LosslessSplitter25-9jl
+  - id: Junction25-9jl
     position:
       x: 21.05506755041432
       y: 1094.8994867465146

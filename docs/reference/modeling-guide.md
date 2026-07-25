@@ -41,6 +41,8 @@ With no per-branch data, `recovery` sets a geometry-free loss between the best a
 At the default $\sigma = 1$ the element adds no flow resistance of its own, so the flow split must be pinned by the network: merging is well posed only when every inflow's rate is pinned by a mass-flow inlet or a branch resistance, and two bare total-pressure feeds on the node leave the split under-determined (the solve warns about this).
 Lower `recovery` toward $0$ for the robust dump when the feeds are not otherwise pinned: each inflow's dump term is then a self-supplied resistance, so it converges on any wiring.
 When the junction geometry is known, pass tabulated loss coefficients through `K` instead: each branch is then charged $K_k\,\tfrac12\varrho_k u_k^2$ on its own dynamic head, sign-symmetric so both the combining and dividing branches dissipate ($K = 0$ is the exact lossless limit).
+The two settings worth naming have their own factories, which say in the model what the numbers would otherwise leave implicit: a **lossless splitter** (`lossless_splitter()`, the junction at $K = 0$) for a distribution plenum that hands every branch the feed's own total pressure, and an **ideal mixer** (`ideal_mixer()`, the junction at $\sigma = 1$) for a merge that generates the least entropy the second law allows.
+Reach for the general `junction` where the closure is the point of the model: a tabulated $K$, a per-branch recovery, a partial dump, or the static-pressure header.
 A divider whose split is imposed rather than discovered is the **forced splitter**, which fixes the branch fractions and keeps total-pressure continuity on the one free branch.
 
 ## Loops need resistance

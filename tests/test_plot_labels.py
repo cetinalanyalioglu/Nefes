@@ -40,6 +40,18 @@ def _restore_latex_state():
         (r"\sigma", "σ"),
         (r"\rho'", "ρ'"),
         (r"f_{1} \to f_{2}", "f₁ → f₂"),
+        # accents, including the wide forms the Nefes notation uses
+        (r"$|\widehat{p}|$", "|p̂|"),
+        (r"$\overline{u}\;[\mathrm{m/s}]$", "u̅ [m/s]"),
+        (r"\widetilde{q}", "q̃"),
+        # a wrapper whose group holds a script is recognized as a whole
+        (r"\text{growth rate } \sigma\;[\mathrm{s^{-1}}]", "growth rate σ [s⁻¹]"),
+        (r"[\mathrm{kg/s^{2}}]", "[kg/s²]"),
+        # a wrapper behind a script marker keeps the group together
+        (r"$|\Gamma_\mathrm{in}|$", "|Γᵢₙ|"),
+        (r"p_\mathrm{out}/p_t", "pₒᵤₜ/pₜ"),
+        # backslash-space is a spacing command
+        (r"R^+\ \text{(analytic)}", "R⁺ (analytic)"),
     ],
 )
 def test_detex_known_fragments(latex, plain):
@@ -60,10 +72,16 @@ def test_detex_never_leaks_latex_syntax():
 
 
 def test_detex_name_subscript_inlines():
-    """A subscript that is not fully sub-script-mappable inlines as plain text."""
+    """A subscript that is not fully sub-script-mappable keeps its marker and reads as plain text."""
     out = detex(r"f_{0:\text{pt-inlet}}")
-    assert out == "f0:pt-inlet"
+    assert out == "f_0:pt-inlet"
     assert ":" in out  # the colon (no subscript glyph) forced the inline path
+
+
+def test_detex_kept_marker_is_not_reprocessed():
+    """The ``_`` left on an unmappable group must not be read as the start of another script."""
+    assert detex(r"\Gamma_{OP}") == "Γ_OP"
+    assert detex("M_T") == "M_T"
 
 
 def test_sub_table_covers_digits():

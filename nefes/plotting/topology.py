@@ -252,6 +252,7 @@ def plot_network_topology(
                 arrowcolor=edge_colors[i] if edge_colors is not None else _p.rule,
                 standoff=14,  # stop short of the head marker
                 startstandoff=14,  # start past the tail marker
+                yshift=0,  # an arrow points at its node, so keep the theme's title lift off it
                 opacity=0.9,
             )
         )

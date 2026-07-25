@@ -12,12 +12,12 @@ Usage::
     use_latex(False)        # all subsequent Nefes figures use plain Unicode labels
     use_latex(True)         # back to MathJax (the default)
 
-Every Nefes plotting routine routes its labels through :func:`mathify` (for a bare
-LaTeX *fragment*) or :func:`tex` (for a complete, possibly ``$``-delimited label),
-so flipping the toggle restyles all of them.  When LaTeX is on both are essentially
-no-ops (the current behaviour); when off they run :func:`detex`, a best-effort
-LaTeX-to-Unicode converter that guarantees no ``$``, backslash or stray brace
-survives into the figure.
+Every Nefes plotting routine, and every figure built in the example notebooks, routes
+its labels through :func:`mathify` (for a bare LaTeX *fragment*) or :func:`tex` (for
+a complete, possibly ``$``-delimited label), so flipping the toggle restyles them all.
+When LaTeX is on both are essentially no-ops; when off they run :func:`detex`, a
+best-effort LaTeX-to-Unicode converter that guarantees no ``$``, backslash or stray
+brace survives into the figure.
 """
 
 import re
@@ -108,14 +108,40 @@ _NAMED = {
 }
 
 # Subscript / superscript Unicode coverage.  A group converts only when *every*
-# character maps; otherwise it inlines verbatim (dropping the ``_``/``^`` marker) so
-# a name-bearing subscript like ``_{0:inlet}`` reads as plain ``0:inlet``.
+# character maps; otherwise it keeps its ``_``/``^`` marker, so a name-bearing
+# subscript like ``_{OP}`` reads as ``_OP`` rather than running into the stem.
 _SUB = {c: u for c, u in zip("0123456789+-=()aeoxhklmnpstijruv", "₀₁₂₃₄₅₆₇₈₉₊₋₌₍₎ₐₑₒₓₕₖₗₘₙₚₛₜᵢⱼᵣᵤᵥ")}
 _SUP = {c: u for c, u in zip("0123456789+-=()ni", "⁰¹²³⁴⁵⁶⁷⁸⁹⁺⁻⁼⁽⁾ⁿⁱ")}
 
+# A ``_``/``^`` script: either a brace group or the single character that follows.
+_SCRIPT = re.compile(r"([_^])(?:\{([^{}]*)\}|([^\s{}_^]))")
+
+# Accent commands mapped to the combining mark that follows their group's contents.
+_ACCENTS = {
+    "dot": "̇",
+    "ddot": "̈",
+    "hat": "̂",
+    "widehat": "̂",
+    "tilde": "̃",
+    "widetilde": "̃",
+    "bar": "̅",
+    "overline": "̅",
+    "vec": "⃗",
+}
+
 # Font/wrapper commands whose brace group is kept verbatim, and spacing commands mapped to plain spaces.
-_WRAP = re.compile(r"\\(?:text|mathrm|mathbf|mathit|mathsf|operatorname|boldsymbol)\{([^{}]*)\}")
-_SPACING = (("\\;", " "), ("\\,", " "), ("\\:", " "), ("\\>", " "), ("\\quad", "  "), ("\\qquad", "   "), ("\\!", ""))
+_WRAPPERS = ("text", "mathrm", "mathbf", "mathit", "mathsf", "operatorname", "boldsymbol")
+_SCRIPTED_WRAP = re.compile(r"([_^])\\(?:" + "|".join(_WRAPPERS) + r")\s*\{")
+_SPACING = (
+    ("\\;", " "),
+    ("\\,", " "),
+    ("\\:", " "),
+    ("\\>", " "),
+    ("\\quad", "  "),
+    ("\\qquad", "   "),
+    ("\\ ", " "),
+    ("\\!", ""),
+)
 
 
 def use_latex(enabled=True):
@@ -186,39 +212,92 @@ def tex_text(s):
 # -- LaTeX -> Unicode fallback ---------------------------------------------------
 
 
-def _script(inner, table):
-    """Unicode sub/superscript for ``inner`` if fully mappable, else ``inner`` itself."""
+def _script(inner, table, marker):
+    """Unicode sub/superscript for ``inner`` if fully mappable, else ``inner`` behind ``marker``."""
     if inner and all(ch in table for ch in inner):
         return "".join(table[ch] for ch in inner)
-    return inner
+    return marker + inner
+
+
+def _render_script(m):
+    """Render one ``_``/``^`` script, whether it is braced or a single character."""
+    marker = m.group(1)
+    inner = m.group(2) if m.group(2) is not None else m.group(3)
+    return _script(inner, _SUP if marker == "^" else _SUB, marker)
+
+
+def _group(s, start):
+    """Contents and end index of the brace group opening at ``s[start]``, or ``(None, None)``."""
+    depth = 0
+    for j in range(start, len(s)):
+        if s[j] == "{":
+            depth += 1
+        elif s[j] == "}":
+            depth -= 1
+            if depth == 0:
+                return s[start + 1 : j], j + 1
+    return None, None
+
+
+def _replace_commands(s, names, render):
+    """Rewrite every ``\\name{...}`` in ``s`` with ``render(name, contents)``.
+
+    Brace matching is balanced, so a command whose group holds further braces (say
+    ``\\mathrm{s^{-1}}``) is recognized as a whole rather than left behind.
+    """
+    pattern = re.compile(r"\\(" + "|".join(names) + r")\s*\{")
+    out, i = [], 0
+    while True:
+        m = pattern.search(s, i)
+        if m is None:
+            out.append(s[i:])
+            return "".join(out)
+        contents, end = _group(s, m.end() - 1)
+        if contents is None:  # unbalanced; leave the rest untouched
+            out.append(s[i:])
+            return "".join(out)
+        out.append(s[i : m.start()])
+        out.append(render(m.group(1), contents))
+        i = end
+
+
+def _repeat(fn, s):
+    """Apply ``fn`` until it stops changing ``s``, so nested constructs unwind."""
+    prev = None
+    while prev != s:
+        prev = s
+        s = fn(s)
+    return s
 
 
 def detex(s):
     """Best-effort conversion of a LaTeX string to a Unicode plain-text label.
 
-    Handles the constructs Nefes actually emits -- Greek letters, ``\\dot``/``\\hat``
-    accents, ``\\text``/``\\mathrm`` wrappers, spacing commands, ``\\to``/``\\angle``
-    and friends, and ``_``/``^`` scripts -- and strips anything left so the result
-    never contains ``$``, a backslash, or a stray brace.  Not a general LaTeX engine;
-    it is a readability fallback, not a typesetter.
+    Handles the constructs Nefes actually emits -- Greek letters, ``\\dot``/``\\widehat``
+    and the other accents, ``\\text``/``\\mathrm`` wrappers, spacing commands,
+    ``\\to``/``\\angle`` and friends, and ``_``/``^`` scripts -- and strips anything left
+    so the result never contains ``$``, a backslash, or a stray brace.  Not a general
+    LaTeX engine; it is a readability fallback, not a typesetter.
+
+    Examples
+    --------
+    >>> detex(r"$|\\widehat{p}|$")
+    '|p̂|'
+    >>> detex(r"\\text{growth rate } \\sigma\\;[\\mathrm{s^{-1}}]")
+    'growth rate σ [s⁻¹]'
     """
     s = str(s).replace("$", "")
-    # accents first (they own their brace group)
-    s = re.sub(r"\\dot\{([^{}]*)\}", lambda m: m.group(1) + "̇", s)
-    s = re.sub(r"\\hat\{([^{}]*)\}", lambda m: m.group(1) + "̂", s)
-    s = re.sub(r"\\bar\{([^{}]*)\}", lambda m: m.group(1) + "̅", s)
-    s = re.sub(r"\\overline\{([^{}]*)\}", lambda m: m.group(1) + "̅", s)
-    # text/font wrappers -> their contents (repeat to unwrap any nesting)
-    prev = None
-    while prev != s:
-        prev = s
-        s = _WRAP.sub(r"\1", s)
+    # accents own their brace group and leave a combining mark on its contents
+    s = _repeat(lambda t: _replace_commands(t, _ACCENTS, lambda n, c: c + _ACCENTS[n]), s)
+    # a wrapper right behind a script marker keeps the group, so the script stays whole
+    s = _repeat(lambda t: _SCRIPTED_WRAP.sub(r"\1{", t), s)
+    # remaining text/font wrappers -> their contents
+    s = _repeat(lambda t: _replace_commands(t, _WRAPPERS, lambda n, c: c), s)
     for tok, rep in _SPACING:
         s = s.replace(tok, rep)
     s = re.sub(r"\\([A-Za-z]+)", lambda m: _NAMED.get(m.group(1), m.group(1)), s)
-    s = re.sub(r"\^\{([^{}]*)\}", lambda m: _script(m.group(1), _SUP), s)
-    s = re.sub(r"\^([^\s{}_^])", lambda m: _script(m.group(1), _SUP), s)
-    s = re.sub(r"_\{([^{}]*)\}", lambda m: _script(m.group(1), _SUB), s)
-    s = re.sub(r"_([^\s{}_^])", lambda m: _script(m.group(1), _SUB), s)
+    # one pass over the scripts, braced or single character, so a marker kept for an
+    # unmappable group is not mistaken for the start of another script
+    s = _SCRIPT.sub(_render_script, s)
     s = s.replace("{", "").replace("}", "").replace("\\", "")
     return re.sub(r"\s+", " ", s).strip()

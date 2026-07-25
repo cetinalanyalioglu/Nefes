@@ -4,7 +4,10 @@ import numpy as np
 import plotly.graph_objects as go
 import plotly.io as pio
 import pytest
+from plotly.subplots import make_subplots
 
+import nefes
+from nefes.elements import catalog as cat
 from nefes.plotting import (
     COLORWAY,
     DARK,
@@ -63,6 +66,30 @@ def test_nefes_template_is_well_formed():
     assert tmpl.layout.xaxis.tickcolor == "#cbd2d9"
     assert tmpl.layout.xaxis.tickfont.size == 13
     assert tmpl.layout.xaxis.title.standoff == 6
+    assert tmpl.layout.annotationdefaults.yshift == 6
+
+
+def test_subplot_titles_are_lifted_off_their_panel():
+    """Plotly seats a subplot title on the panel edge; the template lifts it a little.
+
+    The annotation carries no ``yshift`` of its own, which is what lets the template's
+    default through.
+    """
+    fig = make_subplots(rows=2, cols=1, subplot_titles=("magnitude", "phase"))
+    assert [a.text for a in fig.layout.annotations] == ["magnitude", "phase"]
+    assert all(a.yshift is None for a in fig.layout.annotations)
+    assert nefes_template().layout.annotationdefaults.yshift == 6
+
+
+def test_topology_arrows_keep_their_own_placement():
+    """An edge arrow points at its node, so it opts out of the annotation lift."""
+    net = nefes.Network(
+        nefes.perfect_gas(287.0, 1.4),
+        nodes=[cat.total_pressure_inlet(1.1e5, 300.0), cat.pressure_outlet(1.0e5, 300.0)],
+        edges=[(0, 1, 1.0e-3)],
+    )
+    arrows = [a for a in net.plot().layout.annotations if a.showarrow]
+    assert arrows and all(a.yshift == 0 for a in arrows)
 
 
 def test_both_modes_are_registered():

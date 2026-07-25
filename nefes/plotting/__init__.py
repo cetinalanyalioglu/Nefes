@@ -17,9 +17,12 @@ and 3x3 full perturbation networks)::
     from nefes.plotting import plot_transfer_matrix
     plot_transfer_matrix(resp.transfer_matrix(0, 1), resp.freqs).show()
 
-Labels are MathJax (``$...$``) by default.  Where MathJax does not render (a plain
-kernel, a static export), call :func:`use_latex(False) <nefes.plotting.use_latex>` to
-switch every Nefes figure to a Unicode plain-text fallback.
+Labels are MathJax (``$...$``) by default.  Plotly typesets them only where the page
+carries MathJax, which a notebook front end keeps to itself, so open a notebook with
+:func:`use_mathjax <nefes.plotting.use_mathjax>` alongside the theme.  Where MathJax
+cannot be reached at all (no network, a static export), call :func:`use_latex(False)
+<nefes.plotting.use_latex>` to switch every Nefes figure to a Unicode plain-text
+fallback instead.
 
 This subpackage renders with Plotly, which the core solver does not require and which
 ships in the ``viz`` extra (``pip install nefes[viz]``).  Importing ``nefes.plotting``
@@ -34,6 +37,7 @@ from .complex_matrix import (
 )
 from .continuation import plot_fit, plot_pole_map
 from .labels import detex, latex_enabled, mathify, tex, tex_text, use_latex
+from .mathjax import MATHJAX_URL, use_mathjax
 from .modeshape import AnimSeries, animate_mode_shape
 from .sensitivity import plot_sensitivities
 from .spectrum import plot_mode_shape, plot_spectrum
@@ -67,6 +71,8 @@ __all__ = [
     "colorway",
     "nefes_template",
     "use_nefes_theme",
+    "use_mathjax",
+    "MATHJAX_URL",
     "use_latex",
     "latex_enabled",
     "mathify",

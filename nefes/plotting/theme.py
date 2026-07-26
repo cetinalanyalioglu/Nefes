@@ -36,6 +36,9 @@ _TITLE_FONT_SIZE = 16
 _TICK_FONT_SIZE = 13
 # Default Plotly standoff is 15 px; pull axis titles closer to tick labels.
 _AXIS_TITLE_STANDOFF = 6
+# Plotly seats a subplot title straight on the top edge of its panel, leaving only the
+# descender of the text as a gap; lift every annotation that does not place itself.
+_ANNOTATION_YSHIFT = 6
 # Uniform line weight shared by every axis line, mirrored border and tick.
 _LINE_W = 1.6
 
@@ -243,6 +246,7 @@ def nefes_template(mode: ThemeMode | None = None) -> go.layout.Template:
             colorscale=dict(sequential=p.sequential),
             xaxis=_axis(p),
             yaxis=_axis(p),
+            annotationdefaults=dict(yshift=_ANNOTATION_YSHIFT),
             margin=dict(l=70, r=30, t=60, b=60),
             legend=dict(
                 bgcolor=rgba(p.surface, 0.85),

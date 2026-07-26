@@ -38,11 +38,9 @@ from .ids import (
     MASS_FLOW_INLET,
     MASS_FLOW_OUTLET,
     MASS_SOURCE,
-    MIXER,
     P_OUTLET,
     PIPE,
     PT_INLET,
-    SPLITTER,
     SUDDEN_AREA_CHANGE,
     TRANSFER_MATRIX,
     WALL,
@@ -102,6 +100,10 @@ class ParamDescriptor:
         residuals, so changing it reshapes the mean flow) or ``"perturbation"`` (enters
         only the acoustic/perturbation operator -- storage volumes, inertance lengths,
         boundary and source closures -- so the mean state is invariant to it).
+    vector_offset : int, optional
+        For ``kind="vector"``, the ``fparams`` index the tail starts at.  Unset means it
+        starts past the element's slot-bearing descriptors, which is the usual layout; set
+        it where the schema leaves a slot unnamed (a closure marker the user does not set).
     """
 
     name: str
@@ -113,6 +115,7 @@ class ParamDescriptor:
     slot: Optional[int] = None
     field: Optional[str] = None
     kind: str = "float"
+    vector_offset: Optional[int] = None
     optional: bool = False
     check: Optional[Callable] = None
     encode: Optional[Callable] = None
@@ -487,19 +490,19 @@ ELEMENT_PARAMS: Dict[int, Tuple[ParamDescriptor, ...]] = {
         ParamDescriptor(
             "volume", unit="m^3", lo=0.0, slot=0, doc="plenum chamber volume (0 = no compliance)", layer="perturbation"
         ),
-    ),
-    SPLITTER: (
-        ParamDescriptor(
-            "volume", unit="m^3", lo=0.0, slot=0, doc="plenum chamber volume (0 = no compliance)", layer="perturbation"
-        ),
-    ),
-    MIXER: (
         ParamDescriptor(
             "recovery",
             lo=0.0,
             hi=1.0,
-            slot=0,
-            doc="dynamic-head recovery (0 = full dump loss / plenum, 1 = least-dissipative ideal)",
+            slot=1,
+            doc="geometry-free dynamic-head recovery (0 = full dump, 1 = least-dissipative ideal; used when K unset)",
+        ),
+        ParamDescriptor(
+            "K",
+            lo=0.0,
+            kind="vector",
+            optional=True,
+            doc="per-branch loss coefficients on each branch's own dynamic head (empty = recovery closure)",
         ),
     ),
     FORCED_SPLITTER: (
@@ -578,8 +581,33 @@ COMPOSITE_PARAMS: Dict[str, Tuple[ParamDescriptor, ...]] = {
 }
 
 
+# A junction given one recovery factor per branch stores them in the tail behind a marker, so the
+# tail is the recovery vector rather than the loss coefficients and the recovery slot holds no
+# user value.  The marker is negative and recovery is otherwise in [0, 1] (see
+# ``nefes.elements.catalog._RECOVERY_VECTOR_MARKER``).
+_RECOVERY_VECTOR_SELECT = -2.5
+
+JUNCTION_BRANCH_RECOVERY_PARAMS: Tuple[ParamDescriptor, ...] = (
+    ParamDescriptor(
+        "volume", unit="m^3", lo=0.0, slot=0, doc="plenum chamber volume (0 = no compliance)", layer="perturbation"
+    ),
+    ParamDescriptor(
+        "recovery",
+        lo=0.0,
+        hi=1.0,
+        kind="vector",
+        vector_offset=2,
+        doc="per-branch dynamic-head recovery (0 = full dump, 1 = least-dissipative ideal; port order)",
+    ),
+)
+
+
 def descriptors_for(el) -> Tuple[ParamDescriptor, ...]:
     """The parameter descriptors of an element spec (atomic or composite).
+
+    A junction carries one of two schemas depending on how its branch loss was set: the usual one
+    (a scalar ``recovery`` plus an optional ``K`` vector), or, when it was given one recovery
+    factor per branch, a ``recovery`` *vector* in place of both.
 
     Parameters
     ----------
@@ -601,7 +629,10 @@ def descriptors_for(el) -> Tuple[ParamDescriptor, ...]:
         if kind not in COMPOSITE_PARAMS:
             raise KeyError(f"composite kind {kind!r} has no parameter schema; known kinds: {sorted(COMPOSITE_PARAMS)}")
         return COMPOSITE_PARAMS[kind]
-    return ELEMENT_PARAMS.get(int(el.residual_id), ())
+    rid = int(el.residual_id)
+    if rid == JUNCTION and len(el.fparams) > 1 and float(el.fparams[1]) < _RECOVERY_VECTOR_SELECT:
+        return JUNCTION_BRANCH_RECOVERY_PARAMS
+    return ELEMENT_PARAMS.get(rid, ())
 
 
 def find_descriptor(el, name: str) -> ParamDescriptor:
@@ -633,14 +664,20 @@ def pack_fparams(rid: int, values: Dict[str, object]):
     -------
     list of float
     """
-    slots = [d for d in ELEMENT_PARAMS.get(rid, ()) if d.slot is not None]
-    vector = [d for d in ELEMENT_PARAMS.get(rid, ()) if d.kind == "vector"]
-    if vector:
-        return [float(v) for v in values[vector[0].name]]
+    descs = ELEMENT_PARAMS.get(rid, ())
+    slots = [d for d in descs if d.slot is not None]
+    vector = [d for d in descs if d.kind == "vector"]
     out = [0.0] * len(slots)
     for d in slots:
         value = d.encode(values[d.name]) if d.encode is not None else values[d.name]
         out[d.slot] = float(value)
+    # A vector parameter occupies the tail past the fixed slots: the whole list when there are
+    # no slots (the forced splitter), or the per-branch coefficients after them (the junction).
+    for d in vector:
+        vec = values.get(d.name)
+        if vec is None:
+            continue
+        out.extend(float(v) for v in vec)
     return out
 
 

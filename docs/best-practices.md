@@ -105,7 +105,7 @@ When only one endpoint is known, walk the topology instead of hand-counting: `ed
 Both take a name or a node index, and the ids they return index the same edge table as `connect`, so they read straight off a solution (`sol.edge(e)`, `sol.field(name)[e]`).
 
 ```python
-outs = net.edges_of("split", "out")     # edge ids leaving a splitter (it is the tail)
+outs = net.edges_of("split", "out")     # edge ids leaving a junction (it is the tail)
 ins  = net.edges_of("split", "in")      # edge ids entering it (it is the head); "both" is the default
 t, h = net.nodes_of(outs[0])            # the (tail, head) elements an edge connects
 net.element_name(t), net.element_name(h)
@@ -155,9 +155,9 @@ Internal (2-port and manifolds):
 | `linear_resistance(R, ...)` | linear loss `R * mdot` (survives zero mean flow) |
 | `duct(length=0.0, name="duct")` | lossless constant-area duct (acoustic phase) |
 | `pipe(length, diameter, friction_factor, formulation="darcy-weisbach", ...)` | length-bearing pipe; low-Mach Darcy head by default, compressible segment momentum when requested |
-| `junction(name="junction", volume=0.0)` | static-pressure manifold (optional plenum); low-Mach ports only |
-| `splitter(volume=0.0)` | total-pressure manifold |
-| `mixer(recovery=1.0, ...)` | second-law merge for non-slow ports (never manufactures total pressure); default = least-dissipative ideal, pin each inflow or lower `recovery` |
+| `junction(recovery=1.0, K=None, volume=0.0, ...)` | variable-port merge/distribute manifold (second law, any port Mach); default = least-dissipative ideal (pin each inflow or lower `recovery`); `recovery` and `K` both take a scalar or one value per branch; pass `K` for tabulated per-branch losses, `K=0` for the exact lossless limit; optional plenum `volume` |
+| `lossless_splitter(volume=0.0, ...)` | the junction at `K = 0`, named: a distribution plenum handing every branch the feed's own total pressure |
+| `ideal_mixer(volume=0.0, ...)` | the junction at `recovery = 1`, named: the least-dissipative merge (pin each inflow) |
 | `forced_splitter(fractions, ...)` | one inflow split at prescribed mass fractions |
 | `cavity(volume, ...)` | lumped volume: wall to mean flow, compliance to acoustics |
 
@@ -182,6 +182,24 @@ Composites (present as one element, expand to a sub-graph at build time):
 | `transfer_matrix_element(tm=None, ...)` | 2-port with a user-supplied acoustic transfer matrix |
 
 Sizing helper: `cat.segments_for_frequency(length, sound_speed, f_max, points_per_wavelength=12) -> int`.
+
+### Choosing a junction closure
+
+Wherever streams meet or split, use one `junction`; the `recovery` / `K` / `static_pressure` options pick how it closes its pressure equations.
+The two settings worth naming have their own factories — `lossless_splitter()` (`K = 0`) and `ideal_mixer()` (`recovery = 1`) — which build exactly the junction they name and say in the model what the numbers would leave implicit. The common cases:
+
+| You want to model | Use | Why |
+| :-- | :-- | :-- |
+| **Lossless branching** of one stream into several (a lossless plenum distributing air) | `lossless_splitter()` (= `junction(K=0.0)`) | exact common total pressure, isentropic, with no smoothing floor: the faithful lossless split. `junction()` (recovery = 1) is only *near*-lossless — the smoothed positive part leaves a small residual loss that grows with the inflow's dynamic head (a few 0.01 % of $p_t$ at low Mach, approaching 0.25 % at a fast inflow). |
+| **Merging** streams, least-loss ideal | `ideal_mixer()` (= `junction()`, recovery = 1) | second-law-safe merge; **pin each inflow** with a prescribed rate or a branch resistance (a bare pair of total-pressure feeds is under-determined). |
+| **Merging** streams, robust on any wiring | `junction(recovery=0.0)` | full-dump plenum; self-pins the split, converges anywhere, over-dissipates the dynamic head (negligible at low Mach). |
+| A **tee / wye of known geometry** | `junction(K=[k0, k1, ...])` | one tabulated loss coefficient per branch (Idelchik), on the branch's own dynamic head; convert a combined-referenced handbook value by the squared velocity (area) ratio. |
+| **Feeds that enter differently** (a sharp side injection beside an aligned main feed) | `junction(recovery=[s0, s1, ...])` | one recovery per branch, in wired order: $0$ where the entry is sharp (that feed dumps its whole head), $1$ where it is smoothly aligned (it gives up only its excess over the weakest feed). Use this when you know *how* each stream enters but have no tabulated coefficient; use `K` when you have the coefficient. A branch's factor acts only while that branch feeds the node. |
+| A **low-Mach header** (classic incompressible pipe-network node) | `junction(static_pressure=True)` or `junction(recovery=0.0)` | common static pressure; the first is exact (and matches other network tools), the second is the low-Mach limit of the recovery closure. |
+| A **resonator / capped side branch** (a dead leg) | `junction()` (any closure) | the dead-leg flow envelope handles a stagnant branch automatically; nothing special to do. Use `lossless_splitter()` if you want the branch point exactly lossless. |
+| **Cross-comparison** with an incompressible pipe-network tool | `junction(static_pressure=True)` | reproduces the common-static-pressure node those tools implement. |
+
+Two standing rules for junctions: at `recovery = 1` (and with `K`) the manifold adds no resistance of its own, so **the flow split must be pinned by the network** (a `mass_flow_inlet` or a branch `loss` / `orifice` / `pipe`); and a **loop** of resistance-free manifolds has no unique steady flow, so every passage carrying flow around a loop needs a real resistance (see the loops guidance in the [modeling guide](reference/modeling-guide.md)).
 
 ---
 
@@ -736,7 +754,37 @@ The standalone helpers in `nefes.plotting` take raw arrays when you want a custo
 
 `net.plot()` and `sol.plot()` are the topology diagram directly from the object.
 For hand-built `go.Figure`s, pull series colors from `COLORWAY`; the theme supplies axes, grid, and fonts.
-Do not inject offline-Plotly or MathJax `<script>` blocks into notebooks; `use_nefes_theme()` and the standard renderer are enough.
+Give each series its colour explicitly whenever one figure holds several panels: Plotly walks the colorway once per trace, so a loop that adds two traces per case (one per panel) takes every second colour and starts repeating after four cases.
+
+Subplot titles are ordinary annotations that Plotly seats on the top edge of their panel, with no gap of its own.
+The theme lifts every annotation that does not place itself by 6 px (`annotationdefaults.yshift`), which is what separates a subplot title from its panel; an annotation that must stay where it is put, such as an arrow pointing at a node, sets `yshift=0` and opts out.
+
+Plotly typesets a `$...$` label only when the page holding the figure carries MathJax under that global name.
+JupyterLab and Jupyter Notebook 7 render math in their own Markdown cells, but keep their MathJax inside the application bundle where Plotly cannot reach it, so every figure label shows its source.
+Open a notebook with `use_mathjax()` next to the theme call; it puts a copy in the page, once, without disturbing how the front end renders the Markdown cells:
+
+```python
+from nefes.plotting import use_mathjax, use_nefes_theme
+
+use_nefes_theme()
+use_mathjax()  # $...$ labels are typeset from here on
+```
+
+Do not switch the notebook to one of Plotly's HTML outputs (`notebook`, `notebook_connected`) to get MathJax that way.
+Those write the library as a `<script src=...>` next to the call that draws the figure, and JupyterLab re-runs an output's scripts in order without waiting for the external ones, so the drawing call fires before Plotly has arrived and the cell stays blank.
+
+In a notebook, write `$...$` labels straight into the figure.
+Code that *generates* labels for someone else to view (the plotters in `nefes.plotting`, or your own helper) instead passes them through `mathify` (a bare LaTeX fragment) or `tex` (a complete, possibly `$`-delimited label), which keeps them under `use_latex`, the process-wide switch between MathJax and a Unicode plain-text rendering:
+
+```python
+from nefes.plotting import mathify, use_latex
+
+fig.update_xaxes(title_text=mathify(r"f\;[\mathrm{Hz}]"))  # "$f\;[\mathrm{Hz}]$", or "f [Hz]" after use_latex(False)
+```
+
+`use_latex(False)` is the way out on a machine that cannot reach MathJax at all: the shipped plotters then label themselves in Unicode, while a hand-written `$...$` keeps showing its source.
+
+Do not inject offline-Plotly or MathJax `<script>` blocks into notebooks by hand; `use_nefes_theme()` and `use_mathjax()` are enough.
 
 ---
 
@@ -812,5 +860,6 @@ High-pressure reacting cold-starts now converge on their own (the seed reads the
 | `from nefes.perturbation.operator.boundary_bc import PerturbationBC` | `from nefes.perturbation import PerturbationBC` | it is re-exported one level up |
 | `PerturbationBC.excitation(1.0)` | `PerturbationBC.anechoic(driven=("acoustic",))` | `excitation` does not exist |
 | `sys.path.insert(...)` bootstrap + `import os, sys` | `pip install -e .` | run against the installed package |
-| `plotly.offline` + `display(HTML(<mathjax script>))` | `use_nefes_theme()` | the offline/MathJax block clashes with the site and is stripped at doc build |
+| `plotly.offline` + `display(HTML(<mathjax script>))` | `use_nefes_theme()` + `use_mathjax()` | the hand-injected block bloats the notebook and is stripped at doc build; `use_mathjax()` loads one copy per page and leaves the page's own math alone |
+| `title_text=r"$f\;[\mathrm{Hz}]$"` inside a plotting routine | `title_text=mathify(r"f\;[\mathrm{Hz}]")` | a routine cannot know whether its viewer has MathJax; in a notebook of your own, the raw label is fine |
 | `Solution(network, prob, res)` hand-construction | `net.solve()` | the constructor is internal plumbing |

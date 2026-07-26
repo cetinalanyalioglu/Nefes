@@ -77,12 +77,10 @@ from ..elements.ids import (
     MASS_FLOW_INLET,
     MASS_FLOW_OUTLET,
     MASS_SOURCE,
-    MIXER,
     P_OUTLET,
     PIPE,
     PIPE_FORMULATION_NAMES,
     PT_INLET,
-    SPLITTER,
     STREAM_INTRODUCING,
     SUDDEN_AREA_CHANGE,
     TRANSFER_MATRIX,
@@ -1143,14 +1141,49 @@ def _length_attrs(fp, off):
 
 
 def _manifold_attrs(fp):
-    """UI manifold attributes: the chamber ``volume`` (emitted only when non-zero).
+    """UI junction attributes: chamber ``volume``, ``recovery``, and per-branch ``K``.
 
-    ``fparams = [volume]``; a plain (volume-less) manifold serializes bare.
+    ``fparams = [volume, recovery, *tail]``.  Attributes are emitted only when they differ from the
+    default (volume 0, recovery 1, no ``K``), so a plain manifold serializes bare.  A single
+    trailing coefficient serializes ``K`` as a scalar (broadcast); several serialize it as a list.
+    Per-branch recovery serializes ``recovery`` as a list, one factor per port.
     """
     out = {}
-    if fp and float(fp[0]) != 0.0:
+    if len(fp) > 0 and float(fp[0]) != 0.0:
         out["volume"] = float(fp[0])
+    sel = float(fp[1]) if len(fp) > 1 else 1.0
+    tail = [float(v) for v in fp[2:]]
+    if sel < -2.5:
+        out["recovery"] = tail  # per-branch recovery factors (tail marker)
+    elif sel < -0.5:
+        out["staticPressure"] = True  # the common-static-pressure header (recovery sentinel)
+    elif tail:
+        out["K"] = tail[0] if len(tail) == 1 else tail
+    elif sel != 1.0:
+        out["recovery"] = sel
     return out
+
+
+# Junction settings a named factory stands for (``cat.lossless_splitter`` / ``cat.ideal_mixer``),
+# and the test that the spec still holds that setting.  The name is kept only while it remains
+# true: give a mixer a loss coefficient and it serializes as the general Junction instead.
+_JUNCTION_ALIASES = {
+    "LosslessSplitter": lambda attrs: attrs.get("K") == 0.0,
+    "IdealMixer": lambda attrs: not {"K", "recovery", "staticPressure"} & set(attrs),
+}
+
+
+def _junction_ui(spec):
+    """UI ``(type, attributes)`` for a junction, under the name it was built with.
+
+    The closure is implied by the name of an alias node, so only the chamber ``volume`` travels
+    with it; a general junction carries its closure attributes as usual.
+    """
+    attrs = _manifold_attrs(spec.fparams)
+    alias = getattr(spec, "ui_type", None)
+    if alias in _JUNCTION_ALIASES and _JUNCTION_ALIASES[alias](attrs):
+        return alias, {k: attrs[k] for k in ("volume",) if k in attrs}
+    return "Junction", attrs
 
 
 # Composite kind -> (UI node type, factory-params -> UI attributes).  The factory params are
@@ -1236,11 +1269,7 @@ def _spec_to_ui(spec):
     if rid == LINEAR_RESISTANCE:
         return "LinearResistance", {"resistance": float(fp[0]), **_length_attrs(fp, 1)}
     if rid == JUNCTION:
-        return "JunctionStaticP", _manifold_attrs(fp)
-    if rid == SPLITTER:
-        return "LosslessSplitter", _manifold_attrs(fp)
-    if rid == MIXER:
-        return "Mixer", {"recovery": float(fp[0])}
+        return _junction_ui(spec)
     if rid == FORCED_SPLITTER:
         # fparams are the N-1 controlled outflow betas, in port order
         return "ForcedSplitter", {"fractions": ", ".join(f"{float(b):g}" for b in fp)}
@@ -1344,7 +1373,7 @@ def _assign_ports(network):
             src_ord[ei] = len(inc) + k
         if rid == JUNCTION:
             port_attrs[nd] = {"leftPorts": len(inc), "rightPorts": len(out)}
-        elif rid in (SPLITTER, FORCED_SPLITTER):
+        elif rid == FORCED_SPLITTER:
             port_attrs[nd] = {"rightPorts": len(out)}
     return src_ord, tgt_ord, port_attrs
 

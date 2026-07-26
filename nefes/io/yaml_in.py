@@ -121,9 +121,22 @@ _UI_NODE_BUILDERS = {
         basis=_basis(a),
         marker=_marker(a),
     ),
-    "JunctionStaticP": lambda a: cat.junction(volume=a.get("volume", 0.0) or 0.0),
-    "LosslessSplitter": lambda a: cat.splitter(volume=a.get("volume", 0.0) or 0.0),
-    "Mixer": lambda a: cat.mixer(recovery=a.get("recovery", 1.0) if a.get("recovery") is not None else 1.0),
+    # The static-pressure header ignores recovery / K (they are mutually exclusive), so a stale
+    # value carried alongside staticPressure from the UI must not reach the factory; an empty K
+    # (unset in the UI) reads as None, the recovery closure.
+    "Junction": lambda a: (
+        cat.junction(static_pressure=True, volume=a.get("volume", 0.0) or 0.0)
+        if a.get("staticPressure")
+        else cat.junction(
+            recovery=(a.get("recovery") if a.get("recovery") not in (None, "", []) else 1.0),
+            K=(a.get("K") if a.get("K") not in (None, "", []) else None),
+            volume=a.get("volume", 0.0) or 0.0,
+        )
+    ),
+    # The two named junction settings: the closure follows from the node type, so only the
+    # chamber volume is read (see nefes.elements.catalog.lossless_splitter / ideal_mixer).
+    "LosslessSplitter": lambda a: cat.lossless_splitter(volume=a.get("volume", 0.0) or 0.0),
+    "IdealMixer": lambda a: cat.ideal_mixer(volume=a.get("volume", 0.0) or 0.0),
     "ForcedSplitter": lambda a: cat.forced_splitter(_parse_fractions(a.get("fractions"))),
     # Composite elements: each expands at build time into its atomic recipe (see
     # nefes.elements.catalog); the UI carries only the composite's own parameters.

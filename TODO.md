@@ -13,6 +13,8 @@
 
 ## To verify
 
+- [ ] Read the figures in the example notebooks after the junction consolidation: all 39 execute, every saved case round-trips to an identical mean flow, and the junction closures and their prose have been audited, but the plots and acoustic sweeps have not been looked at.
+
 ## To brainstorm
 
 - [ ] We reject BC's when there is no absolute pressure reference from any of them. For such cases, would it work if we had an absolute pressure reference at some arbitrary edge state in the domain? If so, we could let the user enforce absolute pressure at exactly one edge.

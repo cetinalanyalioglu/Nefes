@@ -17,26 +17,20 @@ are analytic in both because every radicand here is strictly positive on the rea
 axis (the ``+ delta^2`` / ``+ eps^2`` floor guarantees it), so the complex branch
 never approaches the cut on ``(-inf, 0]``.
 
-The ``cython`` annotations are how the ahead-of-time build types this module; they
-are inert on the numba and plain-Python backends (see :mod:`nefes._backend`).
+Nothing here is written for a particular backend.  The ahead-of-time build takes the
+types from the sibling ``smooth.pxd`` and the square root from ``_prim.pxd``; numba and
+plain Python read the same bodies and take the square root from ``_prim.py``.
 """
 
 import cython
 
-if cython.compiled:  # the build takes the C primitives; nothing else can
-    from cython.cimports.nefes.assembly._prim import ksqrt
-else:
-    from ._prim import ksqrt
-
 from .._backend import jit_kernels
 
-# Real or complex, resolved per specialization by the compiler and by numba alike.
-real_t = cython.fused_type(cython.double, cython.doublecomplex)
+if not cython.compiled:  # a compiled build cimports ksqrt from _prim.pxd instead
+    from ._prim import ksqrt
 
 
-@cython.ccall
-@cython.exceptval(check=False)
-def smooth_abs(x: real_t, delta: real_t) -> real_t:
+def smooth_abs(x, delta):
     """``|x|`` regularized as ``sqrt(x^2 + delta^2)`` (delta is NOT subtracted).
 
     ``smooth_abs(0) = delta``; for ``|x| >> delta`` it tends to
@@ -45,10 +39,7 @@ def smooth_abs(x: real_t, delta: real_t) -> real_t:
     return ksqrt(x * x + delta * delta)
 
 
-@cython.ccall
-@cython.exceptval(check=False)
-@cython.locals(d=real_t)
-def smooth_min(a: real_t, b: real_t, delta: real_t) -> real_t:
+def smooth_min(a, b, delta):
     """``min(a, b)`` regularized as ``0.5 * (a + b - sqrt((a - b)^2 + delta^2))``.
 
     ``smooth_min(a, a) = a - delta/2``; the smoothed value never exceeds the true
@@ -61,9 +52,7 @@ def smooth_min(a: real_t, b: real_t, delta: real_t) -> real_t:
     return 0.5 * (a + b - ksqrt(d * d + delta * delta))
 
 
-@cython.ccall
-@cython.exceptval(check=False)
-def smooth_pos(x: real_t, delta: real_t) -> real_t:
+def smooth_pos(x, delta):
     """``max(x, 0)`` regularized: ``0.5 * (x + sqrt(x^2 + delta^2))``.
 
     ``smooth_pos(0) = delta/2``; ``-> x`` for ``x >> delta``;
@@ -72,9 +61,7 @@ def smooth_pos(x: real_t, delta: real_t) -> real_t:
     return 0.5 * (x + ksqrt(x * x + delta * delta))
 
 
-@cython.ccall
-@cython.exceptval(check=False)
-def smooth_step(x: real_t, delta: real_t) -> real_t:
+def smooth_step(x, delta):
     """Heaviside step regularized: ``0.5 * (1 + x / sqrt(x^2 + delta^2))``.
 
     ``smooth_step(0) = 1/2``; ``-> 1`` for ``x >> delta``; ``-> 0`` for
@@ -84,10 +71,7 @@ def smooth_step(x: real_t, delta: real_t) -> real_t:
     return 0.5 * (1.0 + x / ksqrt(x * x + delta * delta))
 
 
-@cython.ccall
-@cython.exceptval(check=False)
-@cython.locals(s_lo=real_t, s_hi=real_t)
-def marker_gate(x: real_t, delta: real_t) -> real_t:
+def marker_gate(x, delta):
     """Burnt-marker blend weight: a smooth gate with ``g(0) = 0`` and ``g(1) = 1`` exactly.
 
     The reacting closure blends the frozen (unburnt) and equilibrium (burnt) states by
@@ -113,9 +97,7 @@ def marker_gate(x: real_t, delta: real_t) -> real_t:
     return (smooth_step(x - 0.5, delta) - s_lo) / (s_hi - s_lo)
 
 
-@cython.ccall
-@cython.exceptval(check=False)
-def smooth_sign_sq(x: real_t, delta: real_t) -> real_t:
+def smooth_sign_sq(x, delta):
     """``x * |x|`` regularized as ``x * sqrt(x^2 + delta^2)`` (smooth at 0).
 
     The direction-aware dynamic-pressure term used by loss elements: a loss
@@ -125,9 +107,7 @@ def smooth_sign_sq(x: real_t, delta: real_t) -> real_t:
     return x * ksqrt(x * x + delta * delta)
 
 
-@cython.ccall
-@cython.exceptval(check=False)
-def fischer_burmeister(a: real_t, b: real_t, eps: real_t) -> real_t:
+def fischer_burmeister(a, b, eps):
     """Smoothed Fischer-Burmeister complementarity residual.
 
     The exact function ``phi(a, b) = a + b - sqrt(a^2 + b^2)`` vanishes iff

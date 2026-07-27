@@ -52,11 +52,23 @@ def test_real_and_complex_specializations_agree(f, _dfdx, delta, x):
     assert complex_val.real == pytest.approx(real_val, rel=1e-14, abs=1e-15)
 
 
+def seed(args, k):
+    """Complex-step arguments with input ``k`` seeded, all promoted to complex.
+
+    Promoting every argument rather than only the seeded one is what numba does
+    implicitly when it unifies a mixed call, and the compiled kernels require it: their
+    generic specializations are chosen per call, so one call cannot mix a real and a
+    complex argument.  The derivative is the same either way -- the unseeded arguments
+    carry a zero imaginary part.
+    """
+    return [complex(v, CS_H if i == k else 0.0) for i, v in enumerate(args)]
+
+
 def test_fischer_burmeister_complex_step():
     eps = 1e-5
     a, b = 0.8, 0.3
-    da = fischer_burmeister(complex(a, CS_H), b, eps).imag / CS_H
-    db = fischer_burmeister(a, complex(b, CS_H), eps).imag / CS_H
+    da = fischer_burmeister(*seed((a, b, eps), 0)).imag / CS_H
+    db = fischer_burmeister(*seed((a, b, eps), 1)).imag / CS_H
     denom = np.sqrt(a * a + b * b + eps * eps)
     assert da == pytest.approx(1.0 - a / denom, rel=1e-10)
     assert db == pytest.approx(1.0 - b / denom, rel=1e-10)

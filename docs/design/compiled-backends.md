@@ -1,0 +1,87 @@
+# Compiled backends
+
+The kernels have always been compiled at run time by numba.
+That is a good fit for a desktop session and no fit at all for two other places the solver should run: a browser, where there is no compiler to invoke, and a cold start, where the just-in-time pass is paid before any answer appears.
+This document describes how one set of kernel sources came to serve three backends — compiled at run time, compiled ahead of time, and interpreted — and, because the obvious routes to the second are wrong in instructive ways, what was measured along the way.
+
+## One source, three backends {#sec-backends-shape}
+
+A kernel module is **plain Python**.
+Nothing in a body names a backend, and the numba and interpreted paths read it exactly as written:
+
+``` python
+def smooth_step(x, delta):
+    return 0.5 * (1.0 + x / ksqrt(x * x + delta * delta))
+```
+
+Everything that makes it C lives in a sibling declaration file, read only by the ahead-of-time build:
+
+``` cython
+cpdef prim_t smooth_step(prim_t x, prim_t delta) noexcept nogil
+```
+
+The type `prim_t` is generic over `double` and `double complex`, so one body yields the real specialization that evaluates the residual and the `complex128` one that carries the complex-step seed — the same pair numba produces, from the same source (see [complex-step](complex-step.qmd)).
+The declarations are checked against the bodies when the build runs, so a signature that drifts from its function is a build error rather than a silent mismatch.
+
+Two consequences are worth stating plainly.
+A kernel body is never written twice, and no kernel module is aware that more than one backend exists.
+
+## Where a routine is written twice {#sec-backends-primitives}
+
+Once, for one reason: **C has no generic square root**, and numpy does.
+`_prim.py` holds the interpreted form and `_prim.pxd` the compiled one, which selects `sqrt` or `csqrt` per specialization.
+That pair is ten lines, and it is the entire per-backend surface of the design.
+
+## What was measured {#sec-backends-measured}
+
+Timings are two million evaluations of `smooth_step`, gcc 13.3 at `-O3`, one core.
+Every compiled result below is bit-identical to numba, and a complex step taken through the compiled code matches the analytic derivative to seven parts in $10^{12}$.
+
+| build | real | complex |
+|---|---|---|
+| numba | 2.67 ns | 11.35 ns |
+| compiled, square root cimported from `_prim.pxd` | 2.70 ns | 13.68 ns |
+| compiled, square root written as `** 0.5` | 25.78 ns | 27.51 ns |
+| plain Python | 233 ns | — |
+
+The third row is the instructive one.
+Writing the square root as `x ** 0.5` is the obvious way to stay generic without naming a C routine, and it costs a factor of ten: the compiler emits a call to `pow`, which it may not fold to the hardware square-root instruction because the two disagree on negative zero.
+Naming the C routine recovers all of it.
+The lesson generalizes — where a kernel is slower compiled than jitted, look first for an elementary function that has become a library call.
+
+## Routes that do not work {#sec-backends-rejected}
+
+**Annotating the bodies instead of declaring them separately.**
+Types can equally be given as decorators and annotations in the Python source.
+That form is more expressive — it can name a calling convention and branch on the specialization inside a body — but the two mechanisms are mutually exclusive: a module cannot use both, and only the declaration file lets *other* compiled modules call in.
+A kernel layer is a web of calls between modules, and a call that crosses back into Python costs 86 ns against 2.7 ns for the body, so the declaration file is the only viable choice.
+
+**Letting a specialization test reach the bodies.**
+A test such as `if prim_t is double` written inside a body is invisible to numba, which type-infers the whole function including branches it will never take and fails on a name that means nothing to it.
+Keeping the bodies free of compiler names avoids this entirely.
+
+**Enabling fast-math.**
+`-ffast-math` implies flush-to-zero, which would erase the $10^{-30}$ imaginary part the complex-step Jacobian is carried in.
+It must never be added to these modules, however inviting the arithmetic looks.
+
+## The one difference between the backends {#sec-backends-promotion}
+
+Numba promotes: given a call whose arguments mix real and complex, it unifies them and compiles the wider specialization.
+The ahead-of-time compiler chooses a specialization from the first argument instead and then coerces the rest, so widening a later real argument is fine and narrowing a later complex one is refused.
+
+Nothing in the solver notices, because every call site already passes the state-derived argument first and the smoothing scale last, which is the natural order to write them in.
+What does notice is a complex-step probe, which seeds one input at a time and leaves the others real.
+Those promote every argument before calling, with a zero imaginary part on the unseeded ones — precisely what numba was doing implicitly, so the derivative is unchanged and the probe reads the same on all three backends.
+
+## Selecting and building {#sec-backends-building}
+
+`NEFES_BACKEND` selects the backend and `nefes.backend()` reports it; naming one that is not installed is an error rather than a silent downgrade, so a run never quietly loses the speed it asked for.
+The ahead-of-time build is opt-in and needs a C compiler:
+
+``` bash
+NEFES_BUILD_ACCEL=1 pip install -e .[accel]
+```
+
+Compiled modules land in `nefes/_accel`, mirroring the package layout, rather than beside their sources.
+Keeping them apart is what lets one checkout run any backend, so the three can be compared against each other — which is how their agreement is checked at all.
+While the build covers only part of the kernel layer, `auto` prefers numba: anything uncompiled falls back to plain Python, so a partial build is slower than numba rather than faster.

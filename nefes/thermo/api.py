@@ -17,7 +17,7 @@ derivatives) are formed downstream from the recovered state in
 
 from numba import njit
 
-from .edge_state import eq_frozen_state, eq_kernel_state, eq_total_pressure
+from .edge_state import eq_frozen_state, eq_kernel_state, eq_kernel_state_warm, eq_total_pressure
 from .perfect_gas import pg_state, pg_total_pressure, pg_update
 
 # --- model ids -------------------------------------------------------------
@@ -56,6 +56,29 @@ def thermo_state(model_id, tf, ti, Z_el, h, p):
         return pg_state(tf, h, p)
     if model_id == EQ_KERNEL:
         return eq_kernel_state(tf, ti, Z_el, h, p)
+    if model_id == EQ_FROZEN:
+        return eq_frozen_state(tf, ti, Z_el, h, p)
+    raise ValueError("unknown thermo model_id")
+
+
+@njit(cache=True)
+def thermo_state_warm(model_id, tf, ti, Z_el, h, p, cache):
+    """:func:`thermo_state`, seeding the equilibrium from a per-edge ``cache``.
+
+    Same result as :func:`thermo_state` -- the equilibrium is unique, so ``cache`` only
+    supplies the starting iterate.  A caller holding an edge's converged composition and
+    temperature (the layout :func:`nefes.assembly.assemble._warm_cache` allocates) saves
+    the cold Newton steps, which is worth the most on a large product slate.  A cache of
+    the wrong width, or none, falls back to the cold guess.
+
+    See also
+    --------
+    thermo_state : the same states without a warm start.
+    """
+    if model_id == PERFECT_GAS:
+        return pg_state(tf, h, p)
+    if model_id == EQ_KERNEL:
+        return eq_kernel_state_warm(tf, ti, Z_el, h, p, cache)
     if model_id == EQ_FROZEN:
         return eq_frozen_state(tf, ti, Z_el, h, p)
     raise ValueError("unknown thermo model_id")

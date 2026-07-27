@@ -17,7 +17,15 @@ its closure -- which cannot ride the already-seeded residual/Jacobian recovery.
 import numpy as np
 from numba import njit
 
-from ..thermo.api import EQ_FROZEN, EQ_KERNEL, EQ_MARKER, PERFECT_GAS, thermo_state, thermo_total_pressure
+from ..thermo.api import (
+    EQ_FROZEN,
+    EQ_KERNEL,
+    EQ_MARKER,
+    PERFECT_GAS,
+    thermo_state,
+    thermo_state_warm,
+    thermo_total_pressure,
+)
 from ..thermo.edge_state import eq_frozen_state_ke, eq_kernel_state_ke_warm, eq_marker_state_ke_warm
 from ..thermo.kernel import RU
 from .closure import closure_solve
@@ -114,7 +122,7 @@ def recover_all(edge_model, tf, ti, x, area, n_elem, marker_row, est, nj_cache):
         recover_edge(edge_model[e], tf, ti, x[0, e], x[1, e], x[2, e], area[e], Z_el, marker, est[:, e], nj_cache[e])
 
 
-def enrich_caloric(edge_model, tf, ti, x, est, n_elem, marker_row):
+def enrich_caloric(edge_model, tf, ti, x, est, n_elem, marker_row, nj_cache=None):
     """Fill the caloric-derivative columns ``ES_DHDRHO``/``ES_DHDP`` of ``est`` per edge.
 
     The perturbation network needs each edge's caloric coupling ``dh_t = a d_rho + u d_u +
@@ -143,11 +151,17 @@ def enrich_caloric(edge_model, tf, ti, x, est, n_elem, marker_row):
         Number of transported elemental scalars.
     marker_row : int
         Band-1 row of the burnt marker (``< 0`` if none); gates the ``EQ_MARKER`` blend.
+    nj_cache : ndarray, optional
+        Per-edge equilibrium warm start ``(E, Np + 3)``, as :func:`recover_all` takes.  Each
+        complex step below re-solves the edge's equilibrium at the state it just converged
+        to, so seeding from that costs the solve a step or two instead of a cold start; the
+        saving grows with the product slate.  ``None`` (default) starts cold.
     """
     K = float(tf[0]) / float(tf[1])  # perfect-gas cp/R (that model's own caloric constant)
     E = est.shape[1]
     has_marker = marker_row >= 0
     d = 1e-30
+    no_cache = np.zeros(0)
     for e in range(E):
         mid = int(edge_model[e])
         rho = float(est[ES_RHO, e])
@@ -168,7 +182,8 @@ def enrich_caloric(edge_model, tf, ti, x, est, n_elem, marker_row):
         # (dh/drho)_p, (dh/dp)_rho there by complex step of the converged closure.
         xi = np.ascontiguousarray(x[3 : 3 + n_elem, e]).astype(np.complex128)
         h_static = complex(float(x[2, e]) - 0.5 * u * u)
-        drho_dh = thermo_state(eff, tf, ti, xi, h_static + 1j * d, complex(p))[1].imag / d
-        drho_dp = thermo_state(eff, tf, ti, xi, h_static + 0j, p + 1j * d)[1].imag / d
+        seed = no_cache if nj_cache is None else nj_cache[e]
+        drho_dh = thermo_state_warm(eff, tf, ti, xi, h_static + 1j * d, complex(p), seed)[1].imag / d
+        drho_dp = thermo_state_warm(eff, tf, ti, xi, h_static + 0j, p + 1j * d, seed)[1].imag / d
         est[ES_DHDRHO, e] = 1.0 / drho_dh
         est[ES_DHDP, e] = -drho_dp / drho_dh

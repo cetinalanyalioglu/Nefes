@@ -107,7 +107,7 @@ def states_table(prob, x2d, caloric=True):
     xc = np.ascontiguousarray(x2d)
     recover_all(prob.edge_model, prob.tf, prob.ti, xc, prob.area, prob.n_elem, marker_row, est, nj_cache)
     if caloric:
-        enrich_caloric(prob.edge_model, prob.tf, prob.ti, xc, est, prob.n_elem, marker_row)
+        enrich_caloric(prob.edge_model, prob.tf, prob.ti, xc, est, prob.n_elem, marker_row, nj_cache)
     return est
 
 

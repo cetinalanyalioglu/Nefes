@@ -124,6 +124,37 @@ def test_kinetic_energy_root_is_invariant_to_the_density_seed(reacting_solution,
             assert edge_state._ke_root_real(*args, stale) == pytest.approx(h_cold, rel=1e-9, abs=1e-6)
 
 
+def test_the_state_table_is_recovered_once_per_solution(reacting_solution, monkeypatch):
+    """Repeated reads reuse the recovered table instead of re-running every closure."""
+    from nefes.shell import network as shell
+
+    first = reacting_solution.table()
+    calls = []
+    real = shell.states_table
+
+    def counted(*a, **k):
+        calls.append(1)
+        return real(*a, **k)
+
+    monkeypatch.setattr(shell, "states_table", counted)
+    again = reacting_solution.table()
+    fields = [reacting_solution.field(n) for n in ("T", "rho", "c", "p_t")]
+    assert not calls  # nothing recovered a second time
+    assert np.array_equal(first, again)
+    for name, got in zip(("T", "rho", "c", "p_t"), fields):
+        assert np.array_equal(got, first[shell._EDGE_FIELDS[name], :])
+
+
+def test_each_solution_carries_its_own_state_table(reacting_solution):
+    """A second solve of the same network reports its own state, not the first one's."""
+    net = reacting_solution.network
+    other = net.solve()
+    assert other is not reacting_solution
+    assert np.allclose(other.table(), reacting_solution.table(), rtol=1e-9, atol=1e-9)
+    # and the cache is per solution, not shared through the class
+    assert other.table() is not reacting_solution.table()
+
+
 def test_each_leg_seeds_its_own_density(reacting_solution):
     """The frozen and equilibrium legs cache separate densities, not a shared one."""
     prob = reacting_solution.problem

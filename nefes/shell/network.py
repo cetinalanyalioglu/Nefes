@@ -1347,12 +1347,19 @@ class Solution:
             *internal* edge columns, leaving only the user-facing edges (which keep their
             ids; internals append at the tail).  Default ``True`` (every edge).
         """
-        try:
-            est = states_table(self.problem, self.result.x)
-        except np.linalg.LinAlgError as exc:
-            # A non-physical state can still drive the equilibrium recovery singular; surface it
-            # as a clear diagnostic instead of the opaque LinAlgError from deep in the kernel.
-            raise self._recovery_error() from exc
+        # Recovering the table re-runs every edge's closure, which on a reacting network is the
+        # dominant cost of reading a result at all.  The converged state does not change, so the
+        # table is recovered once and kept; ``field`` and ``edge`` read straight off it.
+        est = getattr(self, "_est_cache", None)
+        if est is None:
+            try:
+                est = states_table(self.problem, self.result.x)
+            except np.linalg.LinAlgError as exc:
+                # A non-physical state can still drive the equilibrium recovery singular; surface
+                # it as a clear diagnostic instead of the opaque LinAlgError from deep in the
+                # kernel.
+                raise self._recovery_error() from exc
+            object.__setattr__(self, "_est_cache", est)
         cm = self.problem.composite_map
         if show_internal or cm is None or not cm.internal_edges:
             return est

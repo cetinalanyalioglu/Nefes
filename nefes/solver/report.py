@@ -95,10 +95,14 @@ def states_table(prob, x2d, caloric=True):
     consumer.  Pass ``caloric=False`` to skip them (mean-flow reporting, which does not use
     them and need not pay the reacting complex step).
     """
+    from ..assembly.assemble import _warm_cache
     from ..assembly.recover import NS_EST, enrich_caloric, recover_all
 
     est = np.zeros((NS_EST, prob.n_edges))
-    nj_cache = np.zeros((prob.n_edges, 0))  # diagnostics: no warm start (single pass, robust uniform)
+    # A fresh cache per call, as the assembly passes take: the recovery of one edge evaluates
+    # its closure repeatedly inside the kinetic-energy root, and each of those seeds from the
+    # last.  Nothing carries between calls, so the table stays a pure function of ``x2d``.
+    nj_cache = _warm_cache(prob)
     marker_row = int(getattr(prob, "marker_row", -1))
     xc = np.ascontiguousarray(x2d)
     recover_all(prob.edge_model, prob.tf, prob.ti, xc, prob.area, prob.n_elem, marker_row, est, nj_cache)

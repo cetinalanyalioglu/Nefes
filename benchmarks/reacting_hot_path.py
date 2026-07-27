@@ -34,7 +34,7 @@ import time
 
 import numpy as np
 
-from nefes.assembly.assemble import jacobian, residual
+from nefes.assembly.assemble import _warm_cache, jacobian, residual
 from nefes.assembly.recover import ES_RHO, NS_EST, recover_edge
 from nefes.io import load_case
 from nefes.solver.control import EPS_FB, _stage_eps
@@ -108,8 +108,9 @@ def measure(case_path):
         xi = np.ascontiguousarray(x[3 : 3 + prob.n_elem, e])
         mdot, p, ht = float(x[0, e]), float(x[1, e]), float(x[2, e])
         area = float(prob.area[e])
-        width = int(prob.ti[6]) + 1 if np.size(prob.ti) > 6 else 0
-        cache = np.zeros(width)
+        # The same cache layout the Jacobian assembly hands the kernels, so the per-edge
+        # figures below are measured on the warm-started path the solver actually walks.
+        cache = _warm_cache(prob)[e]
         est = np.zeros(NS_EST)
         recover_edge(int(prob.edge_model[e]), prob.tf, prob.ti, mdot, p, ht, area, xi, 0.0, est, cache)
         out["probe_edge"] = e
@@ -117,6 +118,8 @@ def measure(case_path):
             recover_edge, N_EDGE, int(prob.edge_model[e]), prob.tf, prob.ti, mdot, p, ht, area, xi, 0.0, est, cache
         )
         out["t_ke_root"] = _time(_ke_root_real, N_EDGE, 0, prob.tf, prob.ti, xi, mdot, p, ht, area, cache)
+        # An empty cache is what the residual pass hands the kernels: no warm start at all.
+        out["t_ke_root_cold"] = _time(_ke_root_real, N_EDGE, 0, prob.tf, prob.ti, xi, mdot, p, ht, area, np.zeros(0))
         out["t_inner"] = _time(_ke_inner_state, N_EDGE * 2, 0, prob.tf, prob.ti, xi, float(est[ES_RHO]), p, cache)
     return out
 
@@ -140,9 +143,13 @@ def report(m):
         print(f"\nedge {m['probe_edge']} (reacting):")
         print(f"  recover_edge  : {m['t_recover_edge']*1e6:9.2f} us")
         print(
-            f"  ke root       : {m['t_ke_root']*1e6:9.2f} us"
+            f"  ke root warm  : {m['t_ke_root']*1e6:9.2f} us"
             f"   ({m['t_ke_root']/m['t_recover_edge']*100:3.0f}% of it,"
             f" ~{m['t_ke_root']/m['t_inner']:.1f} inner solves)"
+        )
+        print(
+            f"  ke root cold  : {m['t_ke_root_cold']*1e6:9.2f} us"
+            f"   (~{m['t_ke_root_cold']/m['t_inner']:.1f} inner solves)"
         )
         print(f"  inner closure : {m['t_inner']*1e6:9.2f} us")
 
@@ -150,7 +157,7 @@ def report(m):
 def compare(before, after):
     """Print the speedup of ``after`` over ``before`` for every shared timing."""
     print(f"\n{'quantity':<16} {'before':>12} {'after':>12} {'speedup':>9}")
-    for key in ("t_solve", "t_residual", "t_jacobian", "t_recover_edge", "t_ke_root", "t_inner"):
+    for key in ("t_solve", "t_residual", "t_jacobian", "t_recover_edge", "t_ke_root", "t_ke_root_cold", "t_inner"):
         if key in before and key in after:
             b, a = before[key], after[key]
             print(f"{key:<16} {b*1e3:10.3f} ms {a*1e3:10.3f} ms {b/a:8.2f}x")

@@ -277,22 +277,23 @@ def _marker_s(prob):
     return mr - 2 if mr >= 0 else -1
 
 
-def _nj_cache_off(prob):
-    """An ``(E, 0)`` cache: disables the equilibrium warm start (the robust uniform guess)."""
-    return np.zeros((prob.n_edges, 0), dtype=np.float64)
+def _warm_cache(prob):
+    """Fresh per-edge reacting warm-start cache for one assembly pass.
 
+    Each row is ``Np + 3`` wide: ``Np`` product moles and the temperature seed the equilibrium
+    composition, and the two slots after them seed the outer kinetic-energy density root, one
+    per leg -- ``Np + 1`` for the equilibrium leg, ``Np + 2`` for the frozen one, since a
+    marker-gated edge solves both at its own density.  Reacting models only; the perfect gas
+    gets the no-op ``(E, 0)``.
 
-def _nj_cache_jacobian(prob):
-    """Fresh per-edge equilibrium warm-start cache ``(E, Ns)`` for one Jacobian assembly.
-
-    The Jacobian re-solves each edge's equilibrium once per (variable, edge) complex-step
-    column.  Seeding those from the freshly-recovered base composition *and* temperature (the
-    perturbation is infinitesimal) cuts each to a couple of Newton steps.  Each row is
-    ``Np + 1`` wide -- ``Np`` product (gas-phase) moles plus the temperature.  Reacting models
-    only; the perfect gas gets the no-op ``(E, 0)``.  A fresh array per call -- no stale
-    cross-iterate state to risk diverging the cold first solve.
+    Both assembly passes reuse within themselves.  The Jacobian re-solves each edge's closure
+    once per (variable, edge) complex-step column and seeds it from the freshly-recovered base
+    state; the residual recovers each edge once, but the kinetic-energy root evaluates the
+    closure repeatedly along the way, and each of those evaluations seeds from the last.  The
+    array is allocated fresh per call either way -- no stale cross-iterate state to risk
+    diverging the cold first solve.
     """
-    width = int(prob.ti[6]) + 1 if prob.model_id != PERFECT_GAS and np.size(prob.ti) > 6 else 0
+    width = int(prob.ti[6]) + 3 if prob.model_id != PERFECT_GAS and np.size(prob.ti) > 6 else 0
     return np.zeros((prob.n_edges, width), dtype=np.float64)
 
 
@@ -325,7 +326,7 @@ def residual(prob, x2d, eps, eps_fb, kappa=0.0):
         kappa,
         est,
         R,
-        _nj_cache_off(prob),
+        _warm_cache(prob),
     )
     return R
 
@@ -360,7 +361,7 @@ def jacobian(prob, x2d, eps, eps_fb, kappa=0.0):
         eps_fb,
         kappa,
         Jdata,
-        _nj_cache_jacobian(prob),
+        _warm_cache(prob),
     )
     return sp.csc_matrix((Jdata, prob.indices, prob.indptr), shape=(prob.n_eq, prob.n_col))
 

@@ -63,6 +63,21 @@ MARKER_GATE_WIDTH = 0.1
 # enough that reducing pays off (hydrocarbon/air admits ~115); below it, run the slate raw.
 AUTO_REDUCE_THRESHOLD = 40
 
+# Kinetic-energy density root (see _ke_root_real).
+KE_ROOT_TOL = 1.0e-13  # relative step width at which the bracketed root is converged
+KE_ROOT_MAX_STEPS = 100  # safeguarded secant steps allowed once a straddling pair is in hand
+KE_BRACKET_MAX_DOUBLES = 200  # upward doublings allowed when bracketing from the quiescent density
+# Offsets tried either side of a cached density when bracketing the root around it.  The first
+# is at the convergence tolerance, so a seed that is already the root brackets it immediately;
+# the rest sweep the neighbourhood geometrically out to about a quarter of the seed.  That
+# ceiling is deliberate: past it a stale seed can straddle the *other* (dense, formally
+# supersonic) root of ``F`` at high flux, and the quiescent bracket -- which starts below every
+# root and walks up -- is the one that reliably picks the physical branch.
+KE_WARM_PROBE = KE_ROOT_TOL
+KE_WARM_COARSE = 1.0e-3
+KE_WARM_GROWTH = 6.0
+KE_WARM_TRIES = 5
+
 
 def pack_equilibrium(lib, stream_Y, T_init=3000.0, T_init_frozen=300.0):
     """Pack a ``nefes.thermo.SpeciesSet`` + its feed streams into ``(tf, ti)``.
@@ -210,8 +225,8 @@ def eq_kernel_state_from_Z_warm(tf, ti, Z_el, h, p, cache):
     """HP-equilibrium state ``(T, rho, c_eq, W)``, warm-started from ``cache``.
 
     Identical to :func:`eq_kernel_state_from_Z`, but the element-potential Newton seeds
-    from the per-edge ``cache`` -- a length ``Ns + 1`` buffer holding the last converged
-    moles (``cache[:Ns]``) and temperature (``cache[Ns]``) -- and writes the new converged
+    from the per-edge ``cache`` -- whose first ``Np + 1`` slots hold the last converged
+    moles (``cache[:Np]``) and temperature (``cache[Np]``) -- and writes the new converged
     pair back, so a nearby re-solve (the next Newton iterate, or a complex-step Jacobian
     column whose real part is unchanged) converges in a couple of steps.  **Both** the
     composition and the temperature must be warm-started together; seeding the composition
@@ -236,7 +251,7 @@ def eq_kernel_state_from_Z_warm(tf, ti, Z_el, h, p, cache):
     for j in range(ng, Np):
         nj_init[j] = 0.0
     T_start = T_init
-    has_cache = cache.shape[0] == Np + 1
+    has_cache = cache.shape[0] >= Np + 1  # wider caches carry the density seeds after these slots
     if has_cache and cache[Np] > 0.0:  # a populated cache: warm-start composition *and* temperature
         T_start = cache[Np]
         for j in range(Np):
@@ -377,6 +392,33 @@ def _ke_inner_state(frozen, tf, ti, xi, h, p, cache):
 
 
 @njit(cache=True)
+def _ke_secant(frozen, tf, ti, xi_r, k, p_r, ht_r, cache, a, fa, b, fb):
+    """Density root of ``F`` from a straddling pair ``F(a) < 0 <= F(b)``.
+
+    A secant step on the pair, bisecting whenever the secant would leave the bracket, so
+    the iterate can never escape it.  Shared by both entries of :func:`_ke_root_real` --
+    the bracket differs, the refinement does not.
+    """
+    rho = 0.5 * (a + b)
+    for _ in range(KE_ROOT_MAX_STEPS):
+        h = ht_r - k / (rho * rho)
+        f = rho - _ke_inner_state(frozen, tf, ti, xi_r, h, p_r, cache)[1]
+        if f < 0.0:
+            a = rho
+            fa = f
+        else:
+            b = rho
+            fb = f
+        rho_new = a - fa * (b - a) / (fb - fa)  # secant from the straddling pair
+        if not (a < rho_new < b):
+            rho_new = 0.5 * (a + b)
+        if abs(rho_new - rho) <= KE_ROOT_TOL * (abs(rho) + 1.0):
+            return rho_new
+        rho = rho_new
+    return rho
+
+
+@njit(cache=True)
 def _ke_root_real(frozen, tf, ti, xi_r, mdot_r, p_r, ht_r, area_r, cache):
     """Real static enthalpy ``h_s = h_t - 1/2 (mdot/(rho A))^2`` from the density root.
 
@@ -396,9 +438,49 @@ def _ke_root_real(frozen, tf, ti, xi_r, mdot_r, p_r, ht_r, area_r, cache):
     supersonic state that the choking complementarity resolves elsewhere).  The returned static
     enthalpy leaves the downstream state recovery and complex-step attachment unchanged.  All
     inputs are real parts.
+
+    Each inner evaluation of ``F`` is a full closure solve, so the bracket is where the cost
+    is.  When ``cache`` carries this leg's converged density from a previous solve, the bracket
+    is opened around it instead of at the quiescent density: a nearby re-solve (the next Newton
+    iterate, or a complex-step Jacobian column whose real part is unchanged) then straddles the
+    root on the first offset and converges immediately.  A seed too far off to straddle within
+    :data:`KE_WARM_TRIES` falls through to the quiescent bracket.  Like the composition warm
+    start this is purely a *speed* hint -- the root is unique and the bracket is safeguarded
+    either way, so the converged density does not depend on it.
     """
     flux = mdot_r / area_r
     k = 0.5 * flux * flux  # kinetic energy = k / rho^2
+
+    # This leg's converged density from the previous solve (the frozen and equilibrium legs of a
+    # marker-gated edge hold their own, since each solves its own root at its own density).
+    slot = ti[6] + 1 + frozen
+    if cache.shape[0] > slot and cache[slot] > 0.0:
+        rho_seed = cache[slot]
+        h = ht_r - k / (rho_seed * rho_seed)
+        f_seed = rho_seed - _ke_inner_state(frozen, tf, ti, xi_r, h, p_r, cache)[1]
+        # Step off the seed on the side the root must lie, widening until the pair straddles.
+        step = KE_WARM_PROBE
+        for attempt in range(KE_WARM_TRIES):
+            if f_seed >= 0.0:  # root at or below the seed
+                b = rho_seed
+                fb = f_seed
+                a = rho_seed / (1.0 + step)
+                h = ht_r - k / (a * a)
+                fa = a - _ke_inner_state(frozen, tf, ti, xi_r, h, p_r, cache)[1]
+            else:  # root above the seed
+                a = rho_seed
+                fa = f_seed
+                b = rho_seed * (1.0 + step)
+                h = ht_r - k / (b * b)
+                fb = b - _ke_inner_state(frozen, tf, ti, xi_r, h, p_r, cache)[1]
+            if fa < 0.0 <= fb:
+                if b - a <= KE_ROOT_TOL * (a + 1.0):  # already pinned to tolerance
+                    rho = 0.5 * (a + b)
+                else:
+                    rho = _ke_secant(frozen, tf, ti, xi_r, k, p_r, ht_r, cache, a, fa, b, fb)
+                cache[slot] = rho
+                return ht_r - k / (rho * rho)
+            step = KE_WARM_COARSE if attempt == 0 else step * KE_WARM_GROWTH
 
     # Zero-velocity density (all total enthalpy is static): the lower bracket.
     rho_lo = _ke_inner_state(frozen, tf, ti, xi_r, ht_r, p_r, cache)[1]
@@ -415,7 +497,7 @@ def _ke_root_real(frozen, tf, ti, xi_r, mdot_r, p_r, ht_r, area_r, cache):
     rho_hi = 2.0 * rho_lo
     fb = 0.0
     bracketed = False
-    for _ in range(200):
+    for _ in range(KE_BRACKET_MAX_DOUBLES):
         h = ht_r - k / (rho_hi * rho_hi)
         fb = rho_hi - _ke_inner_state(frozen, tf, ti, xi_r, h, p_r, cache)[1]
         if fb > 0.0:
@@ -425,26 +507,9 @@ def _ke_root_real(frozen, tf, ti, xi_r, mdot_r, p_r, ht_r, area_r, cache):
     if not bracketed:
         raise ValueError("kinetic-energy density bracket expansion failed")
 
-    a = rho_lo  # F(a) < 0
-    fa = f_lo
-    b = rho_hi  # F(b) > 0
-    rho = 0.5 * (a + b)
-    for _ in range(100):
-        h = ht_r - k / (rho * rho)
-        f = rho - _ke_inner_state(frozen, tf, ti, xi_r, h, p_r, cache)[1]
-        if f < 0.0:
-            a = rho
-            fa = f
-        else:
-            b = rho
-            fb = f
-        rho_new = a - fa * (b - a) / (fb - fa)  # secant from the straddling pair
-        if not (a < rho_new < b):
-            rho_new = 0.5 * (a + b)
-        if abs(rho_new - rho) <= 1e-13 * (abs(rho) + 1.0):
-            rho = rho_new
-            break
-        rho = rho_new
+    rho = _ke_secant(frozen, tf, ti, xi_r, k, p_r, ht_r, cache, rho_lo, f_lo, rho_hi, fb)
+    if cache.shape[0] > slot:
+        cache[slot] = rho
     return ht_r - k / (rho * rho)
 
 
@@ -520,8 +585,9 @@ def eq_kernel_state_ke_warm(tf, ti, xi, mdot, p, ht, area, cache):
 def eq_frozen_state_ke(tf, ti, xi, mdot, p, ht, area, cache):
     """Unburnt (frozen) state with the kinetic-energy coupling ``h = h_t - u^2/2``.
 
-    ``cache`` is accepted for signature parity with the burnt leg and ignored (the
-    frozen solve needs no warm start).
+    The frozen closure needs no composition warm start, but the outer kinetic-energy root
+    does: ``cache`` supplies and receives this leg's converged density (see
+    :func:`_ke_root_real`).
     """
     return _ke_solve(1, tf, ti, xi, mdot, p, ht, area, cache)
 

@@ -5,10 +5,13 @@ The per-edge HP-equilibrium solve is the dominant reacting cost.  Two mechanisms
 * the recovery folds the closure's static density into a single equilibrium solve, so the
   reacting edge runs the equilibrium once (closure + thermo state together);
 * the Jacobian seeds each complex-step column's equilibrium from the freshly recovered base
-  composition *and* temperature, so it converges in a couple of Newton steps.
+  composition *and* temperature, so it converges in a couple of Newton steps;
+* the same cache seeds the outer kinetic-energy density root -- one density per leg -- so its
+  bracket opens next to the answer instead of at the quiescent density.
 
-Both are pure speed: the HP equilibrium is unique, so the converged state -- and the assembled
-residual and Jacobian -- are independent of the warm start.
+All three are pure speed: the HP equilibrium is unique and the density root is bracketed either
+way, so the converged state -- and the assembled residual and Jacobian -- are independent of the
+warm start.
 """
 
 import numpy as np
@@ -18,6 +21,7 @@ from nefes.assembly import assemble
 from nefes.chem.composition import equivalence_ratio_mixture
 from nefes.elements import catalog as cat
 from nefes.shell import Network
+from nefes.thermo import edge_state
 from nefes.thermo.api import EQ_FROZEN, EQ_KERNEL
 from nefes.thermo.configure import equilibrium
 
@@ -54,14 +58,14 @@ def test_jacobian_is_invariant_to_the_warm_start(reacting_solution, monkeypatch)
     J_warm = assemble.jacobian(prob, x, 1e-4, 1e-6).toarray()
 
     # disable the warm start (an (E, 0) cache): the Jacobian must come out the same to round-off
-    monkeypatch.setattr(assemble, "_nj_cache_jacobian", lambda p: np.zeros((p.n_edges, 0)))
+    monkeypatch.setattr(assemble, "_warm_cache", lambda p: np.zeros((p.n_edges, 0)))
     J_cold = assemble.jacobian(prob, x, 1e-4, 1e-6).toarray()
 
     assert np.allclose(J_warm, J_cold, rtol=1e-7, atol=1e-8)
 
 
-def test_residual_is_invariant_to_the_warm_start(reacting_solution):
-    """The residual (warm start off by design) matches a re-evaluation."""
+def test_residual_is_invariant_to_the_warm_start(reacting_solution, monkeypatch):
+    """The residual is deterministic, and the same with the warm start disabled."""
     prob, x = reacting_solution.problem, reacting_solution.x
     R1 = assemble.residual(prob, x, 1e-4, 1e-6)
     R2 = assemble.residual(prob, x, 1e-4, 1e-6)
@@ -69,9 +73,67 @@ def test_residual_is_invariant_to_the_warm_start(reacting_solution):
     # at the converged state the (raw, unscaled) residual is small
     assert np.max(np.abs(R1)) < 1e-3
 
+    monkeypatch.setattr(assemble, "_warm_cache", lambda p: np.zeros((p.n_edges, 0)))
+    R_cold = assemble.residual(prob, x, 1e-4, 1e-6)
+    assert np.allclose(R1, R_cold, rtol=1e-9, atol=1e-9)
 
-def test_cache_carries_moles_and_temperature(reacting_solution):
-    # the per-edge Jacobian cache is Ns + 1 wide (moles + temperature) for a reacting problem
+
+def test_cache_carries_moles_temperature_and_a_density_per_leg(reacting_solution):
+    # Np product moles + the temperature, then one kinetic-energy density seed per leg
     prob = reacting_solution.problem
-    cache = assemble._nj_cache_jacobian(prob)
-    assert cache.shape == (prob.n_edges, int(prob.ti[1]) + 1)
+    cache = assemble._warm_cache(prob)
+    assert cache.shape == (prob.n_edges, int(prob.ti[6]) + 3)
+
+
+def _edge_inputs(sol, e):
+    """The real closure inputs ``(xi, mdot, p, ht, area)`` of edge ``e``."""
+    prob, x = sol.problem, np.ascontiguousarray(sol.x)
+    xi = np.ascontiguousarray(x[3 : 3 + prob.n_elem, e])
+    return xi, float(x[0, e]), float(x[1, e]), float(x[2, e]), float(prob.area[e])
+
+
+@pytest.mark.parametrize("scale", [0.0, 0.5, 1.0, 2.0, 4.0])
+def test_kinetic_energy_root_is_invariant_to_the_density_seed(reacting_solution, scale):
+    """Opening the bracket at a cached density reaches the same root as the quiescent one.
+
+    Swept over mass flow (``scale``) so the check covers the quiescent limit, the solved
+    state, and the high-flux end where the kinetic-energy term stops being a small
+    correction and the root's sensitivity to density is weakest.
+    """
+    prob = reacting_solution.problem
+    rho_slot = int(prob.ti[6]) + 1
+    width = int(prob.ti[6]) + 3
+    for e in range(prob.n_edges):
+        xi, mdot, p, ht, area = _edge_inputs(reacting_solution, e)
+        mdot *= scale
+        args = (0, prob.tf, prob.ti, xi, mdot, p, ht, area)
+
+        h_cold = edge_state._ke_root_real(*args, np.zeros(0))  # no cache at all
+        warm = np.zeros(width)
+        edge_state._ke_root_real(*args, warm)  # populates the density seed
+        h_warm = edge_state._ke_root_real(*args, warm)  # ... and re-solves from it
+        assert h_warm == pytest.approx(h_cold, rel=1e-9, abs=1e-6)
+
+        # A seed the solve has moved away from must land the same root either by widening the
+        # bracket around it (the near case) or by falling back to the quiescent bracket (the
+        # far case, past the widening ceiling -- where an unbounded search would otherwise be
+        # free to straddle the dense supersonic root at high flux).
+        for stale_factor in (1.1, 10.0):
+            stale = np.zeros(width)
+            stale[rho_slot] = stale_factor * max(warm[rho_slot], 1e-3)
+            assert edge_state._ke_root_real(*args, stale) == pytest.approx(h_cold, rel=1e-9, abs=1e-6)
+
+
+def test_each_leg_seeds_its_own_density(reacting_solution):
+    """The frozen and equilibrium legs cache separate densities, not a shared one."""
+    prob = reacting_solution.problem
+    np_products = int(prob.ti[6])
+    xi, mdot, p, ht, area = _edge_inputs(reacting_solution, 1)  # a burnt edge: the legs differ
+    cache = np.zeros(np_products + 3)
+    edge_state._ke_root_real(0, prob.tf, prob.ti, xi, mdot, p, ht, area, cache)  # equilibrium leg
+    edge_state._ke_root_real(1, prob.tf, prob.ti, xi, mdot, p, ht, area, cache)  # frozen leg
+    rho_eq = cache[np_products + 1]
+    rho_frozen = cache[np_products + 2]
+    assert rho_eq > 0.0 and rho_frozen > 0.0
+    # the burnt gas is far hotter, hence far lighter, than the same mixture unburnt
+    assert rho_frozen > 2.0 * rho_eq

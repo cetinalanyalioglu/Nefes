@@ -209,19 +209,30 @@ def equilibrate_hp(coeffs, Tint, Af, b0, h_target, p, p_ref, T_init, ng, nj, Mou
     Nc = Ns - ng
     dim = Ne + 2 + Nc
 
-    cpR = np.empty(Ns)
-    hRT = np.empty(Ns)
-    gRT = np.empty(Ns)
-    fj = np.empty(Ns)
-    dln_nj = np.empty(Ns)
+    # Working storage, taken in as few pieces as the shapes allow rather than one array
+    # each.  The solve converges in microseconds, so a dozen separate allocations is a
+    # real fraction of it -- and dearer still once these kernels are compiled ahead of
+    # time, where an array comes back through numpy rather than from numba's allocator.
+    scr = np.empty(5 * Ns + 2 * dim)
+    cpR = scr[0:Ns]
+    hRT = scr[Ns : 2 * Ns]
+    gRT = scr[2 * Ns : 3 * Ns]
+    fj = scr[3 * Ns : 4 * Ns]
+    dln_nj = scr[4 * Ns : 5 * Ns]
+    rhs = scr[5 * Ns : 5 * Ns + dim]  # zeroed per iteration below
+    x = scr[5 * Ns + dim : 5 * Ns + 2 * dim]  # fully written by the reduced solve
 
-    M = np.zeros((dim, dim))
-    rhs = np.zeros(dim)
-    included = np.zeros(Nc, dtype=np.bool_)
-    # scratch for the per-iteration reduced solve (M itself is handed back for the IFT seed)
-    Mlu = np.zeros((dim, dim))
+    flags = np.zeros(Nc + Ne + Ns, dtype=np.bool_)
+    included = flags[0:Nc]  # must start clear: no condensed phase is present yet
+    active_el = flags[Nc : Nc + Ne]  # both written in full by the compaction below
+    active_sp = flags[Nc + Ne : Nc + Ne + Ns]
+
+    # The reduced matrix is built in the caller's ``Mout`` directly.  It is rebuilt from
+    # scratch on every iteration and read by nobody in between, so the converged one is
+    # simply the last one written -- which is exactly what ``Mout`` is for.
+    M = Mout
+    Mlu = np.empty((dim, dim))  # receives a copy of M per solve; never read before written
     piv = np.zeros(dim, dtype=np.int64)
-    x = np.zeros(dim)
 
     # Element / species compaction (CEA keep_el-keep_sp, located on the real abundance): an
     # element with zero gram-atoms carries no products, so its balance row is null -> singular.
@@ -230,10 +241,8 @@ def equilibrate_hp(coeffs, Tint, Af, b0, h_target, p, p_ref, T_init, ng, nj, Mou
     for i in range(Ne):
         if b0[i] > bscale:
             bscale = b0[i]
-    active_el = np.empty(Ne, dtype=np.bool_)
     for i in range(Ne):
         active_el[i] = b0[i] > 1.0e-13 * bscale
-    active_sp = np.empty(Ns, dtype=np.bool_)
     n_active_gas = 0
     for j in range(Ns):
         ok = True
@@ -440,10 +449,7 @@ def equilibrate_hp(coeffs, Tint, Af, b0, h_target, p, p_ref, T_init, ng, nj, Mou
                     conv = w
 
         if conv < TOL and abs(dln_T) < TOL and abs(dln_n) < TOL:
-            for a in range(dim):
-                for b in range(dim):
-                    Mout[a, b] = M[a, b]
-            flag = 1
+            flag = 1  # M is Mout, so the converged matrix is already handed back
             break
 
         lam = _cea_lambda(nj, ntot, dln_nj, dln_n, dln_T)
@@ -458,11 +464,6 @@ def equilibrate_hp(coeffs, Tint, Af, b0, h_target, p, p_ref, T_init, ng, nj, Mou
                 if nj[ng + c] <= 0.0:
                     nj[ng + c] = 0.0
                     included[c] = False
-
-    if flag == 0:
-        for a in range(dim):
-            for b in range(dim):
-                Mout[a, b] = M[a, b]
 
     ntot = 0.0
     for j in range(ng):
@@ -640,21 +641,23 @@ def equilibrate_tp(coeffs, Tint, Af, b0, T, p, p_ref, ng, nj):
 
     M = np.zeros((dim, dim))
     rhs = np.zeros(dim)
-    included = np.zeros(Nc, dtype=np.bool_)
     # scratch for the per-iteration reduced solve, which leaves M itself intact
-    Mlu = np.zeros((dim, dim))
+    Mlu = np.empty((dim, dim))
     piv = np.zeros(dim, dtype=np.int64)
-    x = np.zeros(dim)
+    x = np.empty(dim)
+
+    flags = np.zeros(Nc + Ne + Ns, dtype=np.bool_)
+    included = flags[0:Nc]  # must start clear: no condensed phase is present yet
+    active_el = flags[Nc : Nc + Ne]  # both written in full by the compaction below
+    active_sp = flags[Nc + Ne : Nc + Ne + Ns]
 
     # element / species compaction on the real abundance (mirrors equilibrate_hp)
     bscale = 0.0
     for i in range(Ne):
         if b0[i] > bscale:
             bscale = b0[i]
-    active_el = np.empty(Ne, dtype=np.bool_)
     for i in range(Ne):
         active_el[i] = b0[i] > 1.0e-13 * bscale
-    active_sp = np.empty(Ns, dtype=np.bool_)
     n_active_gas = 0
     for j in range(Ns):
         ok = True

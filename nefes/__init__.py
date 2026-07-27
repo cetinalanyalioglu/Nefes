@@ -26,7 +26,7 @@ differ only in speed: every backend solves the same equations to the same answer
 
 __version__ = "0.1.0"
 
-from ._backend import backend
+from ._backend import backend, backend_report
 from .config import config
 from .elements import catalog as cat
 from .io import load_case, load_solution, save_case, save_solution
@@ -49,4 +49,5 @@ __all__ = [
     "PerturbationBC",
     "config",
     "backend",
+    "backend_report",
 ]

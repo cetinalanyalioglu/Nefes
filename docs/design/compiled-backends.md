@@ -91,3 +91,23 @@ NEFES_BUILD_ACCEL=1 pip install -e .[accel]
 Compiled modules land in `nefes/_accel`, mirroring the package layout, rather than beside their sources.
 Keeping them apart is what lets one checkout run any backend, so the three can be compared against each other — which is how their agreement is checked at all.
 While the build covers only part of the kernel layer, `auto` prefers numba: anything uncompiled falls back to plain Python, so a partial build is slower than numba rather than faster.
+
+## Knowing what is compiled {#sec-backends-coverage}
+
+That fallback is the one failure in this design that would otherwise look like success.
+Under the ahead-of-time backend there is no run-time compiler to catch a module that was not built; it simply runs interpreted, and a solve that has become a hundred times slower still returns the right answer.
+So coverage is reported rather than assumed.
+
+`nefes.backend_report()` names the active backend and every kernel module running interpreted under it, and a session that selects the compiled backend with an incomplete build says so on import rather than waiting to be profiled:
+
+```
+backend            : accel
+kernel modules     : 3/10 compiled
+
+running as plain Python, orders of magnitude slower than either compiler:
+    nefes.thermo.kernel
+    ...
+```
+
+One inventory in `nefes/_backend/_kernel_modules.py` is what both the build and the report read, and a module is ported precisely when a declaration file appears beside it — so the build list is derived rather than repeated, and the two cannot drift.
+A test walks the package for modules that apply the backend's decoration and fails if the inventory has fallen behind them.

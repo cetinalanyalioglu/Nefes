@@ -1,0 +1,102 @@
+"""Kernel coverage: what is compiled, and that a shortfall is never silent.
+
+Under the ahead-of-time backend there is no run-time compiler to fall back on, so a
+kernel module that was not built runs as plain Python -- orders of magnitude slower than
+either compiler, and slow in a way that looks like working.  These tests hold the
+machinery that makes such a shortfall visible: an inventory that the build and the
+runtime both read, a report that names what is interpreted, and a warning that fires
+before anyone reaches a profiler.
+"""
+
+import os
+import pathlib
+import subprocess
+import sys
+
+import pytest
+
+from nefes import backend, backend_report
+from nefes._backend import coverage
+from nefes._backend._kernel_modules import KERNEL_MODULES
+
+ROOT = pathlib.Path(__file__).resolve().parents[1]
+
+
+def test_the_inventory_names_modules_that_exist():
+    for name in KERNEL_MODULES:
+        assert (ROOT / "nefes" / f"{name.replace('.', '/')}.py").is_file(), name
+
+
+def test_the_inventory_has_no_duplicates():
+    assert len(set(KERNEL_MODULES)) == len(KERNEL_MODULES)
+
+
+def test_every_kernel_module_is_in_the_inventory():
+    """A module that applies the backend's decoration is a kernel module by definition.
+
+    Ported modules call ``jit_kernels``; this keeps the inventory from falling behind them,
+    since a kernel module missing from it would never be counted as uncovered.
+    """
+    declared = set(KERNEL_MODULES)
+    for path in (ROOT / "nefes").rglob("*.py"):
+        # _backend defines the decoration rather than applying it, and _accel is built
+        if {"_accel", "_backend"} & set(path.parts):
+            continue
+        if "jit_kernels(__name__" not in path.read_text():
+            continue
+        name = ".".join(path.relative_to(ROOT / "nefes").with_suffix("").parts)
+        if name == "assembly._prim":
+            continue  # a header when compiled, so there is no module to build or count
+        assert name in declared, f"{name} applies jit_kernels but is not in KERNEL_MODULES"
+
+
+def test_coverage_partitions_the_inventory():
+    compiled, interpreted = coverage()
+    assert set(compiled) | set(interpreted) == set(KERNEL_MODULES)
+    assert not set(compiled) & set(interpreted)
+
+
+def test_numba_covers_everything():
+    """numba compiles each kernel on first call, so nothing is left interpreted."""
+    if backend() != "numba":
+        pytest.skip("not on the numba backend")
+    _compiled, interpreted = coverage()
+    assert interpreted == ()
+
+
+def test_the_report_names_what_is_interpreted():
+    _compiled, interpreted = coverage()
+    text = backend_report()
+    assert backend() in text
+    for name in interpreted:
+        assert name in text
+
+
+def _run(backend_name, code):
+    env = dict(os.environ, NEFES_BACKEND=backend_name, PYTHONWARNINGS="always")
+    return subprocess.run([sys.executable, "-c", code], env=env, capture_output=True, text=True, timeout=600)
+
+
+def test_a_partial_compiled_build_warns_on_import():
+    """The shortfall has to announce itself; discovering it by profiling is too late."""
+    from nefes._backend import available
+
+    if "accel" not in available():
+        pytest.skip("no compiled build in this install")
+    proc = _run("accel", "import nefes")
+    if "0 of" in proc.stderr:  # nothing built at all is a different message
+        pytest.skip("no modules built")
+    from nefes._backend import ACCEL_MODULES
+
+    if len(ACCEL_MODULES) == len(KERNEL_MODULES):
+        assert "RuntimeWarning" not in proc.stderr  # complete build: nothing to warn about
+        return
+    assert "plain Python" in proc.stderr
+    assert "kernel modules" in proc.stderr
+
+
+def test_the_build_list_is_derived_from_the_inventory():
+    """setup.py must take the same list, or coverage would report on the wrong set."""
+    text = (ROOT / "setup.py").read_text()
+    assert "_kernel_modules.py" in text
+    assert "KERNEL_MODULES" in text

@@ -36,7 +36,7 @@ Public: :data:`BACKEND`, :func:`backend`, :func:`available`, :func:`njit`.
 import os
 import warnings
 
-__all__ = ["BACKEND", "backend", "available", "njit"]
+__all__ = ["BACKEND", "backend", "available", "coverage", "backend_report", "njit"]
 
 # Preference order for ``auto``: the first installed backend wins, and ``python`` is
 # always installed, so the walk always terminates.
@@ -212,6 +212,100 @@ def _install_accel_redirect():
 
 
 ACCEL_MODULES = _install_accel_redirect() if BACKEND == "accel" else ()
+
+
+def coverage():
+    """Which kernel modules this session runs compiled, and which fall back.
+
+    Returns
+    -------
+    compiled : tuple of str
+        Kernel modules served from the ahead-of-time build.
+    interpreted : tuple of str
+        Kernel modules that are *not*, and so run as plain Python under the ahead-of-time
+        backend.  Empty under numba, which compiles all of them at run time, and the whole
+        inventory under the plain-Python backend, which compiles none of them.
+
+    See also
+    --------
+    backend_report : the same information as a printable summary.
+
+    Examples
+    --------
+    >>> from nefes._backend import coverage
+    >>> compiled, interpreted = coverage()
+    >>> isinstance(compiled, tuple) and isinstance(interpreted, tuple)
+    True
+    """
+    from ._kernel_modules import KERNEL_MODULES
+
+    if BACKEND == "numba":
+        return tuple(KERNEL_MODULES), ()
+    if BACKEND == "python":
+        return (), tuple(KERNEL_MODULES)
+    built = set(ACCEL_MODULES)
+    return (
+        tuple(m for m in KERNEL_MODULES if m in built),
+        tuple(m for m in KERNEL_MODULES if m not in built),
+    )
+
+
+def backend_report():
+    """A printable summary of the active backend and its kernel coverage.
+
+    Returns
+    -------
+    str
+
+    Examples
+    --------
+    >>> import nefes
+    >>> print(nefes.backend_report())            # doctest: +SKIP
+    """
+    from ._kernel_modules import KERNEL_MODULES
+
+    compiled, interpreted = coverage()
+    total = len(KERNEL_MODULES)
+    lines = [
+        f"backend            : {BACKEND}",
+        f"available          : {', '.join(available())}",
+        f"kernel modules     : {len(compiled)}/{total} compiled",
+    ]
+    if BACKEND == "numba":
+        lines.append("                     (numba compiles every kernel at run time)")
+    elif interpreted:
+        lines.append("")
+        lines.append("running as plain Python, orders of magnitude slower than either compiler:")
+        lines.extend(f"    nefes.{name}" for name in interpreted)
+        if BACKEND == "accel":
+            lines.append("")
+            lines.append("    build them with NEFES_BUILD_ACCEL=1 pip install -e .[accel]")
+    return "\n".join(lines)
+
+
+def _warn_partial_coverage():
+    """Say so, loudly, when the compiled backend is only partly compiled.
+
+    Under this backend an uncompiled kernel does not fall back to numba -- there is no
+    run-time compiler in play at all -- it falls back to plain Python.  A partial build is
+    therefore far slower than not building at all, and slow in a way that looks like
+    working, so it is never left to be discovered by profiling.
+    """
+    _compiled, interpreted = coverage()
+    if not interpreted:
+        return
+    warnings.warn(
+        f"the compiled backend covers {len(_compiled)} of {len(_compiled) + len(interpreted)} "
+        f"kernel modules; the rest run as plain Python and will dominate every solve: "
+        f"{', '.join(interpreted)}. Build them (NEFES_BUILD_ACCEL=1 pip install -e .[accel]), "
+        f"or use NEFES_BACKEND=numba. nefes.backend_report() shows the breakdown.",
+        RuntimeWarning,
+        stacklevel=3,
+    )
+
+
+if BACKEND == "accel":
+    _warn_partial_coverage()
 
 
 def jit_kernels(module_name, names, **options):

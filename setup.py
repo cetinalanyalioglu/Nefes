@@ -29,14 +29,18 @@ from setuptools import setup
 HERE = Path(__file__).parent
 ACCEL_DIR = HERE / "nefes" / "_accel"
 
-# Kernel modules compiled ahead of time, as import paths relative to ``nefes``.
-# ``_prim`` is not listed: its compiled side is a declaration-only header
-# (``_prim.pxd``) that the modules below cimport and inline, not a module.
-ACCEL_MODULES = [
-    "assembly.smooth",
-    "assembly.dense",
-    "thermo.perfect_gas",
-]
+
+def _kernel_inventory():
+    """The kernel modules, read from the package's own list without importing it."""
+    ns = {}
+    exec((HERE / "nefes" / "_backend" / "_kernel_modules.py").read_text(), ns)
+    return ns["KERNEL_MODULES"]
+
+
+# Every kernel module that has a declaration file beside it is ready to compile; the rest
+# are not ported yet.  Deriving the build list this way rather than repeating it means the
+# build and the coverage report cannot drift apart -- adding a .pxd is what ports a module.
+ACCEL_MODULES = [m for m in _kernel_inventory() if (HERE / "nefes" / f"{m.replace('.', '/')}.pxd").exists()]
 
 # -O3 over the default -O2; no fast-math (see the module docstring).
 COMPILE_ARGS = ["-O3"]

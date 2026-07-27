@@ -57,7 +57,7 @@ from ..fields.modeshape import NetworkGeometry, build_geometry, reconstruct_fiel
 from ..operator import matrices as mat
 from ..operator.characteristics import CHAR_SYMBOLS, basis_block_from_state, caloric_row, dx_to_char
 from ..operator.operator import assemble_acoustic, build_acoustic_blocks
-from ..operator.stamps import _set_row, _terminal_closure
+from ..operator.stamps import _terminal_closure
 from ..operator.terminals import BOUNDARY_RIDS, Terminal, find_terminals  # noqa: F401  (re-exported)
 
 # The first scalar characteristic index: chars 0/1 are acoustic (f, g), 2 is entropy (h),
@@ -337,24 +337,48 @@ def _build_excitation_context(
     # J_alg row untouched, so it needs no stamp.
     frozen_closured = [t for t in all_terms if t.node in frozen and _frozen_bc(prob, t.node) is not None]
     ns, n_col = int(prob.n_solve), int(prob.n_col)
+
+    # The driver replaces the same rows at every frequency, so the replacement is applied as
+    # sparse arithmetic -- zero those rows, add the new ones -- rather than through a
+    # list-of-lists copy of the whole operator per frequency.  The round trip costs O(nnz)
+    # in Python for a few rows of surgery, and on a large network it dominates the sweep.
+    n_row = int(prob.n_eq)
+    prescribed_rows = [p.row for p in pres]
+    p_rows, p_cols, p_vals = [], [], []
+    for p in pres:  # prescribe every open incoming wave; only the rhs distinguishes excitations
+        if p.char < _N_FIXED_CHAR:  # acoustic / entropy: a row of the 3x3 dx_to_char map
+            for v in range(_N_FIXED_CHAR):
+                p_rows.append(p.row)
+                p_cols.append(ns * p.edge + v)
+                p_vals.append(L[p.edge][p.char, v])
+        else:  # a transported scalar is already its own convected wave -> identity readout
+            p_rows.append(p.row)
+            p_cols.append(ns * p.edge + p.char)
+            p_vals.append(1.0)
+    P_fixed = sp.csr_matrix((np.asarray(p_vals, dtype=complex), (p_rows, p_cols)), shape=(n_row, n_col))
+
     lus = []
     for omega in omegas:
         # The measurement driver closes every *open* terminal itself (one independent
         # incoming wave per row), so the physical boundary stamp is skipped here -- except
-        # for the frozen terminals, whose explicit closure is stamped back in below.
-        A = assemble_acoustic(omega, blocks, with_boundaries=False).tolil()
+        # for the frozen terminals, whose explicit closure is stamped back in below.  Their
+        # closure depends on omega, so those rows are rebuilt each frequency.
+        f_rows, f_cols, f_vals = [], [], []
         for t in frozen_closured:  # keep this terminal closed by its own physical BC
             for row, cols, coeff, _rhs in _terminal_closure(prob, est, t, prob.node_bc[t.node], omega, x_bar):
-                _set_row(A, row, cols, coeff, (), ())
-        for p in pres:  # prescribe every open incoming wave; only the rhs distinguishes excitations
-            A.rows[p.row] = []
-            A.data[p.row] = []
-            if p.char < _N_FIXED_CHAR:  # acoustic / entropy: a row of the 3x3 dx_to_char map
-                for v in range(_N_FIXED_CHAR):
-                    A[p.row, ns * p.edge + v] = L[p.edge][p.char, v]
-            else:  # a transported scalar is already its own convected wave -> identity readout
-                A[p.row, ns * p.edge + p.char] = 1.0
-        lus.append(spla.splu(sp.csc_matrix(A)))
+                for cc, vv in zip(cols, coeff):
+                    f_rows.append(row)
+                    f_cols.append(cc)
+                    f_vals.append(vv)
+        cleared = np.ones(n_row)
+        cleared[prescribed_rows] = 0.0
+        cleared[f_rows] = 0.0
+        A = sp.diags(cleared) @ assemble_acoustic(omega, blocks, with_boundaries=False) + P_fixed
+        if f_rows:
+            A = A + sp.csr_matrix((np.asarray(f_vals, dtype=complex), (f_rows, f_cols)), shape=(n_row, n_col))
+        A = sp.csc_matrix(A)
+        A.eliminate_zeros()  # the cleared rows leave explicit zeros behind
+        lus.append(spla.splu(A))
     return _ExcitationContext(
         freqs,
         L,

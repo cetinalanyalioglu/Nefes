@@ -29,7 +29,7 @@
 
 ## Issues
 
-- [ ] Solving for mean flow on a 10000+ nodes case is remarkably fast, but doing a respons analysis to compute tranfer matrices takes too long. We should check whether we could improve this without going crazy lengths.
+- [ ] `states_table` is recovered six times per `perturbation_response` from the same `(prob, x_bar)` -- 43% of a 60-frequency sweep on a 98-edge reacting network, though a fixed cost per sweep rather than per frequency, so it amortizes on long ones. Carry `est` on `AcousticBlocks` and read it from there at the `stamps` / `operator` / `forced` / `eigenmodes` call sites.
 - [ ] The equilibrium element-balance block could also exploit the sparsity of the element matrix (compacting `Af` by species). Measured at 1.21x on one solve at six elements but 0.94x at three, where the compaction costs more than the products it skips; revisit if element counts above six become common.
 - [ ] Type hinting is pretty much missing from the entire codebase, and we'd prefer good type hinting to be present.
 - [ ] The LaTeX rendering, especially inline rendering in Quarto docs still has a large font size, we need to reduce this a bit.

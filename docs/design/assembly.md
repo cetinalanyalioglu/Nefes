@@ -36,6 +36,10 @@ The same assembled Jacobian is the base of the acoustic operator, and the unstea
 Each acoustic block is a stamp on the base Jacobian $\overline{\mathbf{J}}$: the storage block adds finite-volume compliance and inertance through $\mathrm{i}\omega$, the propagation block overwrites duct-continuity rows with phase relations, the source block adds a flame's feedback, and the terminal closures overwrite boundary rows with reflection relations.
 Two of these stamps — the dynamic source and the transfer-matrix element — enter as a *low-rank* modification of the operator, occupying only the few rows and columns their element spans.
 An important consequence is that a low-rank update admits a one-factorization inverse: the known part of the operator is factored once per frequency, and the unknown element is recovered from a measured response by a small least-squares solve on top of that single factorization: the structure the identification of [identification](../theory/identification.md) exploits.
+
+Measuring a scattering or transfer matrix adds one more layer to this, and it obeys the same discipline.
+The measurement neutralizes each open terminal into a pure source, which replaces a handful of the operator's rows — the same rows at every frequency, and for the prescribed waves the same values, since the characteristic transform they carry does not depend on frequency.
+Those replacements are therefore applied as sparse arithmetic on the assembled operator rather than by rebuilding it in an editable form, whose cost would scale with the whole operator for a few rows of surgery, and so would come to dominate a sweep on a large network.
 This is the payoff of assembling the acoustics as stamps on the mean-flow Jacobian rather than as a separate operator: the mean-flow work is done once, and both the forward acoustics and the inverse identification read it.
 
 The globalization that turns Newton's local method into a solver robust from a cold start is [the solver](solver.md).

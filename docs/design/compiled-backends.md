@@ -28,9 +28,15 @@ A kernel body is never written twice, and no kernel module is aware that more th
 
 ## Where a routine is written twice {#sec-backends-primitives}
 
-Once, for one reason: **C has no generic square root**, and numpy does.
-`_prim.py` holds the interpreted form and `_prim.pxd` the compiled one, which selects `sqrt` or `csqrt` per specialization.
-That pair is ten lines, and it is the entire per-backend surface of the design.
+For one reason, and so far in two places: **numpy dispatches on the argument where C cannot**.
+`ksqrt` exists because C has no generic square root; `kreal` because the real part of a `double` is not spelled the same way as that of a `double complex`.
+`_prim.py` holds the interpreted forms and `_prim.pxd` the compiled ones, each resolved per specialization.
+That pair is the entire per-backend surface of the design, and `exp` and `log` are expected to join it with the thermochemistry.
+
+The dtype-dispatched complex-step splices looked like a third such place, and mostly are not.
+A splice that merely *adds* an imaginary response needs no test on its argument types at all: since $z - \Re(z)$ is $\mathrm{i}\,\Im(z)$ and is exactly zero for a real argument, one expression returns the bare real value on the residual path and the seeded value on the Jacobian path, at whatever dtype the arguments carry.
+Two of the four splices were rewritten this way and lost their numba specializations entirely.
+The two that remain do not yield to it: one returns an array whose dtype must follow the seed, and the other runs a different algorithm on the seeded path rather than adding a term to the same one.
 
 ## What was measured {#sec-backends-measured}
 

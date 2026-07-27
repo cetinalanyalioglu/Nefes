@@ -39,6 +39,7 @@ import numpy as np
 from nefes.thermo.constants import R_UNIVERSAL as RU  # universal gas constant [J/(mol*K)]
 
 from .._backend import BACKEND, njit
+from ..assembly._prim import kreal
 from ..assembly.dense import lu_factor, lu_solve, lu_solve_copy
 
 # Equilibrium-solver controls.
@@ -953,49 +954,35 @@ def _frozen_T_real(coeffs, Tint, nj, h_target, T_init):
     return T
 
 
-def _attach_frozen_imag(T_r, cp_mix, imseed, h, n_feed):
-    """Splice the frozen ``T``'s imaginary part ``imseed / cp_mix`` (dtype-dispatched).
+@njit(cache=True)
+def _attach_frozen_imag(T_r, cp_mix, iseed):
+    """Splice the frozen temperature's imaginary part ``iseed / cp_mix``.
 
-    ``imseed = Im(h) - Σ_k H_k(T_r) Im(n_feed_k)`` is the implicit-function seed for
-    the temperature when both the enthalpy ``h`` and the reconstructed feed
-    composition ``n_feed`` (a linear function of the transported ``Z``) carry
-    complex-step perturbations.  Returns a real ``T`` when nothing is complex.
+    ``iseed`` is the implicit-function seed from :func:`_frozen_comp_seed`, already
+    carrying its imaginary unit, so this needs no test on the argument types: it is
+    exactly zero whenever nothing was seeded, and the real temperature comes back
+    unchanged and at its own dtype.
     """
-    if isinstance(h, complex) or np.iscomplexobj(n_feed):
-        return complex(T_r, imseed / cp_mix)
-    return T_r
-
-
-if BACKEND == "numba":
-
-    @overload(_attach_frozen_imag, inline="always")
-    def _attach_frozen_imag_ovl(T_r, cp_mix, imseed, h, n_feed):
-        nf_complex = getattr(n_feed, "dtype", None) is not None and isinstance(n_feed.dtype, types.Complex)
-        if nf_complex or isinstance(h, types.Complex):
-
-            def impl(T_r, cp_mix, imseed, h, n_feed):
-                return complex(T_r, imseed / cp_mix)
-
-            return impl
-
-        def impl(T_r, cp_mix, imseed, h, n_feed):
-            return T_r
-
-        return impl
+    return T_r + iseed / cp_mix
 
 
 @njit(cache=True)
 def _frozen_comp_seed(coeffs, Tint, n_feed, h, T_r):
-    """``Im(h) - Σ_k H_k(T_r) Im(n_feed_k)`` -- the frozen temperature's IFT seed."""
+    """``i [Im(h) - Σ_k H_k(T_r) Im(n_feed_k)]`` -- the frozen temperature's IFT seed.
+
+    Carried as the imaginary quantity itself rather than its magnitude: ``z - Re(z)`` is
+    ``i Im(z)`` and is exactly zero for a real argument, so the caller can add this to the
+    real temperature without first asking whether anything was seeded.
+    """
     Nf = n_feed.shape[0]
     cpR = np.empty(Nf)
     hRT = np.empty(Nf)
     gRT = np.empty(Nf)
     species_thermo9(coeffs, Tint, T_r, cpR, hRT, gRT)
-    s = h.imag
+    s = h - kreal(h)
     for f in range(Nf):
         Hk = RU * T_r * hRT[f]
-        s -= Hk * n_feed[f].imag
+        s = s - Hk * (n_feed[f] - kreal(n_feed[f]))
     return s
 
 
@@ -1015,8 +1002,8 @@ def frozen_state_from_moles_cs(feed_coeffs, feed_Tint, n_feed, h, p, T_init):
     T_r = _frozen_T_real(feed_coeffs, feed_Tint, n_real, h.real, T_init)
     sum_ncp_r, _ = _mix_cp_h(feed_coeffs, feed_Tint, n_real, T_r)
     cp_mix_r = RU * sum_ncp_r
-    imseed = _frozen_comp_seed(feed_coeffs, feed_Tint, n_feed, h, T_r)
-    T = _attach_frozen_imag(T_r, cp_mix_r, imseed, h, n_feed)
+    iseed = _frozen_comp_seed(feed_coeffs, feed_Tint, n_feed, h, T_r)
+    T = _attach_frozen_imag(T_r, cp_mix_r, iseed)
 
     ntot = n_feed[0] * 0.0
     for f in range(n_feed.shape[0]):

@@ -40,6 +40,8 @@ from numba.extending import overload
 
 from nefes.thermo.constants import R_UNIVERSAL as RU  # universal gas constant [J/(mol*K)]
 
+from ..assembly.dense import lu_factor, lu_solve, lu_solve_copy
+
 # Equilibrium-solver controls.
 MAX_ITER = 300
 TOL = 1.0e-11
@@ -216,6 +218,10 @@ def equilibrate_hp(coeffs, Tint, Af, b0, h_target, p, p_ref, T_init, ng, nj, Mou
     M = np.zeros((dim, dim))
     rhs = np.zeros(dim)
     included = np.zeros(Nc, dtype=np.bool_)
+    # scratch for the per-iteration reduced solve (M itself is handed back for the IFT seed)
+    Mlu = np.zeros((dim, dim))
+    piv = np.zeros(dim, dtype=np.int64)
+    x = np.zeros(dim)
 
     # Element / species compaction (CEA keep_el-keep_sp, located on the real abundance): an
     # element with zero gram-atoms carries no products, so its balance row is null -> singular.
@@ -374,12 +380,7 @@ def equilibrate_hp(coeffs, Tint, Af, b0, h_target, p, p_ref, T_init, ng, nj, Mou
                 M[i, i] = 1.0
                 rhs[i] = 0.0
 
-        singular = False
-        try:
-            x = np.linalg.solve(M, rhs)
-        except Exception:
-            singular = True
-        if singular:
+        if not lu_solve_copy(M, rhs, Mlu, piv, x):
             # A warm seed made the reduced matrix singular.  Re-seed to the uniform cold guess
             # (gas) with every condensed phase dropped, and retry; capped so a genuinely
             # rank-deficient system still terminates.
@@ -506,7 +507,9 @@ def _equil_sens(T_r, nj_r, ntot_r, M, Af, coeffs, Tint, b0_imag, h_imag, p_r, p_
     c[Ne] = (ntot_r / p_r) * p_imag
     c[Ne + 1] = h_imag / (RU * T_r) + (sum_nh_gas / p_r) * p_imag
 
-    dy = np.linalg.solve(M, c)
+    dy = np.zeros(dim)
+    if not lu_solve_copy(M, c, np.zeros((dim, dim)), np.zeros(dim, dtype=np.int64), dy):
+        raise np.linalg.LinAlgError("equilibrium sensitivity matrix is singular")
 
     dlnp = p_imag / p_r
     dT = T_r * dy[Ne + 1]
@@ -633,6 +636,10 @@ def equilibrate_tp(coeffs, Tint, Af, b0, T, p, p_ref, ng, nj):
     M = np.zeros((dim, dim))
     rhs = np.zeros(dim)
     included = np.zeros(Nc, dtype=np.bool_)
+    # scratch for the per-iteration reduced solve, which leaves M itself intact
+    Mlu = np.zeros((dim, dim))
+    piv = np.zeros(dim, dtype=np.int64)
+    x = np.zeros(dim)
 
     # element / species compaction on the real abundance (mirrors equilibrate_hp)
     bscale = 0.0
@@ -753,12 +760,7 @@ def equilibrate_tp(coeffs, Tint, Af, b0, T, p, p_ref, ng, nj):
                 M[i, i] = 1.0
                 rhs[i] = 0.0
 
-        singular = False
-        try:
-            x = np.linalg.solve(M, rhs)
-        except Exception:
-            singular = True
-        if singular:
+        if not lu_solve_copy(M, rhs, Mlu, piv, x):
             if n_reset >= 2:
                 break
             n_reset += 1
@@ -900,8 +902,14 @@ def equilibrium_sound_speed(coeffs, Tint, Af, nj, ntot, T, p, ng):
             rhsT[i] = nj[0] * 0.0
             rhsP[i] = nj[0] * 0.0
 
-    xT = np.linalg.solve(Msens, rhsT)
-    xP = np.linalg.solve(Msens, rhsP)
+    # One factorization serves both right-hand sides (Msens is not needed afterwards).
+    piv = np.zeros(dim, dtype=np.int64)
+    if not lu_factor(Msens, piv):
+        raise np.linalg.LinAlgError("equilibrium sound-speed sensitivity matrix is singular")
+    xT = np.zeros(dim, dtype=dt)
+    xP = np.zeros(dim, dtype=dt)
+    lu_solve(Msens, piv, rhsT, xT)
+    lu_solve(Msens, piv, rhsP, xP)
 
     dlnn_dlnT = xT[Ne]
     dlnn_dlnP = xP[Ne]

@@ -10,10 +10,12 @@
 # package where a routine is written once per backend, and they exist because the choice
 # of C routine cannot be made at run time.
 
-from libc.math cimport sqrt
+from libc.math cimport exp, log, sqrt
 
 cdef extern from "complex.h" nogil:
     double complex csqrt(double complex z)
+    double complex cexp(double complex z)
+    double complex clog(double complex z)
 
 ctypedef fused prim_t:
     double
@@ -34,3 +36,19 @@ cdef inline double kreal(prim_t z) noexcept nogil:
         return z
     else:
         return z.real
+
+
+cdef inline prim_t kexp(prim_t z) noexcept nogil:
+    """Exponential of a real or complex argument, resolved at compile time."""
+    if prim_t is double:
+        return exp(z)
+    else:
+        return cexp(z)
+
+
+cdef inline prim_t klog(prim_t z) noexcept nogil:
+    """Natural logarithm of a real or complex argument, resolved at compile time."""
+    if prim_t is double:
+        return log(z)
+    else:
+        return clog(z)

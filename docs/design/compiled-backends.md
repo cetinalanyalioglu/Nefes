@@ -55,6 +55,23 @@ Writing the square root as `x ** 0.5` is the obvious way to stay generic without
 Naming the C routine recovers all of it.
 The lesson generalizes — where a kernel is slower compiled than jitted, look first for an elementary function that has become a library call.
 
+## Scratch buffers, and why the equilibrium engine is not simply mechanical {#sec-backends-scratch}
+
+A kernel that allocates its own working arrays is cheap under numba and is not cheap compiled.
+numba has its own allocator and reaches an array in tens of nanoseconds; the compiled kernels go back through numpy, which is an order of magnitude dearer:
+
+| three scratch buffers, per call | |
+|---|---|
+| numba | 43 ns |
+| compiled | 539 ns |
+| buffers supplied by the caller | 0.6 ns |
+
+For the smoothing and dense-solve kernels this does not arise -- they allocate nothing.
+For the element-potential equilibrium it decides the port: that solve takes about sixteen working arrays and converges in roughly two microseconds when warm, so allocation alone would come to more than the arithmetic and the compiled engine would land slower than the jitted one.
+
+The remedy is the same on every backend and helps numba too: the working arrays are handed in rather than made, once per solve instead of once per call.
+Until that is done the equilibrium engine stays uncompiled, and the coverage report says so.
+
 ## Routes that do not work {#sec-backends-rejected}
 
 **Annotating the bodies instead of declaring them separately.**

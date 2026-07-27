@@ -10,14 +10,14 @@ same names from ``_prim.pxd``, where each is a fused-type inline function resolv
 ``sqrt`` or ``csqrt`` at compile time.  That header and this module are the *only* place
 the two spellings exist; every kernel body above them is shared, and calls these by name.
 
-Public: :func:`ksqrt`, :func:`kreal`.
+Public: :func:`ksqrt`, :func:`kexp`, :func:`klog`, :func:`kreal`.
 """
 
 import numpy as np
 
 from .._backend import jit_kernels
 
-__all__ = ["ksqrt", "kreal"]
+__all__ = ["ksqrt", "kexp", "klog", "kreal"]
 
 
 def ksqrt(z):
@@ -36,6 +36,37 @@ def ksqrt(z):
         ``sqrt(z)``, at the dtype of ``z``.
     """
     return np.sqrt(z)
+
+
+def kexp(z):
+    """Exponential of a real or complex argument.
+
+    Parameters
+    ----------
+    z : float or complex
+
+    Returns
+    -------
+    float or complex
+    """
+    return np.exp(z)
+
+
+def klog(z):
+    """Natural logarithm of a real or complex argument.
+
+    Every caller in this package floors the argument strictly positive on the real axis,
+    so the complex branch never approaches the cut on ``(-inf, 0]``.
+
+    Parameters
+    ----------
+    z : float or complex
+
+    Returns
+    -------
+    float or complex
+    """
+    return np.log(z)
 
 
 def kreal(z):
@@ -58,4 +89,4 @@ def kreal(z):
 
 # Compiled with the kernels that call it, so a caller reaches a dispatcher rather than
 # an interpreted function (see :func:`nefes._backend.jit_kernels`).
-jit_kernels(__name__, ("ksqrt", "kreal"))
+jit_kernels(__name__, ("ksqrt", "kexp", "klog", "kreal"))

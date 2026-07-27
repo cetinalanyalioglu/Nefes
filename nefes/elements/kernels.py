@@ -8,8 +8,7 @@ exact.  ``kappa`` is the artificial-resistance continuation coefficient driven
 to zero by the solver.
 """
 
-from numba import njit
-
+from .._backend import njit
 from ..assembly.recover import ES_AREA, ES_C, ES_M, ES_MDOT, ES_P, ES_PT, ES_RHO, ES_U
 from ..assembly.smooth import fischer_burmeister, smooth_abs, smooth_min, smooth_pos, smooth_step
 from .ids import (

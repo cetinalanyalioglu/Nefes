@@ -12,8 +12,7 @@ recover their static state directly through the equilibrium/frozen kernels
 adapter.
 """
 
-from numba import njit
-
+from .._backend import njit
 from ..thermo.api import PERFECT_GAS
 from ..thermo.perfect_gas import pg_solve_density
 

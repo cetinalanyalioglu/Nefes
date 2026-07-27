@@ -16,8 +16,8 @@ pattern, keeping assembly cost proportional to the number of nonzeros.
 
 import numpy as np
 import scipy.sparse as sp
-from numba import njit
 
+from .._backend import njit
 from ..elements.kernels import node_donor, node_residual
 from ..thermo.api import PERFECT_GAS
 from .recover import ES_MDOT, NS_EST, recover_all, recover_edge

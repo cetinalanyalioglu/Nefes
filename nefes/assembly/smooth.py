@@ -18,7 +18,8 @@ so the complex branch never approaches the cut on ``(-inf, 0]``.
 """
 
 import numpy as np
-from numba import njit
+
+from .._backend import njit
 
 
 @njit(cache=True)

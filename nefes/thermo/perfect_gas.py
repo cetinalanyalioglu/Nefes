@@ -18,8 +18,8 @@ analytically by the implicit function theorem:
 """
 
 import numpy as np
-from numba import njit, types
-from numba.extending import overload
+
+from .._backend import BACKEND, njit
 
 
 @njit(cache=True)
@@ -66,26 +66,50 @@ def _solve_density_real(m, p, ht, K):
     return rho
 
 
+@njit(cache=True)
+def _density_imag(f_rho, f_m, f_p, f_h, m, p, ht):
+    """Imaginary part of the density root, by the implicit function theorem.
+
+    The real root fixes the point; this is that root's exact linear response to the
+    complex-step seeds ``(m, p, ht)`` carry.  Every backend calls this, so the
+    mathematics of the splice exists once however the dtype dispatch around it is
+    spelled.
+    """
+    return -(f_m * m.imag + f_p * p.imag + f_h * ht.imag) / f_rho
+
+
 def _attach_density_imag(rho_r, f_rho, f_m, f_p, f_h, m, p, ht):
-    """Attach the IFT-spliced imaginary part (dtype-dispatched)."""
-    return rho_r  # pure-python / float fallback
+    """Attach the IFT-spliced imaginary part (dtype-dispatched).
+
+    Real inputs give the bare real root; a complex-step seed on any of ``(m, p, ht)``
+    gives that root carrying its exact imaginary response.  The choice is made on the
+    argument *types*, never on the flow state, so the result stays complex-analytic.
+    """
+    if np.iscomplexobj(m) or np.iscomplexobj(p) or np.iscomplexobj(ht):
+        return complex(rho_r, _density_imag(f_rho, f_m, f_p, f_h, m, p, ht))
+    return rho_r
 
 
-@overload(_attach_density_imag, inline="always")
-def _attach_density_imag_ovl(rho_r, f_rho, f_m, f_p, f_h, m, p, ht):
-    any_complex = isinstance(m, types.Complex) or isinstance(p, types.Complex) or isinstance(ht, types.Complex)
-    if any_complex:
+if BACKEND == "numba":
+    # numba resolves the dtype dispatch above at compile time instead, so each
+    # specialization is branch-free and returns its own concrete type.
+    from numba import types
+    from numba.extending import overload
+
+    @overload(_attach_density_imag, inline="always")
+    def _attach_density_imag_ovl(rho_r, f_rho, f_m, f_p, f_h, m, p, ht):
+        any_complex = isinstance(m, types.Complex) or isinstance(p, types.Complex) or isinstance(ht, types.Complex)
+        if any_complex:
+
+            def impl(rho_r, f_rho, f_m, f_p, f_h, m, p, ht):
+                return rho_r + 1j * _density_imag(f_rho, f_m, f_p, f_h, m, p, ht)
+
+            return impl
 
         def impl(rho_r, f_rho, f_m, f_p, f_h, m, p, ht):
-            drho = -(f_m * m.imag + f_p * p.imag + f_h * ht.imag) / f_rho
-            return rho_r + 1j * drho
+            return rho_r
 
         return impl
-
-    def impl(rho_r, f_rho, f_m, f_p, f_h, m, p, ht):
-        return rho_r
-
-    return impl
 
 
 @njit(cache=True)

@@ -47,6 +47,9 @@ skip = ["scratch"]
 
 [tool.pytest.ini_options]
 testpaths = ["tests"]
+markers = [
+    "slow: runs a whole solve on the plain-Python kernels, or otherwise takes minutes",
+]
 filterwarnings = ["ignore::numba.core.errors.NumbaPerformanceWarning"]
 
 [tool.coverage.run]

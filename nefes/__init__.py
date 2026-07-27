@@ -17,10 +17,16 @@ The common workflow is reachable from this top-level namespace: build a
 :func:`parameter_study`, set acoustic terminations with :class:`PerturbationBC`, and
 load or save cases with :func:`load_case` / :func:`save_case`.  The acoustic analyses
 (``eigenmodes``, ``forced_response``, ...) live in :mod:`nefes.perturbation`.
+
+The kernels underneath run on one of three interchangeable backends -- compiled at
+run time by numba, compiled ahead of time by Cython, or plain Python -- reported by
+:func:`backend` and selected with the ``NEFES_BACKEND`` environment variable.  They
+differ only in speed: every backend solves the same equations to the same answer.
 """
 
 __version__ = "0.1.0"
 
+from ._backend import backend
 from .config import config
 from .elements import catalog as cat
 from .io import load_case, load_solution, save_case, save_solution
@@ -42,4 +48,5 @@ __all__ = [
     "equilibrium",
     "PerturbationBC",
     "config",
+    "backend",
 ]

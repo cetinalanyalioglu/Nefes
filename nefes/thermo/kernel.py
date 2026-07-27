@@ -35,11 +35,10 @@ complex-transparent.
 """
 
 import numpy as np
-from numba import njit, types
-from numba.extending import overload
 
 from nefes.thermo.constants import R_UNIVERSAL as RU  # universal gas constant [J/(mol*K)]
 
+from .._backend import BACKEND, njit
 from ..assembly.dense import lu_factor, lu_solve, lu_solve_copy
 
 # Equilibrium-solver controls.
@@ -554,27 +553,35 @@ def _attach_equil_imag(T_r, nj_r, ntot_r, M, Af, coeffs, Tint, b0, h, p, ng):
     return T, nj, ntot
 
 
-@overload(_attach_equil_imag, inline="always")
-def _attach_equil_imag_ovl(T_r, nj_r, ntot_r, M, Af, coeffs, Tint, b0, h, p, ng):
-    b0_complex = getattr(b0, "dtype", None) is not None and isinstance(b0.dtype, types.Complex)
-    any_complex = b0_complex or isinstance(h, types.Complex) or isinstance(p, types.Complex)
+if BACKEND == "numba":
+    # numba resolves the dtype dispatch of the base bodies at compile time instead,
+    # so each specialization is branch-free and returns its own concrete type.
+    from numba import types
+    from numba.extending import overload
 
-    if any_complex:
+    @overload(_attach_equil_imag, inline="always")
+    def _attach_equil_imag_ovl(T_r, nj_r, ntot_r, M, Af, coeffs, Tint, b0, h, p, ng):
+        b0_complex = getattr(b0, "dtype", None) is not None and isinstance(b0.dtype, types.Complex)
+        any_complex = b0_complex or isinstance(h, types.Complex) or isinstance(p, types.Complex)
+
+        if any_complex:
+
+            def impl(T_r, nj_r, ntot_r, M, Af, coeffs, Tint, b0, h, p, ng):
+                dT, dnj, dntot = _equil_sens(
+                    T_r, nj_r, ntot_r, M, Af, coeffs, Tint, b0.imag, h.imag, p.real, p.imag, ng
+                )
+                Ns = nj_r.shape[0]
+                nj = np.empty(Ns, dtype=np.complex128)
+                for j in range(Ns):
+                    nj[j] = complex(nj_r[j], dnj[j])
+                return complex(T_r, dT), nj, complex(ntot_r, dntot)
+
+            return impl
 
         def impl(T_r, nj_r, ntot_r, M, Af, coeffs, Tint, b0, h, p, ng):
-            dT, dnj, dntot = _equil_sens(T_r, nj_r, ntot_r, M, Af, coeffs, Tint, b0.imag, h.imag, p.real, p.imag, ng)
-            Ns = nj_r.shape[0]
-            nj = np.empty(Ns, dtype=np.complex128)
-            for j in range(Ns):
-                nj[j] = complex(nj_r[j], dnj[j])
-            return complex(T_r, dT), nj, complex(ntot_r, dntot)
+            return T_r, nj_r, ntot_r
 
         return impl
-
-    def impl(T_r, nj_r, ntot_r, M, Af, coeffs, Tint, b0, h, p, ng):
-        return T_r, nj_r, ntot_r
-
-    return impl
 
 
 @njit(cache=True)
@@ -959,20 +966,22 @@ def _attach_frozen_imag(T_r, cp_mix, imseed, h, n_feed):
     return T_r
 
 
-@overload(_attach_frozen_imag, inline="always")
-def _attach_frozen_imag_ovl(T_r, cp_mix, imseed, h, n_feed):
-    nf_complex = getattr(n_feed, "dtype", None) is not None and isinstance(n_feed.dtype, types.Complex)
-    if nf_complex or isinstance(h, types.Complex):
+if BACKEND == "numba":
+
+    @overload(_attach_frozen_imag, inline="always")
+    def _attach_frozen_imag_ovl(T_r, cp_mix, imseed, h, n_feed):
+        nf_complex = getattr(n_feed, "dtype", None) is not None and isinstance(n_feed.dtype, types.Complex)
+        if nf_complex or isinstance(h, types.Complex):
+
+            def impl(T_r, cp_mix, imseed, h, n_feed):
+                return complex(T_r, imseed / cp_mix)
+
+            return impl
 
         def impl(T_r, cp_mix, imseed, h, n_feed):
-            return complex(T_r, imseed / cp_mix)
+            return T_r
 
         return impl
-
-    def impl(T_r, cp_mix, imseed, h, n_feed):
-        return T_r
-
-    return impl
 
 
 @njit(cache=True)

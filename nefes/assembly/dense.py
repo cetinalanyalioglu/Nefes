@@ -20,7 +20,7 @@ retry inside its own Newton loop without an exception crossing the compiled boun
 Public: :func:`lu_factor`, :func:`lu_solve`, :func:`lu_solve_copy`.
 """
 
-from numba import njit
+from .._backend import njit
 
 __all__ = ["lu_factor", "lu_solve", "lu_solve_copy"]
 

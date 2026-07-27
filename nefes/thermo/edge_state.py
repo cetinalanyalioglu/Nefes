@@ -44,9 +44,8 @@ so products ``Ng..Np-1`` are the condensed phases).
 """
 
 import numpy as np
-from numba import njit, types
-from numba.extending import overload
 
+from .._backend import BACKEND, njit
 from ..assembly.smooth import marker_gate
 from ..chem.composition import stream_pack_arrays
 from .kernel import RU, equil_state_cs, equilibrate_hp_cs, equilibrium_sound_speed, frozen_state_from_moles_cs
@@ -513,54 +512,84 @@ def _ke_root_real(frozen, tf, ti, xi_r, mdot_r, p_r, ht_r, area_r, cache):
     return ht_r - k / (rho * rho)
 
 
+@njit(cache=True)
+def _ke_state_complex(frozen, tf, ti, xi, mdot, p, ht, area, cache, h_s):
+    """Static state at ``h_s`` carrying the root's imaginary response to every seed.
+
+    The kinetic-energy root ``G(h) = h_t - 1/2 (mdot/(rho(h) A))^2 - h`` is solved on the
+    real parts alone, so the converged ``h_s`` arrives with no imaginary part.  This
+    recovers it by the implicit function theorem: ``dG/dh`` comes from a complex step on
+    the static enthalpy, the seed contribution ``Im(G)`` from evaluating ``G`` at the fixed
+    real root with the inputs' own seeds in place, and ``Im(h_s) = -Im(G) / (dG/dh)``.
+    The state is then recovered once more at the completed complex ``h_s``.
+
+    Every backend calls this, so the mathematics of the splice exists once however the
+    dtype dispatch around it is spelled.  All inputs but ``h_s`` may carry seeds.
+    """
+    p_r = p.real
+    area_r = area.real
+    mdot_r = mdot.real
+    xr = xi.real.astype(np.complex128)  # composition with the seed stripped
+    # d rho / d h at the converged point (complex step on the static enthalpy)
+    eps = 1e-30
+    inner_h = _ke_inner_state(frozen, tf, ti, xr, complex(h_s, eps), complex(p_r, 0.0), cache)[1]
+    rho_h = inner_h.imag / eps
+    rho_r = inner_h.real
+    gp = (mdot_r * mdot_r / (rho_r * rho_r * rho_r * area_r * area_r)) * rho_h - 1.0
+    # input-seed contribution to G at the fixed real root (rho carries the p / xi seeds)
+    rho0 = _ke_inner_state(frozen, tf, ti, xi.astype(np.complex128), complex(h_s, 0.0), p, cache)[1]
+    u0 = mdot / (rho0 * area)
+    g0 = ht - 0.5 * u0 * u0 - h_s
+    im_hs = -g0.imag / gp
+    return _ke_inner_state(frozen, tf, ti, xi.astype(np.complex128), complex(h_s, im_hs), p, cache)
+
+
 def _attach_ke_state(frozen, tf, ti, xi, mdot, p, ht, area, cache, h_s):
     """Recover ``(T, rho, c, W)`` at the converged static enthalpy ``h_s`` (dtype-dispatched).
 
-    Pure-Python base path; the ``@overload`` below provides the compiled
-    specializations.  Real inputs -> bare static state at ``h_s``; complex inputs ->
-    the same plus the implicit-function imaginary part of ``h_s`` w.r.t. every input
-    (so the recovered fields carry the exact complex-step seed).
+    Real inputs give the bare static state at ``h_s``; a complex-step seed on any input
+    gives that state plus the implicit-function imaginary part of ``h_s`` with respect to
+    it, so the recovered fields carry the exact seed.  The choice is made on the argument
+    *types*, never on the flow state, so the result stays complex-analytic.
     """
+    if (
+        np.iscomplexobj(xi)
+        or np.iscomplexobj(mdot)
+        or np.iscomplexobj(p)
+        or np.iscomplexobj(ht)
+        or np.iscomplexobj(area)
+    ):
+        return _ke_state_complex(frozen, tf, ti, xi, mdot, p, ht, area, cache, h_s)
     return _ke_inner_state(frozen, tf, ti, xi, h_s, p, cache)
 
 
-@overload(_attach_ke_state, inline="always")
-def _attach_ke_state_ovl(frozen, tf, ti, xi, mdot, p, ht, area, cache, h_s):
-    xi_complex = getattr(xi, "dtype", None) is not None and isinstance(xi.dtype, types.Complex)
-    any_complex = (
-        xi_complex
-        or isinstance(mdot, types.Complex)
-        or isinstance(p, types.Complex)
-        or isinstance(ht, types.Complex)
-        or isinstance(area, types.Complex)
-    )
-    if any_complex:
+if BACKEND == "numba":
+    # numba resolves the dtype dispatch of the base bodies at compile time instead,
+    # so each specialization is branch-free and returns its own concrete type.
+    from numba import types
+    from numba.extending import overload
+
+    @overload(_attach_ke_state, inline="always")
+    def _attach_ke_state_ovl(frozen, tf, ti, xi, mdot, p, ht, area, cache, h_s):
+        xi_complex = getattr(xi, "dtype", None) is not None and isinstance(xi.dtype, types.Complex)
+        any_complex = (
+            xi_complex
+            or isinstance(mdot, types.Complex)
+            or isinstance(p, types.Complex)
+            or isinstance(ht, types.Complex)
+            or isinstance(area, types.Complex)
+        )
+        if any_complex:
+
+            def impl(frozen, tf, ti, xi, mdot, p, ht, area, cache, h_s):
+                return _ke_state_complex(frozen, tf, ti, xi, mdot, p, ht, area, cache, h_s)
+
+            return impl
 
         def impl(frozen, tf, ti, xi, mdot, p, ht, area, cache, h_s):
-            p_r = p.real
-            area_r = area.real
-            mdot_r = mdot.real
-            xr = xi.real.astype(np.complex128)  # composition with the seed stripped
-            # d rho / d h at the converged point (complex step on the static enthalpy)
-            eps = 1e-30
-            inner_h = _ke_inner_state(frozen, tf, ti, xr, complex(h_s, eps), complex(p_r, 0.0), cache)[1]
-            rho_h = inner_h.imag / eps
-            rho_r = inner_h.real
-            gp = (mdot_r * mdot_r / (rho_r * rho_r * rho_r * area_r * area_r)) * rho_h - 1.0
-            # input-seed contribution to G at the fixed real root (rho carries the p / xi seeds)
-            rho0 = _ke_inner_state(frozen, tf, ti, xi.astype(np.complex128), complex(h_s, 0.0), p, cache)[1]
-            u0 = mdot / (rho0 * area)
-            g0 = ht - 0.5 * u0 * u0 - h_s
-            im_hs = -g0.imag / gp
-            h_complex = complex(h_s, im_hs)
-            return _ke_inner_state(frozen, tf, ti, xi.astype(np.complex128), h_complex, p, cache)
+            return _ke_inner_state(frozen, tf, ti, xi, h_s, p, cache)
 
         return impl
-
-    def impl(frozen, tf, ti, xi, mdot, p, ht, area, cache, h_s):
-        return _ke_inner_state(frozen, tf, ti, xi, h_s, p, cache)
-
-    return impl
 
 
 @njit(cache=True)

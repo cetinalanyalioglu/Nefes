@@ -15,8 +15,8 @@ its closure -- which cannot ride the already-seeded residual/Jacobian recovery.
 """
 
 import numpy as np
-from numba import njit
 
+from .._backend import njit
 from ..thermo.api import (
     EQ_FROZEN,
     EQ_KERNEL,

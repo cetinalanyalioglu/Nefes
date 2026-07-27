@@ -17,6 +17,7 @@ from nefes.assembly.smooth import (
     smooth_sign_sq,
     smooth_step,
 )
+from tests._probe import seed
 
 CS_H = 1e-30  # complex-step size
 
@@ -50,18 +51,6 @@ def test_real_and_complex_specializations_agree(f, _dfdx, delta, x):
     complex_val = f(complex(x, 0.0), delta)
     assert isinstance(real_val, float)
     assert complex_val.real == pytest.approx(real_val, rel=1e-14, abs=1e-15)
-
-
-def seed(args, k):
-    """Complex-step arguments with input ``k`` seeded, all promoted to complex.
-
-    Promoting every argument rather than only the seeded one is what numba does
-    implicitly when it unifies a mixed call, and the compiled kernels require it: their
-    generic specializations are chosen per call, so one call cannot mix a real and a
-    complex argument.  The derivative is the same either way -- the unseeded arguments
-    carry a zero imaginary part.
-    """
-    return [complex(v, CS_H if i == k else 0.0) for i, v in enumerate(args)]
 
 
 def test_fischer_burmeister_complex_step():

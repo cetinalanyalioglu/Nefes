@@ -18,6 +18,7 @@ from scipy.optimize import brentq
 
 from nefes.thermo import PERFECT_GAS, perfect_gas, thermo_update
 from nefes.thermo.perfect_gas import pg_solve_density
+from tests._probe import seed
 
 CS_H = 1e-30
 R_AIR, GAMMA = 287.0, 1.4
@@ -63,9 +64,9 @@ def test_complex_step_jacobian_matches_ift(m, p, ht):
     d_dp = -f_p / f_rho
     d_dh = -f_h / f_rho
 
-    cs_m = pg_solve_density(complex(m, CS_H), p, ht, K).imag / CS_H
-    cs_p = pg_solve_density(m, complex(p, CS_H), ht, K).imag / CS_H
-    cs_h = pg_solve_density(m, p, complex(ht, CS_H), K).imag / CS_H
+    cs_m = pg_solve_density(*seed((m, p, ht), 0), K).imag / CS_H
+    cs_p = pg_solve_density(*seed((m, p, ht), 1), K).imag / CS_H
+    cs_h = pg_solve_density(*seed((m, p, ht), 2), K).imag / CS_H
 
     assert cs_m == pytest.approx(d_dm, rel=1e-10)
     assert cs_p == pytest.approx(d_dp, rel=1e-10)

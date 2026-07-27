@@ -35,6 +35,7 @@ ACCEL_DIR = HERE / "nefes" / "_accel"
 ACCEL_MODULES = [
     "assembly.smooth",
     "assembly.dense",
+    "thermo.perfect_gas",
 ]
 
 # -O3 over the default -O2; no fast-math (see the module docstring).

@@ -17,12 +17,14 @@ analytically by the implicit function theorem:
     drho = -(F_m * Im(m) + F_p * Im(p) + F_h * Im(h_t)) / F_rho
 """
 
-import numpy as np
+import cython
 
-from .._backend import BACKEND, njit
+from .._backend import jit_kernels
+
+if not cython.compiled:  # a compiled build cimports these from _prim.pxd instead
+    from ..assembly._prim import kreal, ksqrt
 
 
-@njit(cache=True)
 def _solve_density_real(m, p, ht, K):
     """Unique real root of F(rho); real scalar inputs only."""
     if not (p > 0.0) or not (ht > 0.0):
@@ -34,7 +36,7 @@ def _solve_density_real(m, p, ht, K):
     rho = lo
 
     # Expanding upper bracket: grow hi until F(hi) > 0 (with H > 0).
-    hi = max(2.0 * lo, np.sqrt(m2 / (2.0 * ht)) * 4.0 + lo)
+    hi = max(2.0 * lo, ksqrt(m2 / (2.0 * ht)) * 4.0 + lo)
     bracketed = False
     for _ in range(200):
         H = ht - m2 / (2.0 * hi * hi)
@@ -66,62 +68,31 @@ def _solve_density_real(m, p, ht, K):
     return rho
 
 
-@njit(cache=True)
-def _density_imag(f_rho, f_m, f_p, f_h, m, p, ht):
-    """Imaginary part of the density root, by the implicit function theorem.
-
-    The real root fixes the point; this is that root's exact linear response to the
-    complex-step seeds ``(m, p, ht)`` carry.  Every backend calls this, so the
-    mathematics of the splice exists once however the dtype dispatch around it is
-    spelled.
-    """
-    return -(f_m * m.imag + f_p * p.imag + f_h * ht.imag) / f_rho
-
-
 def _attach_density_imag(rho_r, f_rho, f_m, f_p, f_h, m, p, ht):
-    """Attach the IFT-spliced imaginary part (dtype-dispatched).
+    """Attach the IFT-spliced imaginary part of the density root.
 
-    Real inputs give the bare real root; a complex-step seed on any of ``(m, p, ht)``
-    gives that root carrying its exact imaginary response.  The choice is made on the
-    argument *types*, never on the flow state, so the result stays complex-analytic.
+    The real root fixes the point; this adds that root's exact linear response to
+    whatever complex-step seed ``(m, p, ht)`` carry.
+
+    Written without a test on the argument types.  ``z - Re(z)`` *is* ``i Im(z)``, and it
+    is exactly zero for a real argument, so the same expression returns the bare real
+    root on the residual path and the seeded root on the Jacobian path -- at whatever
+    dtype the arguments have.  Branching on the types instead would need one spelling per
+    backend, since neither compiler can be given the other's.
     """
-    if np.iscomplexobj(m) or np.iscomplexobj(p) or np.iscomplexobj(ht):
-        return complex(rho_r, _density_imag(f_rho, f_m, f_p, f_h, m, p, ht))
-    return rho_r
+    seed = f_m * (m - kreal(m)) + f_p * (p - kreal(p)) + f_h * (ht - kreal(ht))
+    return rho_r - seed / f_rho
 
 
-if BACKEND == "numba":
-    # numba resolves the dtype dispatch above at compile time instead, so each
-    # specialization is branch-free and returns its own concrete type.
-    from numba import types
-    from numba.extending import overload
-
-    @overload(_attach_density_imag, inline="always")
-    def _attach_density_imag_ovl(rho_r, f_rho, f_m, f_p, f_h, m, p, ht):
-        any_complex = isinstance(m, types.Complex) or isinstance(p, types.Complex) or isinstance(ht, types.Complex)
-        if any_complex:
-
-            def impl(rho_r, f_rho, f_m, f_p, f_h, m, p, ht):
-                return rho_r + 1j * _density_imag(f_rho, f_m, f_p, f_h, m, p, ht)
-
-            return impl
-
-        def impl(rho_r, f_rho, f_m, f_p, f_h, m, p, ht):
-            return rho_r
-
-        return impl
-
-
-@njit(cache=True)
 def pg_solve_density(m, p, ht, K):
     """Density from mass flux ``m``, static ``p`` and total enthalpy ``ht``.
 
     Dtype-generic: float in -> float out (real root), complex in -> complex out
     (real root + IFT-spliced imaginary part).
     """
-    mr = m.real
-    pr = p.real
-    hr = ht.real
+    mr = kreal(m)
+    pr = kreal(p)
+    hr = kreal(ht)
     rho_r = _solve_density_real(mr, pr, hr, K)
 
     m2 = mr * mr
@@ -133,7 +104,6 @@ def pg_solve_density(m, p, ht, K):
     return _attach_density_imag(rho_r, f_rho, f_m, f_p, f_h, m, p, ht)
 
 
-@njit(cache=True)
 def pg_state(tf, h, p):
     """Return scalar band-2 fields ``(T, rho, c, W)`` from static ``(h, p)``.
 
@@ -145,11 +115,10 @@ def pg_state(tf, h, p):
     T = h / cp
     rho = p / (R * T)
     gamma = cp / (cp - R)
-    c = np.sqrt(gamma * R * T)
+    c = ksqrt(gamma * R * T)
     return T, rho, c, tf[2]
 
 
-@njit(cache=True)
 def pg_total_pressure(tf, M, p):
     """Isentropic total pressure ``p * (1 + (g-1)/2 M^2)^(g/(g-1))``."""
     cp = tf[0]
@@ -158,7 +127,6 @@ def pg_total_pressure(tf, M, p):
     return p * (1.0 + 0.5 * (gamma - 1.0) * M * M) ** (gamma / (gamma - 1.0))
 
 
-@njit(cache=True)
 def pg_update(tf, ti, Z_el, h, p, mode, out):
     """Fill band-2 thermo fields (T, rho, c, W) from static (h, p).
 
@@ -171,8 +139,16 @@ def pg_update(tf, ti, Z_el, h, p, mode, out):
     T = h / cp
     rho = p / (R * T)
     gamma = cp / (cp - R)
-    c = np.sqrt(gamma * R * T)
+    c = ksqrt(gamma * R * T)
     out[0] = T
     out[1] = rho
     out[2] = c
     out[3] = tf[2]
+
+
+# See :func:`nefes._backend.jit_kernels`: the definitions above stay undecorated so the
+# ahead-of-time build can give them a C calling convention, and numba is applied here.
+jit_kernels(
+    __name__,
+    ("_solve_density_real", "_attach_density_imag", "pg_solve_density", "pg_state", "pg_total_pressure", "pg_update"),
+)

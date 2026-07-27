@@ -10,6 +10,7 @@ import pytest
 
 from nefes.assembly.closure import closure_solve
 from nefes.thermo import PERFECT_GAS, perfect_gas
+from tests._probe import seed
 
 CS_H = 1e-30
 R_AIR, GAMMA = 287.0, 1.4
@@ -26,6 +27,12 @@ CASES = [
 
 def _call(mdot, p, h_t, area):
     return closure_solve(PERFECT_GAS, CFG.tf, CFG.ti, mdot, p, h_t, np.zeros(0), area)
+
+
+def _call_seeded(state, k):
+    """``_call`` with band-1 input ``k`` of ``(mdot, p, h_t, area)`` complex-stepped."""
+    mdot, p, h_t, area = seed(state, k)
+    return closure_solve(PERFECT_GAS, CFG.tf, CFG.ti, mdot, p, h_t, np.zeros(0, dtype=complex), area)
 
 
 @pytest.mark.parametrize("mdot, p, h_t, area", CASES)
@@ -48,7 +55,7 @@ def test_closure_complex_step_vs_finite_difference(mdot, p, h_t, area):
     fd_rho = (rho_p - rho_m) / (2 * step)
     fd_h = (h_p - h_m) / (2 * step)
 
-    cs_rho, cs_h = _call(complex(mdot, CS_H), p, h_t, area)
+    cs_rho, cs_h = _call_seeded((mdot, p, h_t, area), 0)
     assert cs_rho.imag / CS_H == pytest.approx(fd_rho, rel=1e-5)
     assert cs_h.imag / CS_H == pytest.approx(fd_h, rel=1e-5)
 
@@ -61,5 +68,5 @@ def test_closure_analytic_drho_dp():
     f_rho = 1.0 + p * K * m * m / (rho**3 * H * H)
     f_p = -K / H
     analytic = -f_p / f_rho
-    cs = _call(mdot, complex(p, CS_H), h_t, area)[0].imag / CS_H
+    cs = _call_seeded((mdot, p, h_t, area), 1)[0].imag / CS_H
     assert cs == pytest.approx(analytic, rel=1e-10)

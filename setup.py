@@ -34,6 +34,7 @@ ACCEL_DIR = HERE / "nefes" / "_accel"
 # (``_prim.pxd``) that the modules below cimport and inline, not a module.
 ACCEL_MODULES = [
     "assembly.smooth",
+    "assembly.dense",
 ]
 
 # -O3 over the default -O2; no fast-math (see the module docstring).

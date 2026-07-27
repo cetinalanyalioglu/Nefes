@@ -26,3 +26,11 @@ cdef inline prim_t ksqrt(prim_t z) noexcept nogil:
         return sqrt(z)
     else:
         return csqrt(z)
+
+
+cdef inline double kreal(prim_t z) noexcept nogil:
+    """Real part of a real or complex argument, resolved at compile time."""
+    if prim_t is double:
+        return z
+    else:
+        return z.real

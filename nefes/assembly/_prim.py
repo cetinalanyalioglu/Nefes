@@ -10,14 +10,14 @@ same names from ``_prim.pxd``, where each is a fused-type inline function resolv
 ``sqrt`` or ``csqrt`` at compile time.  That header and this module are the *only* place
 the two spellings exist; every kernel body above them is shared, and calls these by name.
 
-Public: :func:`ksqrt`.
+Public: :func:`ksqrt`, :func:`kreal`.
 """
 
 import numpy as np
 
 from .._backend import jit_kernels
 
-__all__ = ["ksqrt"]
+__all__ = ["ksqrt", "kreal"]
 
 
 def ksqrt(z):
@@ -38,6 +38,24 @@ def ksqrt(z):
     return np.sqrt(z)
 
 
+def kreal(z):
+    """Real part of a real or complex argument.
+
+    Numpy reads ``.real`` off either, so this is a pass-through here.  C cannot: the real
+    part of a ``double`` is not spelled the same way as that of a ``double complex``, so
+    the compiled twin resolves it per specialization.
+
+    Parameters
+    ----------
+    z : float or complex
+
+    Returns
+    -------
+    float
+    """
+    return z.real
+
+
 # Compiled with the kernels that call it, so a caller reaches a dispatcher rather than
 # an interpreted function (see :func:`nefes._backend.jit_kernels`).
-jit_kernels(__name__, ("ksqrt",))
+jit_kernels(__name__, ("ksqrt", "kreal"))

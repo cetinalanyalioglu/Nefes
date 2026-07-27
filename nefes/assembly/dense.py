@@ -20,12 +20,16 @@ retry inside its own Newton loop without an exception crossing the compiled boun
 Public: :func:`lu_factor`, :func:`lu_solve`, :func:`lu_solve_copy`.
 """
 
-from .._backend import njit
+import cython
+
+from .._backend import jit_kernels
+
+if not cython.compiled:  # a compiled build cimports these from _prim.pxd instead
+    from ._prim import kreal
 
 __all__ = ["lu_factor", "lu_solve", "lu_solve_copy"]
 
 
-@njit(cache=True)
 def lu_factor(A, piv):
     """Factor ``A`` in place into its LU factors with partial pivoting.
 
@@ -51,9 +55,9 @@ def lu_factor(A, piv):
     for c in range(n):
         # Partial pivot, located on the real part so an imaginary seed cannot reorder it.
         best = c
-        big = abs(A[c, c].real)
+        big = abs(kreal(A[c, c]))
         for r in range(c + 1, n):
-            v = abs(A[r, c].real)
+            v = abs(kreal(A[r, c]))
             if v > big:
                 big = v
                 best = r
@@ -77,7 +81,6 @@ def lu_factor(A, piv):
     return True
 
 
-@njit(cache=True)
 def lu_solve(A, piv, b, x):
     """Solve ``A x = b`` from the factors :func:`lu_factor` produced.
 
@@ -117,7 +120,6 @@ def lu_solve(A, piv, b, x):
         x[r] = acc / A[r, r]
 
 
-@njit(cache=True)
 def lu_solve_copy(A, b, work, piv, x):
     """Solve ``A x = b`` leaving ``A`` and ``b`` untouched.
 
@@ -149,3 +151,8 @@ def lu_solve_copy(A, b, work, piv, x):
         x[r] = b[r]
     lu_solve(work, piv, x, x)
     return True
+
+
+# See :func:`nefes._backend.jit_kernels`: the definitions above stay undecorated so the
+# ahead-of-time build can give them a C calling convention, and numba is applied here.
+jit_kernels(__name__, ("lu_factor", "lu_solve", "lu_solve_copy"))

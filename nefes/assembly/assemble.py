@@ -149,6 +149,9 @@ def jacobian_fill(
         nh = head_node[e]
         eps_nt = node_eps[nt] if node_eps[nt] >= 0.0 else eps  # per-element smoothing override
         eps_nh = node_eps[nh] if node_eps[nh] >= 0.0 else eps
+        # The unseeded state of edge e is the same for every column of the edge, so it is
+        # taken once here and copied back after each column instead of being re-recovered.
+        est_base = est[:, e].copy()
         for v in range(n_solve):
             c = n_solve * e + v
             xc[v, e] = x[v, e] + 1j * H
@@ -244,22 +247,11 @@ def jacobian_fill(
                         val = phi_e[e2] - (theta * d_t + (1.0 - theta) * d_h)
                         Jdata[_find_slot(c, transport_row0 + s * E + e2, indptr, indices)] = val.imag / H
 
-            # restore
+            # restore: drop the seed and put back the unseeded state taken above.  The
+            # equilibrium warm start ``nj_cache[e]`` is left at its perturbed value on
+            # purpose -- it only hints the next solve, and the perturbation is infinitesimal.
             xc[v, e] = x[v, e]
-            marker = xc[marker_row, e] if has_marker else xc[2, e] * 0.0
-            recover_edge(
-                edge_model[e],
-                tf,
-                ti,
-                xc[0, e],
-                xc[1, e],
-                xc[2, e],
-                area[e],
-                xc[3 : 3 + n_elem, e],
-                marker,
-                est[:, e],
-                nj_cache[e],
-            )
+            est[:, e] = est_base
 
 
 # --------------------------------------------------------------------------

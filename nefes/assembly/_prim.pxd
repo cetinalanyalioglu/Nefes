@@ -1,0 +1,28 @@
+# cython: language_level=3
+#
+# The compiled twin of _prim.py: the same elementary math, dispatched by the compiler
+# instead of by numpy.  C has no generic sqrt, so the fused type picks `sqrt` or `csqrt`
+# per specialization; both are inline, so a kernel that calls one pays a machine
+# instruction rather than a call.
+#
+# This is a declaration-only header with inline bodies, cimported by the compiled kernel
+# modules.  _prim.py is never compiled -- the two files together are the one place in the
+# package where a routine is written once per backend, and they exist because the choice
+# of C routine cannot be made at run time.
+
+from libc.math cimport sqrt
+
+cdef extern from "complex.h" nogil:
+    double complex csqrt(double complex z)
+
+ctypedef fused prim_t:
+    double
+    double complex
+
+
+cdef inline prim_t ksqrt(prim_t z) noexcept nogil:
+    """Square root of a real or complex argument, resolved at compile time."""
+    if prim_t is double:
+        return sqrt(z)
+    else:
+        return csqrt(z)

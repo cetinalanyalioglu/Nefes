@@ -139,3 +139,6 @@ docs/examples/
 docs/reference/api/
 docs/objects.json
 docs/_sidebar.yml
+
+# Ahead-of-time compiled kernels (NEFES_BUILD_ACCEL=1); build artifacts
+nefes/_accel/

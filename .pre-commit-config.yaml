@@ -2,11 +2,14 @@
 # A commit that leaves unformatted or lint-failing code is rejected.
 # Install once per clone: `pre-commit install` (pre-commit ships in the `dev` extra).
 # Tool versions here are pinned to match the CI lint job so local and remote agree.
+# Cython declaration files (.pxd) are excluded: they are Cython, not Python, and the
+# Python formatters mangle their cimports.
 repos:
   - repo: https://github.com/PyCQA/isort
     rev: 8.0.1
     hooks:
       - id: isort
+        exclude: '\.pxd$'
   - repo: https://github.com/psf/black
     rev: 26.5.1
     hooks:

@@ -9,31 +9,46 @@ The regularization scale ``delta`` is chosen relative to a problem reference
 value (e.g. ``1e-3 * mdot_ref``).  The error introduced at a converged state
 with ``|x| >> delta`` is ``O(delta^2 / x^2)`` -- quadratically small.
 
-All functions are ``@njit`` and dtype-generic: numba compiles a ``float64``
-specialization (used to evaluate the real residual) and a ``complex128``
-specialization (used to seed the complex-step Jacobian) from the same source.
-``np.sqrt`` is analytic in both because every radicand here is strictly
-positive on the real axis (the ``+ delta^2`` / ``+ eps^2`` floor guarantees it),
-so the complex branch never approaches the cut on ``(-inf, 0]``.
+Every function is dtype-generic: one source yields a real specialization (which
+evaluates the residual) and a ``complex128`` one (which carries the complex-step
+seed).  ``delta`` is generic too, because a junction sets its smoothing scale from
+a port total pressure, which is itself part of the flow state.  The square roots
+are analytic in both because every radicand here is strictly positive on the real
+axis (the ``+ delta^2`` / ``+ eps^2`` floor guarantees it), so the complex branch
+never approaches the cut on ``(-inf, 0]``.
+
+The ``cython`` annotations are how the ahead-of-time build types this module; they
+are inert on the numba and plain-Python backends (see :mod:`nefes._backend`).
 """
 
-import numpy as np
+import cython
 
-from .._backend import njit
+if cython.compiled:  # the build takes the C primitives; nothing else can
+    from cython.cimports.nefes.assembly._prim import ksqrt
+else:
+    from ._prim import ksqrt
+
+from .._backend import jit_kernels
+
+# Real or complex, resolved per specialization by the compiler and by numba alike.
+real_t = cython.fused_type(cython.double, cython.doublecomplex)
 
 
-@njit(cache=True)
-def smooth_abs(x, delta):
+@cython.ccall
+@cython.exceptval(check=False)
+def smooth_abs(x: real_t, delta: real_t) -> real_t:
     """``|x|`` regularized as ``sqrt(x^2 + delta^2)`` (delta is NOT subtracted).
 
     ``smooth_abs(0) = delta``; for ``|x| >> delta`` it tends to
     ``|x| + delta^2/(2|x|)``.
     """
-    return np.sqrt(x * x + delta * delta)
+    return ksqrt(x * x + delta * delta)
 
 
-@njit(cache=True)
-def smooth_min(a, b, delta):
+@cython.ccall
+@cython.exceptval(check=False)
+@cython.locals(d=real_t)
+def smooth_min(a: real_t, b: real_t, delta: real_t) -> real_t:
     """``min(a, b)`` regularized as ``0.5 * (a + b - sqrt((a - b)^2 + delta^2))``.
 
     ``smooth_min(a, a) = a - delta/2``; the smoothed value never exceeds the true
@@ -43,32 +58,36 @@ def smooth_min(a, b, delta):
     radicand positive), so the complex-step derivative is exact.
     """
     d = a - b
-    return 0.5 * (a + b - np.sqrt(d * d + delta * delta))
+    return 0.5 * (a + b - ksqrt(d * d + delta * delta))
 
 
-@njit(cache=True)
-def smooth_pos(x, delta):
+@cython.ccall
+@cython.exceptval(check=False)
+def smooth_pos(x: real_t, delta: real_t) -> real_t:
     """``max(x, 0)`` regularized: ``0.5 * (x + sqrt(x^2 + delta^2))``.
 
     ``smooth_pos(0) = delta/2``; ``-> x`` for ``x >> delta``;
     ``-> delta^2/(4|x|)`` for ``x << -delta``.
     """
-    return 0.5 * (x + np.sqrt(x * x + delta * delta))
+    return 0.5 * (x + ksqrt(x * x + delta * delta))
 
 
-@njit(cache=True)
-def smooth_step(x, delta):
+@cython.ccall
+@cython.exceptval(check=False)
+def smooth_step(x: real_t, delta: real_t) -> real_t:
     """Heaviside step regularized: ``0.5 * (1 + x / sqrt(x^2 + delta^2))``.
 
     ``smooth_step(0) = 1/2``; ``-> 1`` for ``x >> delta``; ``-> 0`` for
     ``x << -delta``.  This is the smooth upwind weight used in the edge
     enthalpy-transport equation.
     """
-    return 0.5 * (1.0 + x / np.sqrt(x * x + delta * delta))
+    return 0.5 * (1.0 + x / ksqrt(x * x + delta * delta))
 
 
-@njit(cache=True)
-def marker_gate(x, delta):
+@cython.ccall
+@cython.exceptval(check=False)
+@cython.locals(s_lo=real_t, s_hi=real_t)
+def marker_gate(x: real_t, delta: real_t) -> real_t:
     """Burnt-marker blend weight: a smooth gate with ``g(0) = 0`` and ``g(1) = 1`` exactly.
 
     The reacting closure blends the frozen (unburnt) and equilibrium (burnt) states by
@@ -87,24 +106,28 @@ def marker_gate(x, delta):
     (Newton-friendly).  ``dg/db`` is small at ``b in {0, 1}``, so the marker is nearly
     decoupled from the acoustics at the converged state.
     """
-    s_lo = smooth_step(-0.5, delta)
-    s_hi = smooth_step(0.5, delta)
+    # The two reference levels are taken at the same dtype as ``delta`` so a complex
+    # smoothing scale (a junction sets one from a port total pressure) stays exact.
+    s_lo = smooth_step(delta * 0.0 - 0.5, delta)
+    s_hi = smooth_step(delta * 0.0 + 0.5, delta)
     return (smooth_step(x - 0.5, delta) - s_lo) / (s_hi - s_lo)
 
 
-@njit(cache=True)
-def smooth_sign_sq(x, delta):
+@cython.ccall
+@cython.exceptval(check=False)
+def smooth_sign_sq(x: real_t, delta: real_t) -> real_t:
     """``x * |x|`` regularized as ``x * sqrt(x^2 + delta^2)`` (smooth at 0).
 
     The direction-aware dynamic-pressure term used by loss elements: a loss
     proportional to ``x * |x|`` opposes the flow in both directions (second
     law) and stays differentiable through ``x = 0``.
     """
-    return x * np.sqrt(x * x + delta * delta)
+    return x * ksqrt(x * x + delta * delta)
 
 
-@njit(cache=True)
-def fischer_burmeister(a, b, eps):
+@cython.ccall
+@cython.exceptval(check=False)
+def fischer_burmeister(a: real_t, b: real_t, eps: real_t) -> real_t:
     """Smoothed Fischer-Burmeister complementarity residual.
 
     The exact function ``phi(a, b) = a + b - sqrt(a^2 + b^2)`` vanishes iff
@@ -117,4 +140,20 @@ def fischer_burmeister(a, b, eps):
     Used for emergent regime switches: choking (subsonic-and-lossless vs
     sonic-and-lossy) in area changes and pressure outlets.
     """
-    return a + b - np.sqrt(a * a + b * b + eps * eps)
+    return a + b - ksqrt(a * a + b * b + eps * eps)
+
+
+# Applied here rather than at each def: on the numba backend this rebinds every name
+# above to its compiled dispatcher, and on the other two it does nothing.
+jit_kernels(
+    __name__,
+    (
+        "smooth_abs",
+        "smooth_min",
+        "smooth_pos",
+        "smooth_step",
+        "marker_gate",
+        "smooth_sign_sq",
+        "fischer_burmeister",
+    ),
+)

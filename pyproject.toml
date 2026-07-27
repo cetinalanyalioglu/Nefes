@@ -24,6 +24,9 @@ dependencies = [
 
 [project.optional-dependencies]
 viz = ["plotly>=5.0"]
+# Compiling the kernels ahead of time is opt-in and needs a C compiler:
+#   NEFES_BUILD_ACCEL=1 pip install -e .[accel]
+accel = ["Cython>=3.0"]
 jupyter = ["nefes[viz]", "jupyterlab>=4.0", "notebook>=7.0", "ipykernel>=6.0", "nbformat>=5.1", "nbclient>=0.6"]
 test = ["nefes[jupyter]", "pytest>=7.0", "pytest-cov>=5.0", "pytest-timeout>=2.0"]
 dev = ["nefes[test]", "flake8>=6.0", "black[jupyter]>=24.0", "isort>=5.13", "pre-commit>=3.5"]

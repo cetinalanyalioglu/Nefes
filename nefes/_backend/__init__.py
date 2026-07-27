@@ -38,10 +38,17 @@ import warnings
 
 __all__ = ["BACKEND", "backend", "available", "njit"]
 
-# Backend names, fastest first: ``auto`` walks this order and takes the first that is
-# installed.  ``python`` is always available, so the walk always terminates.
-_ORDER = ("accel", "numba", "python")
-_VALID = _ORDER + ("auto",)
+# Preference order for ``auto``: the first installed backend wins, and ``python`` is
+# always installed, so the walk always terminates.
+#
+# numba comes before the ahead-of-time build deliberately.  Only the modules listed in
+# the build cover the kernels; anything not yet compiled falls back to plain Python
+# under the accel backend, which for a partial port is far slower than numba rather
+# than faster.  So accel is what a session gets when numba cannot run at all -- a
+# browser -- or when it is asked for by name.  Once the build covers every kernel
+# module this order is worth revisiting, since the compiled path also has no warm-up.
+_ORDER = ("numba", "accel", "python")
+_VALID = ("accel", "numba", "python", "auto")
 
 
 def _accel_available() -> bool:
@@ -73,7 +80,7 @@ def available() -> tuple:
     Returns
     -------
     tuple of str
-        A subset of ``("accel", "numba", "python")``.
+        A subset of ``("numba", "accel", "python")``, in the order ``auto`` prefers them.
 
     Examples
     --------
@@ -115,6 +122,14 @@ def _resolve() -> str:
 
 BACKEND = _resolve()
 
+# The kernel sources carry Cython pure-Python-mode annotations, so reading them costs an
+# ``import cython`` on every backend.  Where the compiler is not installed, a no-op subset
+# stands in for it (see :mod:`nefes._backend._cython_shim`); where it is, its own shim is
+# left alone.  This runs before any kernel module is imported.
+from ._cython_shim import install as _install_cython_shim  # noqa: E402
+
+USING_CYTHON_SHIM = _install_cython_shim()
+
 
 def backend() -> str:
     """The backend this session resolved to.
@@ -146,3 +161,97 @@ if BACKEND == "numba":
     from numba import njit
 else:
     njit = _no_jit
+
+
+class _AccelRedirect:
+    """Serve the compiled twin of a kernel module in place of its source.
+
+    The ahead-of-time build compiles each kernel module into ``nefes._accel``, mirroring
+    the package layout, rather than beside its source.  Keeping them apart is what lets a
+    built install still run on any backend, so the three can be compared; the cost is that
+    something has to point imports at the compiled copy, which is this.
+
+    Registered on :data:`sys.meta_path` only under the accel backend, and only for the
+    modules the build actually produced.  Every other import is untouched.
+    """
+
+    def __init__(self, modules):
+        self._map = {f"nefes.{name}": f"nefes._accel.{name}" for name in modules}
+
+    def find_module(self, fullname, path=None):  # pragma: no cover - legacy hook
+        return None
+
+    def find_spec(self, fullname, path=None, target=None):
+        """Hand back the compiled module's spec when one is registered for this name."""
+        import importlib.util
+
+        target_name = self._map.get(fullname)
+        if target_name is None:
+            return None
+        spec = importlib.util.find_spec(target_name)
+        if spec is None:  # a listed module that did not build: fall through to the source
+            return None
+        spec = importlib.util.spec_from_file_location(fullname, spec.origin, loader=spec.loader)
+        return spec
+
+
+def _install_accel_redirect():
+    """Point the compiled kernel modules' import names at ``nefes._accel``."""
+    import sys
+
+    marker = os.path.join(os.path.dirname(os.path.dirname(os.path.abspath(__file__))), "_accel", "__init__.py")
+    names = {}
+    with open(marker) as fh:
+        for line in fh:
+            if line.startswith("MODULES = "):
+                names = eval(line.split("=", 1)[1].strip())  # a literal list written by the build
+                break
+    if names:
+        sys.meta_path.insert(0, _AccelRedirect(names))
+    return tuple(names)
+
+
+ACCEL_MODULES = _install_accel_redirect() if BACKEND == "accel" else ()
+
+
+def jit_kernels(module_name, names, **options):
+    """Compile a module's kernels in place, on the backends that compile at run time.
+
+    A kernel module cannot carry ``@njit`` on its definitions.  The ahead-of-time
+    compiler needs to see a bare ``def`` to give it a C calling convention, and a
+    decorator applied at run time hides that.  So the decoration happens here instead,
+    once the module is fully defined, by rebinding each name in the module's own
+    namespace -- which is also the namespace the kernels resolve each other through, so
+    a kernel calling another still reaches the compiled one.
+
+    Does nothing under the ahead-of-time and plain-Python backends: the first is already
+    compiled, and the second is deliberately not.
+
+    Parameters
+    ----------
+    module_name : str
+        ``__name__`` of the calling module.
+    names : sequence of str
+        The kernels to compile, in the order they should be bound.
+    **options
+        Passed to ``numba.njit`` (default ``cache=True``).
+
+    Returns
+    -------
+    None
+
+    Examples
+    --------
+    At the foot of a kernel module::
+
+        jit_kernels(__name__, ("smooth_abs", "smooth_step"))
+    """
+    if BACKEND != "numba":
+        return
+    import sys
+
+    options.setdefault("cache", True)
+    module = sys.modules[module_name]
+    for name in names:
+        fn = getattr(module, name)
+        setattr(module, name, njit(**options)(fn))

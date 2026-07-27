@@ -86,10 +86,20 @@ Driving $\kappa$ to zero instead leaves no trace of the regularization in the co
 
 ## Warm-start caches {#sec-solver-warmstart}
 
-Two kinds of reuse keep repeated solves cheap.
+Several kinds of reuse keep repeated solves cheap.
 Within a solve, each continuation stage begins from the converged state of the previous stage, so the friction is removed by a sequence of easy corrections rather than a single hard solve.
-Across the reacting recovery, the equilibrium solve at each edge is warm-started from a cache of its previous composition and temperature, so the innermost thermodynamic iteration converges in a few steps rather than from a cold guess.
+Across the reacting recovery, each edge carries a small cache holding its last converged composition and temperature and, alongside them, the density its kinetic-energy root settled at — one such density per closure leg, since a marker-gated edge solves the frozen and the burnt leg separately and they sit at very different densities.
+The equilibrium iteration seeds from the first pair, and the outer density root opens its bracket around the second instead of at the quiescent density; both then converge in a step or two rather than from a cold guess.
+The saving grows with the size of the product slate, because a cold equilibrium needs more Newton steps the more species it carries while a warm one still needs about one.
+
+The cache is allocated fresh for each residual, Jacobian or state-table pass, so nothing carries between iterates and every pass remains a pure function of the state handed to it.
+The reuse is entirely *within* a pass: one edge's recovery evaluates its closure repeatedly inside the kinetic-energy root, and each of those evaluations seeds from the one before.
+
 Because a warm start only supplies an initial iterate and never enters a residual, it changes the *cost* of a solve but not its *result* — the converged state is invariant to the warm start, a property checked directly so that the caches can never silently perturb the answer.
+The density seed carries one extra condition.
+Its bracket is widened around the cached value only within a bounded neighborhood; beyond that the quiescent bracket is used instead, because it starts below every root and walks up, and so reliably selects the physical branch where a distant seed could otherwise straddle the dense supersonic root at high flux (see [the subsonic-scope backstop](#sec-solver-subsonic)).
+
+A converged solution recovers its edge-state table once and keeps it, so reading fields off a result does not re-run the network's chemistry per access.
 
 ## The subsonic-scope backstop {#sec-solver-subsonic}
 

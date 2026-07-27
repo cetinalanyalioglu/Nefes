@@ -26,6 +26,10 @@ The assembly captures this sparsity pattern once, from the network connectivity,
 Because the pattern is fixed and the fill is exact, the Jacobian is assembled without any hand-derived derivative and without any wasted evaluation of structurally-zero entries.
 This is the point at which the *exact derivatives* and *kernels over objects* principles meet the sparsity of a network: one seeded sweep per column group yields the exact sparse Jacobian.
 
+Two economies follow from the structure of the sweep and cost nothing in exactness.
+All of an edge's columns share the same unseeded state, so it is recovered once for the edge and restored by copy after each column rather than solved again — which on a reacting network halves the closure solves the assembly performs.
+And a node's upwind donor value is shared by every edge meeting there, so it is evaluated once per column and reused, rather than recomputed for each incident edge in turn; the difference is linear against quadratic in how many edges a node carries.
+
 ## Acoustic stamps as a low-rank layer {#sec-assembly-stamps}
 
 The same assembled Jacobian is the base of the acoustic operator, and the unsteady physics is layered onto it rather than re-derived (see [the perturbation network](../theory/perturbation-network.md)).

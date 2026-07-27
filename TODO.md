@@ -30,6 +30,8 @@
 ## Issues
 
 - [ ] Solving for mean flow on a 10000+ nodes case is remarkably fast, but doing a respons analysis to compute tranfer matrices takes too long. We should check whether we could improve this without going crazy lengths.
+- [ ] `enrich_caloric` complex-steps `thermo_state` twice per reacting edge with no warm start, so each is a cold equilibrium (about thirty Newton steps at a 49-species slate against one warm). Give `thermo_state` an optional cache, as `eq_kernel_state_from_Z_warm` already has, and pass the table's cache through. Worth roughly the remaining caloric cost of a state-table recovery; measure with `benchmarks/reacting_hot_path.py`.
+- [ ] The equilibrium element-balance block could also exploit the sparsity of the element matrix (compacting `Af` by species). Measured at 1.21x on one solve at six elements but 0.94x at three, where the compaction costs more than the products it skips; revisit if element counts above six become common.
 - [ ] Type hinting is pretty much missing from the entire codebase, and we'd prefer good type hinting to be present.
 - [ ] The LaTeX rendering, especially inline rendering in Quarto docs still has a large font size, we need to reduce this a bit.
 - [ ] In notebooks, we seem to have too many imports from our package, looking a bit intimidating. It is too much for the user, and perhaps some functionality could be offered as class methods? We should discuss.

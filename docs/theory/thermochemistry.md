@@ -17,6 +17,11 @@ Concretely the work is split between two roles, and keeping the split clean is w
 The thermochemistry proper owns the species data — NASA-style polynomials [@mcbride_2002] — and the chemical-equilibrium solve, and it is entirely independent of the network: its inputs and outputs are purely thermodynamic (composition, enthalpy, pressure, and derived properties), with no notion of an edge or an element.
 The network side is a thin adapter that forms the thermodynamic point from an edge's carried variables, calls that engine, and packs the result into the edge-state table the assembly consumes.
 The equilibrium solve uses an element-potential (CEA-style) Gibbs minimization [@gordon_mcbride_1994], formulated to be branch-free so that the complex-step derivative propagates through it natively (see [complex-step](../design/complex-step.qmd#sec-cs-analyticity)).
+Each Newton step of that minimization forms and solves a reduced system whose size is set by the number of chemical *elements* rather than the number of species — four to ten rows for the mixtures of practical interest.
+Two properties of that system are used when it is built and solved.
+Its element-element block is symmetric, and its border columns are the total-mole and energy rows transposed, so only half of the block and one copy of the border are formed.
+And at that size a dense factorization written for the purpose costs less than reaching a library solver, so the system is factored directly; where a matrix carries more than one right-hand side, as the sound-speed sensitivity does, the single factorization serves them all.
+The factorization pivots on the real part of a candidate rather than its magnitude, which keeps the pivot sequence independent of any imaginary seed and so leaves the complex step through it exact.
 
 ## Absolute enthalpy and the source-free energy balance {#sec-thermo-absolute-enthalpy}
 
@@ -103,6 +108,10 @@ $$
 
 where $m = \dot m/A$ is the mass flux density and $\varrho_{\text{eq}}$ is the equilibrium density at the given composition, static enthalpy, and pressure.
 Solving this outer root returns the *exact* static state rather than the $\mathcal{O}(M^2)$ approximation $h \approx h_t$, and its derivatives are spliced by the implicit function theorem in exactly the manner of the perfect-gas recovery, so the complex-step Jacobian remains exact (tests: `test_ke_burnt_static_matches_oracle`, `test_ke_complex_step_matches_fd_warm_cache`, `test_ke_frozen_leg_self_consistent`).
+
+Every evaluation of the residual above is a full equilibrium solve, so the cost of the recovery is set by how many of them the root takes, and that in turn by where its bracket starts.
+Opened at the quiescent density it takes of order ten; opened around the density the same leg converged to a moment earlier — the next Newton iterate, or a complex-step column whose real part has not moved — it takes one or two (see [the solver's warm-start caches](../design/solver.md#sec-solver-warmstart)).
+The residual is strictly increasing on the subsonic branch, so the root is unique there and the seed changes only the path to it, never the answer (test: `test_kinetic_energy_root_is_invariant_to_the_density_seed`).
 
 ## Condensed-phase products {#sec-thermo-condensed-phase}
 

@@ -313,16 +313,20 @@ def equilibrate_hp(coeffs, Tint, Af, b0, h_target, p, p_ref, T_init, ng, nj, Mou
                 sum_nh_cond += nj[jc] * hRT[jc]
                 ccoef += nj[jc] * cpR[jc]
 
-        # element-balance rows (gas coefficients; condensed columns; total-abundance rhs)
+        # Element-balance rows (gas coefficients; condensed columns; total-abundance rhs).
+        # The element-element block sum_j Af[i,j] Af[k,j] nj[j] is symmetric, so only its upper
+        # triangle is formed and mirrored; and the two border columns are exactly the total-mole
+        # and energy rows transposed, so those are copied rather than summed a second time.
         for i in range(Ne):
             bi = 0.0
             bih = 0.0
             rj = 0.0
-            for k in range(Ne):
+            for k in range(i, Ne):
                 s = 0.0
                 for j in range(ng):
                     s += Af[i, j] * Af[k, j] * nj[j]
                 M[i, k] = s
+                M[k, i] = s
             for j in range(ng):
                 aij_nj = Af[i, j] * nj[j]
                 bi += aij_nj
@@ -330,6 +334,8 @@ def equilibrate_hp(coeffs, Tint, Af, b0, h_target, p, p_ref, T_init, ng, nj, Mou
                 rj += aij_nj * fj[j]
             M[i, Ne] = bi
             M[i, Ne + 1] = bih
+            M[Ne, i] = bi
+            M[Ne + 1, i] = bih
             b_cond = 0.0
             for c in range(Nc):
                 if included[c]:
@@ -338,15 +344,6 @@ def equilibrate_hp(coeffs, Tint, Af, b0, h_target, p, p_ref, T_init, ng, nj, Mou
                     b_cond += a_ic * nj[ng + c]
             rhs[i] = b0[i] - (bi + b_cond) + rj
 
-        # total-mole row (gas only)
-        for k in range(Ne):
-            bk = 0.0
-            bkh = 0.0
-            for j in range(ng):
-                bk += Af[k, j] * nj[j]
-                bkh += Af[k, j] * nj[j] * hRT[j]
-            M[Ne, k] = bk
-            M[Ne + 1, k] = bkh
         M[Ne, Ne] = sum_n - ntot
         M[Ne, Ne + 1] = sum_nh
         rhs[Ne] = ntot - sum_n + sum_nf
@@ -710,20 +707,23 @@ def equilibrate_tp(coeffs, Tint, Af, b0, T, p, p_ref, ng, nj):
             sum_n += nj[j]
             sum_nf += nj[j] * fj[j]
 
-        # element-balance rows (gas coefficients; condensed columns; total-abundance rhs)
+        # Element-balance rows, built as in equilibrate_hp: the symmetric element-element
+        # block from its upper triangle, the total-mole row as the transpose of its column.
         for i in range(Ne):
             bi = 0.0
             rj = 0.0
-            for k in range(Ne):
+            for k in range(i, Ne):
                 s = 0.0
                 for j in range(ng):
                     s += Af[i, j] * Af[k, j] * nj[j]
                 M[i, k] = s
+                M[k, i] = s
             for j in range(ng):
                 aij_nj = Af[i, j] * nj[j]
                 bi += aij_nj
                 rj += aij_nj * fj[j]
             M[i, Ne] = bi
+            M[Ne, i] = bi
             b_cond = 0.0
             for c in range(Nc):
                 if included[c]:
@@ -732,12 +732,6 @@ def equilibrate_tp(coeffs, Tint, Af, b0, T, p, p_ref, ng, nj):
                     b_cond += a_ic * nj[ng + c]
             rhs[i] = b0[i] - (bi + b_cond) + rj
 
-        # total-mole row (gas only)
-        for k in range(Ne):
-            bk = 0.0
-            for j in range(ng):
-                bk += Af[k, j] * nj[j]
-            M[Ne, k] = bk
         M[Ne, Ne] = sum_n - ntot
         rhs[Ne] = ntot - sum_n + sum_nf
 
@@ -857,12 +851,14 @@ def equilibrium_sound_speed(coeffs, Tint, Af, nj, ntot, T, p, ng):
     rhsT = np.zeros(dim, dtype=dt)
     rhsP = np.zeros(dim, dtype=dt)
 
+    # The element-element block is symmetric, so only its upper triangle is formed.
     for i in range(Ne):
-        for k in range(Ne):
+        for k in range(i, Ne):
             s = nj[0] * 0.0
             for j in range(ng):
                 s += Af[i, j] * Af[k, j] * nj[j]
             Msens[i, k] = s
+            Msens[k, i] = s
         bi = nj[0] * 0.0
         bih = nj[0] * 0.0
         for j in range(ng):

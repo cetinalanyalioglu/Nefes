@@ -29,6 +29,7 @@
 
 ## Issues
 
+- [ ] `NyquistResponse.n_unstable_passive` counts the poles of the AAA fit, so when that fit reports "failed to converge" the tally is not a reproducible number: on `examples/combustion/rql_combustor.ipynb` it moved 33 -> 39 under a change that left the encirclement count, the stability margin and the verdict byte-identical. Either suppress the count when the fit did not converge, or report it with the fit residual beside it, so a reader is not handed a precise-looking figure the fit cannot support.
 - [ ] `states_table` is recovered six times per `perturbation_response` from the same `(prob, x_bar)` -- 43% of a 60-frequency sweep on a 98-edge reacting network, though a fixed cost per sweep rather than per frequency, so it amortizes on long ones. Carry `est` on `AcousticBlocks` and read it from there at the `stamps` / `operator` / `forced` / `eigenmodes` call sites.
 - [ ] The equilibrium element-balance block could also exploit the sparsity of the element matrix (compacting `Af` by species). Measured at 1.21x on one solve at six elements but 0.94x at three, where the compaction costs more than the products it skips; revisit if element counts above six become common.
 - [ ] Type hinting is pretty much missing from the entire codebase, and we'd prefer good type hinting to be present.

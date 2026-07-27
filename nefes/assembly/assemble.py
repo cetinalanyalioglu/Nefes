@@ -141,6 +141,11 @@ def jacobian_fill(
     est = np.zeros((NS_EST, E), dtype=np.complex128)
     recover_all(edge_model, tf, ti, xc, area, n_elem, marker_row, est, nj_cache)
     Rc = np.zeros(n_eq, dtype=np.complex128)
+    # Per-node donor values for the current column, and the column each was last filled in
+    # (no column is -1, so the first pass always fills).
+    N_nodes = node_rid.shape[0]
+    donor_val = np.zeros((N_nodes, n_scalars), dtype=np.complex128)
+    donor_col = np.full(N_nodes, -1, dtype=np.int64)
 
     # one complex-step column per (edge e, band-1 unknown v): seed x[v, e] += i*H,
     # re-recover only edge e, then read Im/H off just the rows that edge feeds.
@@ -208,43 +213,37 @@ def jacobian_fill(
                     Jdata[_find_slot(c, r, indptr, indices)] = Rc[r].imag / H
 
             # (b) transport rows of every edge incident to nt or nh (donor coupling),
-            #     one set per advected scalar s
+            #     one set per advected scalar s.  A node's donor value is shared by all of
+            #     its incident edges, and every edge here shares an endpoint with nt or nh,
+            #     so each (node, scalar) is evaluated once per column and stamped with the
+            #     column index instead of being recomputed for every edge that reads it.
             mdot_e = est[ES_MDOT]
             for nd in (nt, nh):
                 for k in range(row_ptr[nd], row_ptr[nd + 1]):
                     e2 = col_edge[k]
                     theta = smooth_step(est[ES_MDOT, e2], eps)
+                    n_t = tail_node[e2]
+                    n_h = head_node[e2]
+                    for nn in (n_t, n_h):
+                        if donor_col[nn] != c:
+                            for s in range(n_scalars):
+                                donor_val[nn, s] = node_donor(
+                                    nn,
+                                    node_rid[nn],
+                                    s,
+                                    marker_s,
+                                    row_ptr,
+                                    col_edge,
+                                    orient,
+                                    npar_f,
+                                    npar_fptr,
+                                    eps,
+                                    mdot_e,
+                                    xc[2 + s],
+                                )
+                            donor_col[nn] = c
                     for s in range(n_scalars):
-                        phi_e = xc[2 + s]
-                        d_t = node_donor(
-                            tail_node[e2],
-                            node_rid[tail_node[e2]],
-                            s,
-                            marker_s,
-                            row_ptr,
-                            col_edge,
-                            orient,
-                            npar_f,
-                            npar_fptr,
-                            eps,
-                            mdot_e,
-                            phi_e,
-                        )
-                        d_h = node_donor(
-                            head_node[e2],
-                            node_rid[head_node[e2]],
-                            s,
-                            marker_s,
-                            row_ptr,
-                            col_edge,
-                            orient,
-                            npar_f,
-                            npar_fptr,
-                            eps,
-                            mdot_e,
-                            phi_e,
-                        )
-                        val = phi_e[e2] - (theta * d_t + (1.0 - theta) * d_h)
+                        val = xc[2 + s, e2] - (theta * donor_val[n_t, s] + (1.0 - theta) * donor_val[n_h, s])
                         Jdata[_find_slot(c, transport_row0 + s * E + e2, indptr, indices)] = val.imag / H
 
             # restore: drop the seed and put back the unseeded state taken above.  The

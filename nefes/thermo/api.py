@@ -15,9 +15,14 @@ derivatives) are formed downstream from the recovered state in
 :mod:`nefes.assembly.recover`, not here.
 """
 
-from .._backend import njit
+import cython
+
+from .._backend import jit_kernels
 from .edge_state import eq_frozen_state, eq_kernel_state, eq_kernel_state_warm, eq_total_pressure
 from .perfect_gas import pg_state, pg_total_pressure, pg_update
+
+if not cython.compiled:  # a compiled build cimports it instead
+    from ..assembly._prim import kzeros
 
 # --- model ids -------------------------------------------------------------
 PERFECT_GAS = 0  # The standard perfect gas model
@@ -39,7 +44,20 @@ W_OUT = 3
 N_THERMO_OUT = 4
 
 
-@njit(cache=True)
+def _packed(Z_el):
+    """``Z_el`` in the packed form the reacting legs read.
+
+    The composition reaches this boundary as a column of the solve state, whose entries are
+    a row apart, and every reacting leg walks it as a run.  The copy is one per call on a
+    vector as long as the element count, and no reacting path below reaches it twice.
+    """
+    n = Z_el.shape[0]
+    Z = kzeros(n, Z_el[0])
+    for i in range(n):
+        Z[i] = Z_el[i]
+    return Z
+
+
 def thermo_update(model_id, tf, ti, Z_el, h, p, mode, out):
     """Fill ``out`` with band-2 thermo fields for the selected model."""
     if model_id == PERFECT_GAS:
@@ -48,19 +66,17 @@ def thermo_update(model_id, tf, ti, Z_el, h, p, mode, out):
         raise ValueError("unknown thermo model_id")
 
 
-@njit(cache=True)
 def thermo_state(model_id, tf, ti, Z_el, h, p):
     """Return scalar ``(T, rho, c, W)`` from a thermodynamic point (hot path)."""
     if model_id == PERFECT_GAS:
         return pg_state(tf, h, p)
     if model_id == EQ_KERNEL:
-        return eq_kernel_state(tf, ti, Z_el, h, p)
+        return eq_kernel_state(tf, ti, _packed(Z_el), h, p)
     if model_id == EQ_FROZEN:
-        return eq_frozen_state(tf, ti, Z_el, h, p)
+        return eq_frozen_state(tf, ti, _packed(Z_el), h, p)
     raise ValueError("unknown thermo model_id")
 
 
-@njit(cache=True)
 def thermo_state_warm(model_id, tf, ti, Z_el, h, p, cache):
     """:func:`thermo_state`, seeding the equilibrium from a per-edge ``cache``.
 
@@ -77,13 +93,12 @@ def thermo_state_warm(model_id, tf, ti, Z_el, h, p, cache):
     if model_id == PERFECT_GAS:
         return pg_state(tf, h, p)
     if model_id == EQ_KERNEL:
-        return eq_kernel_state_warm(tf, ti, Z_el, h, p, cache)
+        return eq_kernel_state_warm(tf, ti, _packed(Z_el), h, p, cache)
     if model_id == EQ_FROZEN:
-        return eq_frozen_state(tf, ti, Z_el, h, p)
+        return eq_frozen_state(tf, ti, _packed(Z_el), h, p)
     raise ValueError("unknown thermo model_id")
 
 
-@njit(cache=True)
 def thermo_total_pressure(model_id, tf, M, p, T, c, W):
     """Return isentropic total pressure from static pressure and Mach number.
 
@@ -114,3 +129,10 @@ def thermo_total_pressure(model_id, tf, M, p, T, c, W):
         # variable-gamma isentropic relation from the (blended, for EQ_MARKER) band-2 fields
         return eq_total_pressure(M, p, T, c, W)
     raise ValueError("unknown thermo model_id")
+
+
+# See :func:`nefes._backend.jit_kernels`.
+jit_kernels(
+    __name__,
+    ("_packed", "thermo_update", "thermo_state", "thermo_state_warm", "thermo_total_pressure"),
+)

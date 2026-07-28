@@ -136,3 +136,50 @@ def test_the_backends_agree_on_the_solution_and_the_iteration_count():
     for key in ("pg_state", "rx_state", "rx_T"):
         a, b = np.asarray(ref[key]), np.asarray(alt[key])
         assert np.allclose(a, b, rtol=1e-11, atol=1e-11), key
+
+
+def test_a_real_state_stays_real_through_every_reacting_entry_point():
+    """A real argument must never come back complex, on any backend.
+
+    The kernels are generic over real and complex, and the compiled build chooses which
+    form to run from the argument types.  Where a caller is not itself typed the choice can
+    fall to the complex form, and the residual then carries an imaginary part that is
+    physically meaningless -- and does not raise, because complex arithmetic goes on
+    working.  These are the reacting entry points the network reaches, each on real input.
+    """
+    from nefes.thermo import SpeciesDatabase
+    from nefes.thermo.edge_state import (
+        eq_frozen_state,
+        eq_frozen_state_ke,
+        eq_kernel_state,
+        eq_kernel_state_ke_warm,
+        eq_kernel_state_warm,
+        eq_marker_state,
+        eq_marker_state_ke_warm,
+        eq_marker_state_warm,
+        pack_equilibrium,
+    )
+
+    lib = SpeciesDatabase.default().select(["CH4", "O2", "N2", "CO2", "H2O", "CO", "H2", "OH", "O", "H"])
+    names = list(lib.species_names)
+    stream_Y = np.zeros((2, lib.n_species))
+    stream_Y[0, names.index("O2")] = 0.233
+    stream_Y[0, names.index("N2")] = 0.767
+    stream_Y[1, names.index("CH4")] = 1.0
+    tf, ti = pack_equilibrium(lib, stream_Y)
+
+    xi = np.array([0.945, 0.055])
+    h, p, mdot, ht, area = -1.0e5, 101325.0, 1.0, -1.0e5, 0.01
+    calls = (
+        (eq_frozen_state, (tf, ti, xi, h, p)),
+        (eq_kernel_state, (tf, ti, xi, h, p)),
+        (eq_marker_state, (tf, ti, xi, 0.5, h, p)),
+        (eq_kernel_state_warm, (tf, ti, xi, h, p, np.zeros(64))),
+        (eq_marker_state_warm, (tf, ti, xi, 0.5, h, p, np.zeros(64))),
+        (eq_frozen_state_ke, (tf, ti, xi, mdot, p, ht, area, np.zeros(64))),
+        (eq_kernel_state_ke_warm, (tf, ti, xi, mdot, p, ht, area, np.zeros(64))),
+        (eq_marker_state_ke_warm, (tf, ti, xi, 0.5, mdot, p, ht, area, np.zeros(64))),
+    )
+    for fn, args in calls:
+        for value in fn(*args):
+            assert not np.iscomplexobj(np.asarray(value)), f"{fn.__name__} returned a complex state"

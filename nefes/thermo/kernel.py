@@ -556,7 +556,7 @@ def _attach_equil_imag(T_r, nj_r, ntot_r, M, Af, coeffs, Tint, b0, h, p, ng):
     return T, nj, ntot
 
 
-if BACKEND == "numba":
+if not cython.compiled and BACKEND == "numba":
     # numba resolves the dtype dispatch of the base bodies at compile time instead,
     # so each specialization is branch-free and returns its own concrete type.
     from numba import types

@@ -43,12 +43,25 @@ number of equilibrium product species, ordered gas-then-condensed; ``Ng`` = the 
 so products ``Ng..Np-1`` are the condensed phases).
 """
 
+import cython
 import numpy as np
 
-from .._backend import BACKEND, njit
-from ..assembly.smooth import marker_gate
+from .._backend import BACKEND, jit_kernels
 from ..chem.composition import stream_pack_arrays
 from .kernel import RU, equil_state_cs, equilibrate_hp_cs, equilibrium_sound_speed, frozen_state_from_moles_cs
+
+if not cython.compiled:  # a compiled build cimports these instead
+    from ..assembly._prim import kreal, kview2, kview3, kzeros
+    from ..assembly.smooth import marker_gate
+
+    _GATE = marker_gate
+else:
+    # Compiled, ``marker_gate`` is a name the compiler resolves rather than a value, and it
+    # is generic: asked to pick a form for an argument whose type it cannot see, it picks the
+    # complex one, and a real state comes back complex.  The one caller that is ordinary
+    # Python therefore reaches the gate through the module, where the choice is made on the
+    # argument itself.  Every other caller is compiled and hands it a typed marker.
+    from ..assembly.smooth import marker_gate as _GATE
 
 _OFF_BLOCKS = 3  # p_ref, T_init, T_init_frozen precede the flat data blocks
 
@@ -140,7 +153,6 @@ def pack_equilibrium(lib, stream_Y, T_init=3000.0, T_init_frozen=300.0):
     return np.ascontiguousarray(tf), np.ascontiguousarray(ti)
 
 
-@njit(cache=True)
 def _product_blocks(tf, ti):
     """Slice the product subset ``(prod_coeffs, prod_Tint, prod_A, ew)`` from a bundle.
 
@@ -160,15 +172,14 @@ def _product_blocks(tf, ti):
     ew = tf[o_ew : o_ew + Ne]
     # product blocks are appended after Zfeed, Nfeed, feed_coeffs, feed_Tint
     o = o_ew + Ne + K * Ne + K * Nf + Nf * MI * 9 + Nf * MIm1
-    prod_A = tf[o : o + Ne * Np].reshape((Ne, Np))
+    prod_A = kview2(tf, o, Ne, Np)
     o += Ne * Np
-    prod_coeffs = tf[o : o + Np * MI * 9].reshape((Np, MI, 9))
+    prod_coeffs = kview3(tf, o, Np, MI, 9)
     o += Np * MI * 9
-    prod_Tint = tf[o : o + Np * MIm1].reshape((Np, MIm1))
+    prod_Tint = kview2(tf, o, Np, MIm1)
     return prod_coeffs, prod_Tint, prod_A, ew
 
 
-@njit(cache=True)
 def _feed_blocks(tf, ti):
     """Slice the feed subset ``(Nfeed, feed_coeffs, feed_Tint)`` from a bundle.
 
@@ -185,15 +196,14 @@ def _feed_blocks(tf, ti):
     K = ti[5]
     # feed blocks sit after the full coeffs/Tint/A/element-weight/Zfeed blocks
     o = _OFF_BLOCKS + Ns * MI * 9 + Ns * MIm1 + Ne * Ns + Ne + K * Ne
-    Nfeed = tf[o : o + K * Nf].reshape((K, Nf))
+    Nfeed = kview2(tf, o, K, Nf)
     o += K * Nf
-    feed_coeffs = tf[o : o + Nf * MI * 9].reshape((Nf, MI, 9))
+    feed_coeffs = kview3(tf, o, Nf, MI, 9)
     o += Nf * MI * 9
-    feed_Tint = tf[o : o + Nf * MIm1].reshape((Nf, MIm1))
+    feed_Tint = kview2(tf, o, Nf, MIm1)
     return Nfeed, feed_coeffs, feed_Tint
 
 
-@njit(cache=True)
 def eq_kernel_state_from_Z(tf, ti, Z_el, h, p):
     """HP-equilibrium state ``(T, rho, c_eq, W)`` for an explicit elemental ``Z_el``.
 
@@ -207,10 +217,11 @@ def eq_kernel_state_from_Z(tf, ti, Z_el, h, p):
     p_ref = tf[0]
     T_init = tf[1]
     coeffs, Tint, Af, ew = _product_blocks(tf, ti)
-    b0 = Z_el / ew
+    b0 = kzeros(Ne, Z_el[0])
     sb = 0.0
     for i in range(Ne):
-        sb += b0[i].real
+        b0[i] = Z_el[i] / ew[i]
+        sb += kreal(b0[i])
     nj_init = np.full(Np, sb / (2.0 * ng))  # gas products seeded uniformly
     for j in range(ng, Np):
         nj_init[j] = 0.0  # condensed products start absent (admitted by the phase test)
@@ -219,7 +230,6 @@ def eq_kernel_state_from_Z(tf, ti, Z_el, h, p):
     return T, rho, c, 1.0 / ntot
 
 
-@njit(cache=True)
 def eq_kernel_state_from_Z_warm(tf, ti, Z_el, h, p, cache):
     """HP-equilibrium state ``(T, rho, c_eq, W)``, warm-started from ``cache``.
 
@@ -240,12 +250,13 @@ def eq_kernel_state_from_Z_warm(tf, ti, Z_el, h, p, cache):
     p_ref = tf[0]
     T_init = tf[1]
     coeffs, Tint, Af, ew = _product_blocks(tf, ti)
-    b0 = Z_el / ew
+    b0 = kzeros(Ne, Z_el[0])
 
     # Default: gas products at the robust uniform guess, condensed products absent.
     sb = 0.0
     for i in range(Ne):
-        sb += b0[i].real
+        b0[i] = Z_el[i] / ew[i]
+        sb += kreal(b0[i])
     nj_init = np.full(Np, sb / (2.0 * ng))
     for j in range(ng, Np):
         nj_init[j] = 0.0
@@ -263,19 +274,17 @@ def eq_kernel_state_from_Z_warm(tf, ti, Z_el, h, p, cache):
     c = equilibrium_sound_speed(coeffs, Tint, Af, nj, ntot, T, p, ng)
     if has_cache:  # store the converged (real) composition + temperature for the next solve
         for j in range(Np):
-            cache[j] = nj[j].real
-        cache[Np] = T.real
+            cache[j] = kreal(nj[j])
+        cache[Np] = kreal(T)
     return T, rho, c, 1.0 / ntot
 
 
-@njit(cache=True)
 def eq_kernel_state_warm(tf, ti, xi, h, p, cache):
     """Warm-started :func:`eq_kernel_state`: maps ``xi`` to ``Z`` then seeds from ``cache``."""
     Z = _xi_to_Z(tf, ti, xi)
     return eq_kernel_state_from_Z_warm(tf, ti, Z, h, p, cache)
 
 
-@njit(cache=True)
 def _xi_to_Z(tf, ti, xi):
     """Elemental ``Z = xi @ Zfeed`` from the transported mixture fractions (linear)."""
     Ne = ti[0]
@@ -284,8 +293,8 @@ def _xi_to_Z(tf, ti, xi):
     MIm1 = ti[3]
     K = ti[5]
     o = _OFF_BLOCKS + Ns * MI * 9 + Ns * MIm1 + Ne * Ns + Ne  # skip coeffs, Tint, A, ew
-    Zfeed = tf[o : o + K * Ne].reshape((K, Ne))
-    Z = np.zeros(Ne, dtype=xi.dtype)
+    Zfeed = kview2(tf, o, K, Ne)
+    Z = kzeros(Ne, xi[0])
     for i in range(Ne):
         acc = xi[0] * 0.0
         for k in range(K):
@@ -294,7 +303,6 @@ def _xi_to_Z(tf, ti, xi):
     return Z
 
 
-@njit(cache=True)
 def eq_kernel_state(tf, ti, xi, h, p):
     """HP-equilibrium state ``(T, rho, c_eq, W)`` for transported mixture fractions ``xi``.
 
@@ -305,7 +313,6 @@ def eq_kernel_state(tf, ti, xi, h, p):
     return eq_kernel_state_from_Z(tf, ti, Z, h, p)
 
 
-@njit(cache=True)
 def eq_frozen_state(tf, ti, xi, h, p):
     """Frozen real-gas state ``(T, rho, c_frozen, W)`` of the unburnt mixture ``xi``.
 
@@ -317,7 +324,7 @@ def eq_frozen_state(tf, ti, xi, h, p):
     T_init_fr = tf[2]
     Nfeed, feed_coeffs, feed_Tint = _feed_blocks(tf, ti)
 
-    n_feed = np.zeros(Nf, dtype=xi.dtype)
+    n_feed = kzeros(Nf, xi[0])
     for f in range(Nf):
         acc = xi[0] * 0.0
         for k in range(K):
@@ -328,7 +335,6 @@ def eq_frozen_state(tf, ti, xi, h, p):
     return T, rho, c, 1.0 / ntot
 
 
-@njit(cache=True)
 def eq_marker_state(tf, ti, xi, marker, h, p):
     """Marker-gated blend of the frozen and equilibrium states ``(T, rho, c, W)``.
 
@@ -349,7 +355,6 @@ def eq_marker_state(tf, ti, xi, marker, h, p):
     return (1.0 - g) * Tf + g * Te, (1.0 - g) * rf + g * re, (1.0 - g) * cf + g * ce, (1.0 - g) * Wf + g * We
 
 
-@njit(cache=True)
 def eq_marker_state_warm(tf, ti, xi, marker, h, p, cache):
     """Warm-started :func:`eq_marker_state`: the equilibrium leg seeds from ``cache``.
 
@@ -365,7 +370,6 @@ def eq_marker_state_warm(tf, ti, xi, marker, h, p, cache):
     return (1.0 - g) * Tf + g * Te, (1.0 - g) * rf + g * re, (1.0 - g) * cf + g * ce, (1.0 - g) * Wf + g * We
 
 
-@njit(cache=True)
 def eq_total_pressure(M, p, T, c, W):
     """Isentropic total pressure for a variable-gamma gas (gamma = c^2 W / (R_u T))."""
     gamma = c * c * W / (RU * T)
@@ -382,7 +386,6 @@ def eq_total_pressure(M, p, T, c, W):
 # and hence its own ``u`` and ``h``.
 
 
-@njit(cache=True)
 def _ke_inner_state(frozen, tf, ti, xi, h, p, cache):
     """Static reacting state ``(T, rho, c, W)`` at ``(xi, h, p)`` for the selected leg."""
     if frozen == 0:
@@ -390,7 +393,6 @@ def _ke_inner_state(frozen, tf, ti, xi, h, p, cache):
     return eq_frozen_state(tf, ti, xi, h, p)
 
 
-@njit(cache=True)
 def _ke_secant(frozen, tf, ti, xi_r, k, p_r, ht_r, cache, a, fa, b, fb):
     """Density root of ``F`` from a straddling pair ``F(a) < 0 <= F(b)``.
 
@@ -417,7 +419,6 @@ def _ke_secant(frozen, tf, ti, xi_r, k, p_r, ht_r, cache, a, fa, b, fb):
     return rho
 
 
-@njit(cache=True)
 def _ke_root_real(frozen, tf, ti, xi_r, mdot_r, p_r, ht_r, area_r, cache):
     """Real static enthalpy ``h_s = h_t - 1/2 (mdot/(rho A))^2`` from the density root.
 
@@ -512,7 +513,6 @@ def _ke_root_real(frozen, tf, ti, xi_r, mdot_r, p_r, ht_r, area_r, cache):
     return ht_r - k / (rho * rho)
 
 
-@njit(cache=True)
 def _ke_state_complex(frozen, tf, ti, xi, mdot, p, ht, area, cache, h_s):
     """Static state at ``h_s`` carrying the root's imaginary response to every seed.
 
@@ -526,22 +526,31 @@ def _ke_state_complex(frozen, tf, ti, xi, mdot, p, ht, area, cache, h_s):
     Every backend calls this, so the mathematics of the splice exists once however the
     dtype dispatch around it is spelled.  All inputs but ``h_s`` may carry seeds.
     """
-    p_r = p.real
-    area_r = area.real
-    mdot_r = mdot.real
-    xr = xi.real.astype(np.complex128)  # composition with the seed stripped
+    p_r = kreal(p)
+    area_r = kreal(area)
+    mdot_r = kreal(mdot)
+    # Two complex copies of the composition: one carrying its seed, one with it stripped.
+    # Built rather than cast, since a typed buffer has no ``astype``.  The wanted dtype is
+    # named by a literal rather than taken from ``xi``, which reaches here real whenever the
+    # seed sits on one of the scalars.
+    n_xi = xi.shape[0]
+    xc = kzeros(n_xi, 0j)
+    xr = kzeros(n_xi, 0j)
+    for i in range(n_xi):
+        xc[i] = xi[i]
+        xr[i] = xc[i].real
     # d rho / d h at the converged point (complex step on the static enthalpy)
     eps = 1e-30
     inner_h = _ke_inner_state(frozen, tf, ti, xr, complex(h_s, eps), complex(p_r, 0.0), cache)[1]
     rho_h = inner_h.imag / eps
-    rho_r = inner_h.real
+    rho_r = kreal(inner_h)
     gp = (mdot_r * mdot_r / (rho_r * rho_r * rho_r * area_r * area_r)) * rho_h - 1.0
     # input-seed contribution to G at the fixed real root (rho carries the p / xi seeds)
-    rho0 = _ke_inner_state(frozen, tf, ti, xi.astype(np.complex128), complex(h_s, 0.0), p, cache)[1]
+    rho0 = _ke_inner_state(frozen, tf, ti, xc, complex(h_s, 0.0), p, cache)[1]
     u0 = mdot / (rho0 * area)
     g0 = ht - 0.5 * u0 * u0 - h_s
     im_hs = -g0.imag / gp
-    return _ke_inner_state(frozen, tf, ti, xi.astype(np.complex128), complex(h_s, im_hs), p, cache)
+    return _ke_inner_state(frozen, tf, ti, xc, complex(h_s, im_hs), p, cache)
 
 
 def _attach_ke_state(frozen, tf, ti, xi, mdot, p, ht, area, cache, h_s):
@@ -553,17 +562,17 @@ def _attach_ke_state(frozen, tf, ti, xi, mdot, p, ht, area, cache, h_s):
     *types*, never on the flow state, so the result stays complex-analytic.
     """
     if (
-        np.iscomplexobj(xi)
+        np.iscomplexobj(np.asarray(xi))
         or np.iscomplexobj(mdot)
         or np.iscomplexobj(p)
         or np.iscomplexobj(ht)
         or np.iscomplexobj(area)
     ):
-        return _ke_state_complex(frozen, tf, ti, xi, mdot, p, ht, area, cache, h_s)
-    return _ke_inner_state(frozen, tf, ti, xi, h_s, p, cache)
+        return _KE_SEEDED(frozen, tf, ti, xi, mdot, p, ht, area, cache, h_s)
+    return _KE_PLAIN(frozen, tf, ti, xi, h_s, p, cache)
 
 
-if BACKEND == "numba":
+if not cython.compiled and BACKEND == "numba":
     # numba resolves the dtype dispatch of the base bodies at compile time instead,
     # so each specialization is branch-free and returns its own concrete type.
     from numba import types
@@ -592,15 +601,18 @@ if BACKEND == "numba":
         return impl
 
 
-@njit(cache=True)
 def _ke_solve(frozen, tf, ti, xi, mdot, p, ht, area, cache):
     """KE-coupled reacting state ``(T, rho, c, W)``; dtype-generic, complex-step-safe."""
-    xi_r = xi.real.copy()
-    h_s = _ke_root_real(frozen, tf, ti, xi_r, mdot.real, p.real, ht.real, area.real, cache)
+    # The composition arrives as a column of the solve state, a row apart; everything
+    # below wants it contiguous, so it is made so once here rather than at each step.
+    xi = np.ascontiguousarray(xi)
+    xi_r = np.empty(xi.shape[0])
+    for i in range(xi.shape[0]):
+        xi_r[i] = kreal(xi[i])
+    h_s = _ke_root_real(frozen, tf, ti, xi_r, kreal(mdot), kreal(p), kreal(ht), kreal(area), cache)
     return _attach_ke_state(frozen, tf, ti, xi, mdot, p, ht, area, cache, h_s)
 
 
-@njit(cache=True)
 def eq_kernel_state_ke_warm(tf, ti, xi, mdot, p, ht, area, cache):
     """Burnt (HP-equilibrium) state with the kinetic-energy coupling ``h = h_t - u^2/2``.
 
@@ -610,7 +622,6 @@ def eq_kernel_state_ke_warm(tf, ti, xi, mdot, p, ht, area, cache):
     return _ke_solve(0, tf, ti, xi, mdot, p, ht, area, cache)
 
 
-@njit(cache=True)
 def eq_frozen_state_ke(tf, ti, xi, mdot, p, ht, area, cache):
     """Unburnt (frozen) state with the kinetic-energy coupling ``h = h_t - u^2/2``.
 
@@ -621,7 +632,6 @@ def eq_frozen_state_ke(tf, ti, xi, mdot, p, ht, area, cache):
     return _ke_solve(1, tf, ti, xi, mdot, p, ht, area, cache)
 
 
-@njit(cache=True)
 def eq_marker_state_ke_warm(tf, ti, xi, marker, mdot, p, ht, area, cache):
     """Marker-gated blend of the KE-coupled frozen and equilibrium states.
 
@@ -631,5 +641,45 @@ def eq_marker_state_ke_warm(tf, ti, xi, marker, mdot, p, ht, area, cache):
     """
     Tf, rf, cf, Wf = _ke_solve(1, tf, ti, xi, mdot, p, ht, area, cache)
     Te, re, ce, We = _ke_solve(0, tf, ti, xi, mdot, p, ht, area, cache)
-    g = marker_gate(marker, MARKER_GATE_WIDTH)
+    g = _GATE(marker, MARKER_GATE_WIDTH)
     return (1.0 - g) * Tf + g * Te, (1.0 - g) * rf + g * re, (1.0 - g) * cf + g * ce, (1.0 - g) * Wf + g * We
+
+
+# See :func:`nefes._backend.jit_kernels`.  ``_attach_ke_state`` is absent: it is the base
+# of a numba specialization, and decorating it would hide that registration.
+jit_kernels(
+    __name__,
+    (
+        "_product_blocks",
+        "_feed_blocks",
+        "eq_kernel_state_from_Z",
+        "eq_kernel_state_from_Z_warm",
+        "eq_kernel_state_warm",
+        "_xi_to_Z",
+        "eq_kernel_state",
+        "eq_frozen_state",
+        "eq_marker_state",
+        "eq_marker_state_warm",
+        "eq_total_pressure",
+        "_ke_inner_state",
+        "_ke_secant",
+        "_ke_root_real",
+        "_ke_state_complex",
+        "_ke_solve",
+        "eq_kernel_state_ke_warm",
+        "eq_frozen_state_ke",
+        "eq_marker_state_ke_warm",
+    ),
+)
+
+# ``_attach_ke_state`` picks between two kernels that take different argument types, which
+# no single call can express once the module is compiled.  Reaching them through these
+# names keeps that one call generic, and binding the names after the decoration above is
+# what makes them the compiled forms rather than the bodies.
+_KE_SEEDED = _ke_state_complex
+_KE_PLAIN = _ke_inner_state
+
+if cython.compiled:
+    # The gate width is a C constant when compiled, and a C constant cannot be read from
+    # outside the module.  Publishing it again keeps it importable, as it is elsewhere.
+    globals()["MARKER_GATE_WIDTH"] = MARKER_GATE_WIDTH

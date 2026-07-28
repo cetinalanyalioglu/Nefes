@@ -28,10 +28,11 @@ A kernel body is never written twice, and no kernel module is aware that more th
 
 ## Where a routine is written twice {#sec-backends-primitives}
 
-For one reason, and so far in two places: **numpy dispatches on the argument where C cannot**.
-`ksqrt` exists because C has no generic square root; `kreal` because the real part of a `double` is not spelled the same way as that of a `double complex`.
+For one reason, and so far in one place: **numpy dispatches on the argument where C cannot**.
+`ksqrt`, `kexp` and `klog` exist because C has no generic elementary functions; `kreal` because the real part of a `double` is not spelled the same way as that of a `double complex`; `kzeros` because the dtype of a new buffer cannot be chosen at run time in C.
+`kview2` and `kview3` are there for a related reason: reading a block of the packed thermochemistry bundle at its own shape is a reshape on an array and is impossible on a typed buffer, which has no such method — compiled, the view is built from the block's address instead.
 `_prim.py` holds the interpreted forms and `_prim.pxd` the compiled ones, each resolved per specialization.
-That pair is the entire per-backend surface of the design, and `exp` and `log` are expected to join it with the thermochemistry.
+That pair is the entire per-backend surface of the design.
 
 The dtype-dispatched complex-step splices looked like a third such place, and mostly are not.
 A splice that merely *adds* an imaginary response needs no test on its argument types at all: since $z - \Re(z)$ is $\mathrm{i}\,\Im(z)$ and is exactly zero for a real argument, one expression returns the bare real value on the residual path and the seeded value on the Jacobian path, at whatever dtype the arguments carry.
@@ -69,8 +70,9 @@ numba has its own allocator and reaches an array in tens of nanoseconds; the com
 For the smoothing and dense-solve kernels this does not arise -- they allocate nothing.
 For the element-potential equilibrium it decides the port: that solve takes about sixteen working arrays and converges in roughly two microseconds when warm, so allocation alone would come to more than the arithmetic and the compiled engine would land slower than the jitted one.
 
-The remedy is the same on every backend and helps numba too: the working arrays are handed in rather than made, once per solve instead of once per call.
-Until that is done the equilibrium engine stays uncompiled, and the coverage report says so.
+The remedy is the same on every backend and helps numba too: fewer, larger buffers, and eventually none at all.
+Consolidating the engine's working arrays took it from thirteen allocations per solve to four, which is what brought the compiled engine level with the jitted one and let it be compiled at all.
+The four that remain still cost about 0.7 µs of a 2.23 µs warm solve; handing them in from the caller would remove the rest, and is recorded as work still to do.
 
 ## Routes that do not work {#sec-backends-rejected}
 
@@ -101,6 +103,17 @@ Nothing in the solver notices, because every call site already passes the state-
 What does notice is a complex-step probe, which seeds one input at a time and leaves the others real.
 Those promote every argument before calling, with a zero imaginary part on the unseeded ones — precisely what numba was doing implicitly, so the derivative is unchanged and the probe reads the same on all three backends.
 
+## Where a generic call has to be told which form to run {#sec-backends-untyped}
+
+The choice above is made at the call, from the argument types the compiler can see — and there is one place where it can see none.
+A handful of routines in a compiled module are deliberately left untyped, because they choose between kernels of different argument types and no single declaration can express that.
+Their arguments are therefore plain Python objects, and a generic call made from one of them has nothing to choose from: the compiler picks the complex form, and a real state comes back complex.
+Nothing raises, because complex arithmetic goes on working; the residual simply carries an imaginary part that means nothing.
+
+Where such a call must stay generic it is made through a module-level name instead — a Python call, which chooses on the value rather than the declaration.
+That costs about a microsecond and is paid once per edge recovery, against a recovery that is already several.
+`test_a_real_state_stays_real_through_every_reacting_entry_point` walks the reacting entry points on real input and holds the property directly, since this is the one failure here that produces an answer rather than an error.
+
 ## Selecting and building {#sec-backends-building}
 
 `NEFES_BACKEND` selects the backend and `nefes.backend()` reports it; naming one that is not installed is an error rather than a silent downgrade, so a run never quietly loses the speed it asked for.
@@ -128,14 +141,13 @@ So a module can be compiled once every kernel it calls has been, and not before 
 | done | `assembly.smooth`, `assembly.dense` | the primitives |
 | done | `thermo.perfect_gas` | the primitives |
 | done | `assembly.closure` | `thermo.perfect_gas` |
-| next | `thermo.kernel` | `assembly.dense`, the primitives |
-| | `thermo.edge_state` | `thermo.kernel`, `assembly.smooth` |
-| | `thermo.api` | `thermo.edge_state`, `thermo.perfect_gas` |
+| done | `thermo.kernel` | `assembly.dense`, the primitives |
+| done | `thermo.edge_state` | `thermo.kernel`, `assembly.smooth` |
+| next | `thermo.api` | `thermo.edge_state`, `thermo.perfect_gas` |
 | | `assembly.recover` | `thermo.api`, `assembly.closure` |
 | | `elements.kernels` | `assembly.smooth` |
 | | `assembly.assemble` | `assembly.recover`, `elements.kernels` |
 
-Every remaining module is therefore gated on the equilibrium engine, and the engine is gated on its working arrays (see above).
 Compiling one out of turn does not merely lose speed; it stops the call working at all.
 
 ## Knowing what is compiled {#sec-backends-coverage}

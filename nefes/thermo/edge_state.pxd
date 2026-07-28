@@ -1,0 +1,121 @@
+# cython: language_level=3
+#
+# Types for edge_state.py, read only by the ahead-of-time build.  The bodies stay plain
+# Python and are shared with the numba and interpreted backends.
+#
+# This module is the network's side of the thermochemistry: it unpacks the flat (tf, ti)
+# bundle, forms the thermodynamic point an edge is at, and calls the equilibrium engine.
+# The bundle is read-only and real, so `tf` and `ti` are declared as such throughout; the
+# state an edge carries is generic, and travels as `prim_t`.
+#
+# The kinetic-energy root is solved on real parts alone -- it brackets and bisects, which
+# no derivative survives -- so everything from `_ke_root_real` down is `double`.  The
+# imaginary part is attached afterwards by `_attach_ke_state`, declared at the foot.
+
+cimport cython
+
+from nefes.assembly._prim cimport kreal, kview2, kview3, kzeros, prim_t
+from nefes.assembly.smooth cimport marker_gate
+
+# ``cython.locals`` cannot spell a multi-word type, so the ones used here get names.
+ctypedef long long i64
+ctypedef double complex c128
+
+# Read as an argument to a generic kernel, so it must be a C constant.  Left a Python float
+# it would be the concrete argument the compiler picks the specialization from, and the
+# complex path would then be asked to narrow its state to a real.
+cdef double MARKER_GATE_WIDTH
+
+# Read inside a nogil kernel.  Imported from thermo.kernel, and re-exported by nobody, so
+# making it a C constant here is local.
+cdef double RU
+
+# --- unpacking the packed bundle --------------------------------------------------
+@cython.locals(Ne=Py_ssize_t, Ns=Py_ssize_t, MI=Py_ssize_t, MIm1=Py_ssize_t, Nf=Py_ssize_t,
+               K=Py_ssize_t, Np=Py_ssize_t, o_ew=Py_ssize_t, o=Py_ssize_t)
+cpdef tuple _product_blocks(double[::1] tf, i64[::1] ti)
+
+@cython.locals(Ne=Py_ssize_t, Ns=Py_ssize_t, MI=Py_ssize_t, MIm1=Py_ssize_t, Nf=Py_ssize_t,
+               K=Py_ssize_t, o=Py_ssize_t)
+cpdef tuple _feed_blocks(double[::1] tf, i64[::1] ti)
+
+@cython.locals(i=Py_ssize_t, Ne=Py_ssize_t, Ns=Py_ssize_t, MI=Py_ssize_t, MIm1=Py_ssize_t,
+               K=Py_ssize_t, o=Py_ssize_t, Z=prim_t[::1], k=Py_ssize_t, acc=prim_t)
+cpdef prim_t[::1] _xi_to_Z(double[::1] tf, i64[::1] ti, prim_t[::1] xi)
+
+# --- the burnt (equilibrium) leg --------------------------------------------------
+@cython.locals(i=Py_ssize_t, j=Py_ssize_t, Ne=Py_ssize_t, Np=Py_ssize_t, ng=Py_ssize_t,
+               p_ref=double, T_init=double, b0=prim_t[::1], sb=double, nj_init=double[::1],
+               T=prim_t, rho=prim_t, c=prim_t, ntot=prim_t)
+cpdef tuple eq_kernel_state_from_Z(double[::1] tf, i64[::1] ti, prim_t[::1] Z_el, prim_t h, prim_t p)
+
+@cython.locals(i=Py_ssize_t, j=Py_ssize_t, Ne=Py_ssize_t, Np=Py_ssize_t, ng=Py_ssize_t,
+               p_ref=double, T_init=double, b0=prim_t[::1], sb=double, nj_init=double[::1],
+               T_start=double, has_cache=bint, rho=prim_t, c=prim_t, T=prim_t, ntot=prim_t)
+cpdef tuple eq_kernel_state_from_Z_warm(double[::1] tf, i64[::1] ti, prim_t[::1] Z_el,
+                                        prim_t h, prim_t p, double[::1] cache)
+
+@cython.locals(Z=prim_t[::1])
+cpdef tuple eq_kernel_state_warm(double[::1] tf, i64[::1] ti, prim_t[::1] xi, prim_t h,
+                                 prim_t p, double[::1] cache)
+
+@cython.locals(Z=prim_t[::1])
+cpdef tuple eq_kernel_state(double[::1] tf, i64[::1] ti, prim_t[::1] xi, prim_t h, prim_t p)
+
+# --- the unburnt (frozen) leg -----------------------------------------------------
+@cython.locals(f=Py_ssize_t, Nf=Py_ssize_t, K=Py_ssize_t, T_init_fr=double,
+               n_feed=prim_t[::1], k=Py_ssize_t, acc=prim_t, T=prim_t, rho=prim_t,
+               c=prim_t, ntot=prim_t)
+cpdef tuple eq_frozen_state(double[::1] tf, i64[::1] ti, prim_t[::1] xi, prim_t h, prim_t p)
+
+# --- the marker-gated blend of the two --------------------------------------------
+# These and the two legs above take the composition contiguous.  Only the three
+# kinetic-energy entry points below accept it strided, as it arrives from the solve
+# state, and they make it contiguous once before anything else touches it.
+@cython.locals(g=prim_t, Tf=prim_t, rf=prim_t, cf=prim_t, Wf=prim_t,
+               Te=prim_t, re=prim_t, ce=prim_t, We=prim_t)
+cpdef tuple eq_marker_state(double[::1] tf, i64[::1] ti, prim_t[::1] xi, prim_t marker,
+                            prim_t h, prim_t p)
+
+@cython.locals(g=prim_t, Tf=prim_t, rf=prim_t, cf=prim_t, Wf=prim_t,
+               Te=prim_t, re=prim_t, ce=prim_t, We=prim_t)
+cpdef tuple eq_marker_state_warm(double[::1] tf, i64[::1] ti, prim_t[::1] xi, prim_t marker,
+                                 prim_t h, prim_t p, double[::1] cache)
+
+@cython.locals(gamma=prim_t)
+cpdef prim_t eq_total_pressure(prim_t M, prim_t p, prim_t T, prim_t c, prim_t W) noexcept nogil
+
+# --- the kinetic-energy coupling --------------------------------------------------
+# Every compiled caller builds this vector itself, so it is contiguous; declaring it so
+# is also what lets the call specialize, since a contiguous-to-strided conversion and a
+# specialization cannot both be inferred at once.
+cpdef tuple _ke_inner_state(int frozen, double[::1] tf, i64[::1] ti, prim_t[::1] xi,
+                            prim_t h, prim_t p, double[::1] cache)
+
+@cython.locals(rho=double, h=double, f=double, rho_new=double)
+cpdef double _ke_secant(int frozen, double[::1] tf, i64[::1] ti, double[::1] xi_r, double k,
+                        double p_r, double ht_r, double[::1] cache, double a, double fa,
+                        double b, double fb)
+
+@cython.locals(flux=double, k=double, slot=Py_ssize_t, attempt=Py_ssize_t, rho_lo=double,
+               h=double, f_lo=double, rho_hi=double, fb=double, bracketed=bint, rho=double,
+               rho_seed=double, f_seed=double, step=double, b=double, a=double, fa=double)
+cpdef double _ke_root_real(int frozen, double[::1] tf, i64[::1] ti, double[::1] xi_r,
+                           double mdot_r, double p_r, double ht_r, double area_r,
+                           double[::1] cache)
+
+# Only ever reached with a seed in play, so it is declared complex outright rather than
+# generic.  The composition is the exception: it arrives real whenever the seed sits on one
+# of the scalars, so it is left untyped and copied into a complex buffer inside.
+@cython.locals(p_r=double, area_r=double, mdot_r=double, n_xi=Py_ssize_t, i=Py_ssize_t,
+               xc=c128[::1], xr=c128[::1], eps=double, inner_h=c128, rho_h=double,
+               rho_r=double, gp=double, rho0=c128, u0=c128, g0=c128, im_hs=double)
+cpdef tuple _ke_state_complex(int frozen, double[::1] tf, i64[::1] ti, object xi, c128 mdot,
+                              c128 p, c128 ht, c128 area, double[::1] cache, double h_s)
+
+# ``_ke_solve``, ``_attach_ke_state`` and the three entry points above it are deliberately
+# left undeclared, so they stay ordinary Python inside the compiled module.  The dispatcher
+# chooses between two kernels of different argument types, which no single declaration can
+# express, and the layer is reached once per edge recovery.  What it dispatches *to* is
+# compiled: the bracketing root, the secant and the closure evaluations are where a
+# recovery spends its time.

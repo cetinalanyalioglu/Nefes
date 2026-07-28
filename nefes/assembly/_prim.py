@@ -10,14 +10,15 @@ same names from ``_prim.pxd``, where each is a fused-type inline function resolv
 ``sqrt`` or ``csqrt`` at compile time.  That header and this module are the *only* place
 the two spellings exist; every kernel body above them is shared, and calls these by name.
 
-Public: :func:`ksqrt`, :func:`kexp`, :func:`klog`, :func:`kreal`.
+Public: :func:`ksqrt`, :func:`kexp`, :func:`klog`, :func:`kreal`, :func:`kzeros`,
+:func:`kview2`, :func:`kview3`.
 """
 
 import numpy as np
 
 from .._backend import jit_kernels
 
-__all__ = ["ksqrt", "kexp", "klog", "kreal"]
+__all__ = ["ksqrt", "kexp", "klog", "kreal", "kzeros", "kview2", "kview3"]
 
 
 def ksqrt(z):
@@ -87,6 +88,77 @@ def kreal(z):
     return z.real
 
 
+def kzeros(n, z):
+    """A zeroed buffer of length ``n``, at the dtype of ``z``.
+
+    Kernels that build a vector from the flow state need it to follow that state's dtype
+    -- real while a residual is evaluated, complex while a Jacobian column is seeded.
+    numpy can be told a dtype at run time and C cannot, so the compiled twin resolves the
+    two cases at compile time instead.
+
+    Parameters
+    ----------
+    n : int
+        Length.
+    z : float or complex
+        A value at the wanted dtype; its value is not used.
+
+    Returns
+    -------
+    ndarray
+        ``n`` zeros, real or complex to match ``z``.
+    """
+    return np.zeros(n) + z * 0.0
+
+
+def kview2(a, o, n0, n1):
+    """A two-dimensional view of ``n0 * n1`` entries of ``a``, starting at ``o``.
+
+    The packed thermochemistry bundle is one flat array of blocks, and the kernels read
+    each block at its own shape.  Reshaping is free on an array and impossible on a typed
+    buffer, so the compiled twin builds the view from the address instead.
+
+    Parameters
+    ----------
+    a : ndarray
+        The flat, contiguous array the block lies in.
+    o : int
+        Index of the block's first entry.
+    n0, n1 : int
+        The block's shape.  Both must be positive.
+
+    Returns
+    -------
+    ndarray
+        A ``(n0, n1)`` view, sharing ``a``'s memory.
+    """
+    return a[o : o + n0 * n1].reshape((n0, n1))
+
+
+def kview3(a, o, n0, n1, n2):
+    """A three-dimensional view of ``n0 * n1 * n2`` entries of ``a``, starting at ``o``.
+
+    Parameters
+    ----------
+    a : ndarray
+        The flat, contiguous array the block lies in.
+    o : int
+        Index of the block's first entry.
+    n0, n1, n2 : int
+        The block's shape.  All must be positive.
+
+    Returns
+    -------
+    ndarray
+        A ``(n0, n1, n2)`` view, sharing ``a``'s memory.
+
+    See also
+    --------
+    kview2 : the two-dimensional case.
+    """
+    return a[o : o + n0 * n1 * n2].reshape((n0, n1, n2))
+
+
 # Compiled with the kernels that call it, so a caller reaches a dispatcher rather than
 # an interpreted function (see :func:`nefes._backend.jit_kernels`).
-jit_kernels(__name__, ("ksqrt", "kexp", "klog", "kreal"))
+jit_kernels(__name__, ("ksqrt", "kexp", "klog", "kreal", "kzeros", "kview2", "kview3"))

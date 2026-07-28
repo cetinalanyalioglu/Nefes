@@ -1,6 +1,5 @@
 ## To implement
 
-- [ ] Browser wheel with the compiled kernels: `NEFES_BUILD_ACCEL=1 pyodide build` (needs emsdk), replacing the pure-Python wheel Nemo's console installs from `public/wheels`. The console runs the `python` backend until then, which is correct and some thirty times slower; nothing but the wheel file changes.
 - [ ] Proper estimation of friction coefficient for the pipe element, could be Moody charts or some other correlation.
 - [ ] Full-nozzle composite carrying both distinct area reductions of De Domenico Fig. 3 in one element: the sub-throat vena contracta (`A_min = Gamma*A_T <= A_T`, sets the effective throat / choke) *and* the recovery jet plane (`A_j = beta*A_2 >= A_T`). Existing `lossy_nozzle` has only `A_j`; `sudden_contraction` only a downstream-referenced vena contracta. Stage `A_1 ->isen-> A_T ->isen-> Gamma*A_T ->isen-> A_j ->Borda-> A_2` with `Gamma`, `beta` inputs (later geometry-derived, see `scratch/nozzle-shape-loss-prediction.md`).
 - [ ] Combined linear+quadratic (Forchheimer) flow resistance: `linear_resistance` alone only captures the viscous low-flow regime and undershoots real screens/dampers at higher mass flow, while `loss` (quadratic) alone loses all acoustic resistance at the quiescent (M->0) limit; add a combined element (`dpt = a*mdot + b*mdot*abs(mdot)`) or a composite chaining the two existing atoms so both regimes and the quiescent damping hold together.
@@ -29,6 +28,8 @@
 ## To test
 
 ## Issues
+
+- [ ] `save_case(net, path, solution=sol)` on a network with a composite writes a file the UI refuses the data of: `internal_edges` defaults to True, so the mean-flow and chemistry series cover the expanded edges while the model section carries the drawn ones, and a series that does not match the element count is rejected whole. `internal_edges=False` fixes the display side but drops the state `load_solution(method="deserialize")` returns unchecked. The format needs both: the drawn series under `data` for display, and the expanded state somewhere the UI does not read (a top-level `solverState`, say), with `_saved_state` splicing them back and saying so plainly when a UI re-save has dropped the second.
 
 - [ ] Compiled backend, scratch buffers: the port is complete and every backend agrees, but the compiled build is ~7x slower than numba on a reacting solve (864 ms vs 127 ms on the 48-edge combustor case) and the whole gap is allocation -- a reacting closure makes ~16 working arrays, tens of ns each under numba and several hundred through numpy from compiled code. The arithmetic is already equal (the allocation-free smoothing and dense-solve kernels match numba exactly). Fix: the caller owns the scratch. The per-edge cache already threads as far as `eq_kernel_state_from_Z_warm`; extend it through `equilibrate_hp_cs`, `equilibrate_hp`, `_equil_sens` and `equilibrium_sound_speed`, carrying the integer and boolean buffers alongside the float one. Helps numba too.
 

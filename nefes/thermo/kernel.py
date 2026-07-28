@@ -504,7 +504,9 @@ def _equil_sens(T_r, nj_r, ntot_r, M, Af, coeffs, Tint, b0_imag, h_imag, p_r, p_
     c[Ne + 1] = h_imag / (RU * T_r) + (sum_nh_gas / p_r) * p_imag
 
     dy = np.zeros(dim)
-    if not lu_solve_copy(M, c, np.zeros((dim, dim)), np.zeros(dim, dtype=np.int64), dy):
+    work = np.empty((dim, dim))
+    piv = np.zeros(dim, dtype=np.int64)
+    if not lu_solve_copy(M, c, work, piv, dy):
         raise np.linalg.LinAlgError("equilibrium sensitivity matrix is singular")
 
     dlnp = p_imag / p_r
@@ -527,9 +529,10 @@ def _attach_equil_imag(T_r, nj_r, ntot_r, M, Af, coeffs, Tint, b0, h, p, ng):
     Pure-Python base path (used if ever called outside numba); the ``@overload``
     below provides the compiled specializations.
     """
-    complex_in = np.iscomplexobj(b0) or isinstance(h, complex) or isinstance(p, complex)
+    complex_in = np.iscomplexobj(np.asarray(b0)) or isinstance(h, complex) or isinstance(p, complex)
     if not complex_in:
         return T_r, nj_r, ntot_r
+    nj_r = np.asarray(nj_r)
     b0_imag = np.imag(np.asarray(b0, dtype=np.complex128))
     dT, dnj, dntot = _equil_sens(
         T_r,
@@ -587,9 +590,10 @@ if BACKEND == "numba":
 def equilibrate_hp_cs(coeffs, Tint, Af, b0, h, p, p_ref, T_init, ng, nj_init):
     """Complex-step-capable HP equilibrium: real solve + IFT-spliced imaginary part.
 
-    For the complex path **all** of ``(b0, h, p, nj_init)`` must be complex128
-    (the consumer recovers a whole complex column), even where the imaginary part
-    is zero.  ``ng`` is the number of gaseous species (``ng..Ns-1`` are condensed).
+    On the complex path ``(b0, h, p)`` are complex128, even where the imaginary part is
+    zero, since the consumer recovers a whole complex column.  ``nj_init`` is a starting
+    guess only and stays real: the solve reads its real part either way.  ``ng`` is the
+    number of gaseous species (``ng..Ns-1`` are condensed).
     Returns ``(T, nj, ntot, flag, nit)``.
     """
     Ne = Af.shape[0]
@@ -604,7 +608,7 @@ def equilibrate_hp_cs(coeffs, Tint, Af, b0, h, p, p_ref, T_init, ng, nj_init):
     M = np.zeros((dim, dim))
     T_r, ntot_r, flag, nit = equilibrate_hp(coeffs, Tint, Af, b0r, kreal(h), kreal(p), p_ref, float(T_init), ng, nj, M)
     T, njc, ntot = _attach_equil_imag(T_r, nj, ntot_r, M, Af, coeffs, Tint, b0, h, p, ng)
-    return T, njc, ntot, flag, nit
+    return T, np.asarray(njc), ntot, flag, nit
 
 
 def equil_state_cs(coeffs, Tint, Af, b0, h, p, p_ref, T_init, ng, nj_init):
@@ -848,7 +852,9 @@ def equilibrium_sound_speed(coeffs, Tint, Af, nj, ntot, T, p, ng):
     """
     Ne = Af.shape[0]
     Ns = Af.shape[1]
-    dt = nj.dtype
+    # ``np.asarray`` first: a compiled build hands this a typed buffer, which carries no
+    # dtype of its own, and the call is a no-op on an array.
+    dt = np.asarray(nj).dtype
 
     cpR = np.empty(Ns, dtype=dt)
     hRT = np.empty(Ns, dtype=dt)
@@ -940,7 +946,12 @@ def equilibrium_sound_speed(coeffs, Tint, Af, nj, ntot, T, p, ng):
 # Frozen (non-reacting) real-gas state -- the unburnt side of a flame
 # ---------------------------------------------------------------------------
 def _frozen_T_real(coeffs, Tint, nj, h_target, T_init):
-    """Solve ``Σ n_j H_j(T) = h_target`` for ``T`` (real Newton, f'(T)=cp_mix)."""
+    """Solve ``Σ n_j H_j(T) = h_target`` for ``T``; return ``(T, cp_mix(T))``.
+
+    The mixture heat capacity is the derivative this Newton uses, so it is already to
+    hand; returning it saves the caller evaluating the polynomials a second time at the
+    converged temperature.
+    """
     T = T_init
     for _ in range(100):
         sum_ncp, sum_nh = _mix_cp_h(coeffs, Tint, nj, T)
@@ -951,7 +962,8 @@ def _frozen_T_real(coeffs, Tint, nj, h_target, T_init):
         T += dT
         if abs(dT) <= 1e-12 * T:
             break
-    return T
+    sum_ncp, _sum_nh = _mix_cp_h(coeffs, Tint, nj, T)  # at the converged T
+    return T, RU * sum_ncp
 
 
 def _attach_frozen_imag(T_r, cp_mix, iseed):
@@ -998,9 +1010,7 @@ def frozen_state_from_moles_cs(feed_coeffs, feed_Tint, n_feed, h, p, T_init):
     n_real = np.empty(n_feed.shape[0])
     for k in range(n_feed.shape[0]):
         n_real[k] = kreal(n_feed[k])
-    T_r = _frozen_T_real(feed_coeffs, feed_Tint, n_real, kreal(h), T_init)
-    sum_ncp_r, _ = _mix_cp_h(feed_coeffs, feed_Tint, n_real, T_r)
-    cp_mix_r = RU * sum_ncp_r
+    T_r, cp_mix_r = _frozen_T_real(feed_coeffs, feed_Tint, n_real, kreal(h), T_init)
     iseed = _frozen_comp_seed(feed_coeffs, feed_Tint, n_feed, h, T_r)
     T = _attach_frozen_imag(T_r, cp_mix_r, iseed)
 
@@ -1009,7 +1019,7 @@ def frozen_state_from_moles_cs(feed_coeffs, feed_Tint, n_feed, h, p, T_init):
         ntot += n_feed[f]
     R_mix = RU * ntot
     rho = p / (R_mix * T)
-    sum_ncp, _ = _mix_cp_h(feed_coeffs, feed_Tint, n_feed, T)
+    sum_ncp, _unused_c = _mix_cp_h(feed_coeffs, feed_Tint, n_feed, T)
     cp_c = RU * sum_ncp
     gamma = cp_c / (cp_c - R_mix)
     c = ksqrt(gamma * R_mix * T)

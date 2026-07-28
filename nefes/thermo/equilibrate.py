@@ -155,7 +155,8 @@ def equilibrate_HP(lib, Z_elem, h, p, T_guess=2000.0):
 
     if np.iscomplexobj(b0) or isinstance(h, complex) or isinstance(p, complex):
         b0 = np.asarray(b0, dtype=np.complex128)
-        nj_init = nj_init.astype(np.complex128)
+        # nj_init stays real: it is only a starting guess, and the solve reads its real
+        # part regardless -- the seed it carries is on (b0, h, p).
         h = complex(h)
         p = complex(p)
     else:

@@ -110,12 +110,16 @@ def test_blend_complex_step_matches_fd():
     tf, ti, xi, h = _bundle()
     p, b = 101325.0, 0.42
     d = 1e-6
+    # Every argument is promoted, with a zero imaginary part on the unseeded ones: that is
+    # what numba does implicitly when it unifies a mixed call, and the compiled kernels
+    # need it spelled out (see docs/design/compiled-backends.md).
+    xc = np.asarray(xi, dtype=complex)
     # d(rho)/d(marker): complex step vs central difference
-    cs = eq_marker_state(tf, ti, xi, b + 1j * 1e-30, h, p)[1].imag / 1e-30
+    cs = eq_marker_state(tf, ti, xc, complex(b, 1e-30), complex(h), complex(p))[1].imag / 1e-30
     fd = (eq_marker_state(tf, ti, xi, b + d, h, p)[1] - eq_marker_state(tf, ti, xi, b - d, h, p)[1]) / (2 * d)
     assert cs == pytest.approx(fd, rel=1e-5)
     # d(T)/d(h_t): the blended caloric coupling is complex-step-clean
     dh = 1.0
-    cs_h = eq_marker_state(tf, ti, xi, b, h + 1j * 1e-30, p)[0].imag / 1e-30
+    cs_h = eq_marker_state(tf, ti, xc, complex(b), complex(h, 1e-30), complex(p))[0].imag / 1e-30
     fd_h = (eq_marker_state(tf, ti, xi, b, h + dh, p)[0] - eq_marker_state(tf, ti, xi, b, h - dh, p)[0]) / (2 * dh)
     assert cs_h == pytest.approx(fd_h, rel=1e-5)

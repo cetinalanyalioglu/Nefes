@@ -36,5 +36,5 @@ cpdef tuple pg_state(double[::1] tf, prim_t h, prim_t p)
 cpdef prim_t pg_total_pressure(double[::1] tf, prim_t M, prim_t p) noexcept nogil
 
 @cython.locals(cp=double, R=double, T=prim_t, rho=prim_t, gamma=double, c=prim_t)
-cpdef void pg_update(double[::1] tf, long long[::1] ti, prim_t[::1] Z_el, prim_t h,
+cpdef void pg_update(double[::1] tf, long long[::1] ti, prim_t[:] Z_el, prim_t h,
                      prim_t p, int mode, prim_t[::1] out) noexcept nogil

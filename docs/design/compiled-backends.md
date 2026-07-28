@@ -83,6 +83,11 @@ A kernel layer is a web of calls between modules, and a call that crosses back i
 A test such as `if prim_t is double` written inside a body is invisible to numba, which type-infers the whole function including branches it will never take and fails on a name that means nothing to it.
 Keeping the bodies free of compiler names avoids this entirely.
 
+**Claiming contiguity that the caller does not have.**
+A declaration such as `prim_t[::1]` promises a contiguous buffer and is rejected at the boundary when one does not arrive.
+Several kernels take a composition vector that reaches them as a *column* of the two-dimensional solve state, whose entries are a row apart; those must be declared strided.
+numba accepts either without being told, so this is a class of mistake that only the compiled build finds — and it finds it loudly, at the call rather than in the answer.
+
 **Enabling fast-math.**
 `-ffast-math` implies flush-to-zero, which would erase the $10^{-30}$ imaginary part the complex-step Jacobian is carried in.
 It must never be added to these modules, however inviting the arithmetic looks.

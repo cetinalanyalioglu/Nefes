@@ -12,12 +12,15 @@ recover their static state directly through the equilibrium/frozen kernels
 adapter.
 """
 
-from .._backend import njit
+import cython
+
+from .._backend import jit_kernels
 from ..thermo.api import PERFECT_GAS
-from ..thermo.perfect_gas import pg_solve_density
+
+if not cython.compiled:  # a compiled build cimports the density root instead
+    from ..thermo.perfect_gas import pg_solve_density
 
 
-@njit(cache=True)
 def closure_solve(model_id, tf, ti, mdot, p, h_t, comp, area):
     """Return ``(rho, h)`` for a perfect-gas edge state.  Dtype-generic, complex-safe.
 
@@ -32,3 +35,7 @@ def closure_solve(model_id, tf, ti, mdot, p, h_t, comp, area):
         h = h_t - 0.5 * u * u
         return rho, h
     raise ValueError("closure_solve handles only the perfect gas; reacting edges recover via eq_*_state_ke_*")
+
+
+# See :func:`nefes._backend.jit_kernels`.
+jit_kernels(__name__, ("closure_solve",))

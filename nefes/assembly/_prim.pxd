@@ -85,3 +85,32 @@ cdef inline prim_t[:, :, ::1] kview3(prim_t[::1] a, Py_ssize_t o, Py_ssize_t n0,
                                      Py_ssize_t n1, Py_ssize_t n2):
     """A three-dimensional view of a block of ``a``, built from its address."""
     return <prim_t[:n0, :n1, :n2]> &a[o]
+
+
+cdef inline long long[::1] kviewi(double[::1] a, Py_ssize_t o, Py_ssize_t n):
+    """``n`` whole numbers read off the float region at ``a[o:]``.
+
+    A kernel handed its working space by its caller gets one buffer of one dtype and needs
+    several -- a pivot vector is whole numbers, a phase-present flag is a byte.  Reading
+    the same bytes at another type is what saves the caller from passing one array per
+    dtype; a whole number is the width of a float, so the region is ``n`` long.
+    """
+    return <long long[:n]> <long long*> &a[o]
+
+
+cdef inline unsigned char[::1] kviewb(double[::1] a, Py_ssize_t o, Py_ssize_t n):
+    """``n`` bytes read off the float region at ``a[o:]``: eight to a float."""
+    return <unsigned char[:n]> <unsigned char*> &a[o]
+
+
+cdef inline prim_t[::1] kscratch(double[::1] a, Py_ssize_t o, Py_ssize_t n, prim_t z):
+    """``n`` working values at ``z``'s type, read off the float region at ``a[o:]``.
+
+    A kernel carrying a complex-step seed works at the dtype of the state, and the caller
+    who owns its space has one buffer.  A complex value is two floats wide, so the region
+    to reserve is ``2 * n`` either way and the real case uses half of it.
+    """
+    if prim_t is double:
+        return <double[:n]> &a[o]
+    else:
+        return <double complex[:n]> <double complex*> &a[o]

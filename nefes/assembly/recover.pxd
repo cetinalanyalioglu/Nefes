@@ -19,6 +19,9 @@ cimport cython
 
 from nefes.assembly._prim cimport prim_t
 from nefes.assembly.closure cimport closure_solve
+# ``thermo_state_warm`` is deliberately not among these.  Its only callers here are in
+# ``enrich_caloric``, which runs once per converged solution rather than per residual and
+# is left uncompiled; a C declaration cannot be reached from a body with no types in it.
 from nefes.thermo.api cimport thermo_state, thermo_total_pressure
 
 # ``cython.locals`` cannot spell a multi-word type, so the one used here gets a name.

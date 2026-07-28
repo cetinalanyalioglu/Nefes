@@ -48,7 +48,15 @@ import numpy as np
 
 from .._backend import BACKEND, jit_kernels
 from ..chem.composition import stream_pack_arrays
-from .kernel import RU, equil_state_cs, equilibrate_hp_cs, equilibrium_sound_speed, frozen_state_from_moles_cs
+from .kernel import (
+    RU,
+    _cs_scratch_len,
+    equil_scratch_len,
+    equil_state_cs,
+    equilibrate_hp_cs,
+    equilibrium_sound_speed,
+    frozen_state_from_moles_cs,
+)
 
 if not cython.compiled:  # a compiled build cimports these instead
     from ..assembly._prim import kreal, kview2, kview3, kzeros
@@ -227,7 +235,11 @@ def eq_kernel_state_from_Z(tf, ti, Z_el, h, p):
         nj_init[j] = sb / (2.0 * ng)  # gas products seeded uniformly
     # condensed products start absent (admitted by the phase test), which is how they arrive
     # flag/nit are the solver's convergence diagnostics; unused on this path
-    T, rho, c, ntot, _flag, _nit = equil_state_cs(coeffs, Tint, Af, b0, h, p, p_ref, T_init, ng, nj_init)
+    # No caller-owned working space on this path: it is the stream-free entry point, called
+    # once rather than per edge per Newton step, so the allocations do not signify.  Spelled
+    # as an empty slice rather than an empty buffer, which is not a thing a compiled build
+    # can allocate.
+    T, rho, c, ntot, _flag, _nit = equil_state_cs(coeffs, Tint, Af, b0, h, p, p_ref, T_init, ng, nj_init, tf[0:0])
     return T, rho, c, 1.0 / ntot
 
 
@@ -269,10 +281,23 @@ def eq_kernel_state_from_Z_warm(tf, ti, Z_el, h, p, cache):
             if cache[j] > 0.0:
                 nj_init[j] = cache[j]  # exactly-zero (underflowed) species keep the uniform guess
 
+    # Working space for the solve, taken from the tail of the same cache: it is the
+    # caller's, allocated once for a whole assembly pass, so nothing below here reaches for
+    # an array of its own.  A cache too narrow to hold it (an older layout, or the
+    # perfect-gas placeholder) leaves each routine allocating exactly as it did.
+    cut = Np + 3
+    span = equil_scratch_len(Np, Ne, ng)
+    if cache.shape[0] >= cut + span:
+        cs_scr = cache[cut : cut + _cs_scratch_len(Np, Ne, ng)]
+        snd_scr = cache[cut + _cs_scratch_len(Np, Ne, ng) : cut + span]
+    else:
+        cs_scr = cache[0:0]
+        snd_scr = cache[0:0]
+
     # flag/nit are the solver's convergence diagnostics; unused on this path
-    T, nj, ntot, _flag, _nit = equilibrate_hp_cs(coeffs, Tint, Af, b0, h, p, p_ref, T_start, ng, nj_init)
+    T, nj, ntot, _flag, _nit = equilibrate_hp_cs(coeffs, Tint, Af, b0, h, p, p_ref, T_start, ng, nj_init, cs_scr)
     rho = p / (RU * ntot * T)
-    c = equilibrium_sound_speed(coeffs, Tint, Af, nj, ntot, T, p, ng)
+    c = equilibrium_sound_speed(coeffs, Tint, Af, nj, ntot, T, p, ng, snd_scr)
     if has_cache:  # store the converged (real) composition + temperature for the next solve
         for j in range(Np):
             cache[j] = kreal(nj[j])

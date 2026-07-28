@@ -72,7 +72,17 @@ For the element-potential equilibrium it decides the port: that solve takes abou
 
 The remedy is the same on every backend and helps numba too: fewer, larger buffers, and eventually none at all.
 Consolidating the engine's working arrays took it from thirteen allocations per solve to four, which is what brought the compiled engine level with the jitted one and let it be compiled at all.
-The four that remain still cost about 0.7 µs of a 2.23 µs warm solve; handing them in from the caller would remove the rest, and is recorded as work still to do.
+
+The last four are gone as well, and by the third route: the caller owns the space.
+An assembly pass already allocates a per-edge cache to warm-start the equilibrium from, so the engine's working space is reserved on the end of the same row and the whole solve allocates nothing.
+`equil_scratch_len` says how wide that is; each routine takes the region it needs and passes the rest to the routine below, and every one of them still allocates its own when handed a buffer too small — which is what leaves the public `equilibrate_HP` and the tests calling them unchanged.
+
+One buffer serves every dtype the solve wants.
+A pivot vector is whole numbers, a phase-present flag is a byte, and the sound speed works at the dtype of the state, so `kviewi`, `kviewb` and `kscratch` read those regions off the same floats; a complex value is two floats wide, so its region is reserved at twice the length and the real case uses half.
+Two places had to be cleared rather than merely written, and they are the two that read before writing: a condensed species is never given a correction of its own, so the damping factor reads zeros there, and the condensed rows of the sensitivity right-hand side are zero by construction.
+Handed a used buffer, both would otherwise read the last solve's numbers.
+
+On the reacting 42-edge combustor this took the compiled build from 765 ms to 571 ms per solve, against 127 ms under numba.
 
 ## Routes that do not work {#sec-backends-rejected}
 
@@ -121,22 +131,32 @@ That costs about a microsecond and is paid once per edge recovery, against a rec
 
 ## Where the compiled backend stands {#sec-backends-standing}
 
-A reacting mean-flow solve of the packaged 48-edge combustor case, whose Jacobian is two thirds of it:
+A reacting mean-flow solve of the packaged 42-edge combustor case, whose Jacobian is two thirds of it:
 
-| backend | solve | one edge recovery | one equilibrium closure |
+| backend | solve | residual (all real) | Jacobian (complex-stepped) |
 |---|---|---|---|
-| numba | 127 ms | 6.9 µs | 2.1 µs |
-| compiled | 752 ms | 61.3 µs | 12.0 µs |
-| plain Python | 24.8 s | 1257 µs | 334 µs |
+| numba | 126 ms | 1.68 ms | 6.72 ms |
+| compiled | 571 ms | 6.63 ms | 35.6 ms |
+| plain Python | 24.9 s | — | — |
 
-So the compiled backend is about thirty times the interpreted one and about six times slower than the jitted one, and the whole of that last gap is **allocation**.
-Where numba reaches an array in tens of nanoseconds a compiled kernel goes back through numpy and pays a few hundred, so what a reacting closure costs is set by how many arrays it makes rather than how large they are.
-The arithmetic between them is the same speed on both — the smoothing and dense-solve kernels, which allocate nothing, are bit-identical and equally fast.
+So the compiled backend is about forty times the interpreted one and about four and a half times slower than the jitted one.
+The arithmetic is not what separates them: the smoothing and dense-solve kernels, which allocate nothing, are bit-identical and equally fast.
+What separates them is everything around the arithmetic, and three things have been found there.
 
-The count is down from about twenty per closure to about eight, by each kernel taking one working buffer and cutting it into the pieces it needs instead of asking for each separately.
-That is worth a third off the equilibrium Newton solve on *both* compiled backends, and it is as far as a kernel can get on its own: the eight that remain are one per kernel.
-Removing them means the caller owning the scratch rather than the kernel, which is the work still to do.
-Until then `auto` prefers numba where numba is installed, which is every desktop session; the compiled backend is what a browser build has instead of nothing.
+**Allocation**, now removed: the equilibrium engine's working arrays are the caller's, per the section above, which took the solve from 765 ms to 571 ms.
+
+**Calls that left the compiled world**, also removed.
+A cross-module call resolves to a C function only where the calling module's declaration file `cimport`s it; without that it goes out through the module dictionary, boxing every memoryview on the way.
+Three of the four calls the innermost reacting path makes — into the equilibrium solve, the sound speed and the frozen leg — were doing exactly that, and each is made once per edge per Newton step per complex-step column.
+Declaring them is most of what the 765-to-571 was.
+The habit to keep: a cross-module call that is not `cimport`ed is a Python call, and nothing says so at build time.
+
+**The complex-step splice**, still outstanding.
+`_attach_equil_imag` chooses between returning a real state and a complex one, which no single declaration can express, so it is left untyped and runs with Python semantics: `np.asarray` and `np.iscomplexobj` on every solve, and on the complex path a per-species Python loop building the complex mole vector.
+That is about 2.5 µs per call against 47,000 calls in one solve of the case above — roughly 100 ms of the 571, and it is paid on the real path too.
+Removing it means expressing the splice as arithmetic rather than as a type test, the way `_attach_frozen_imag` already does: a primitive that carries a real part and an imaginary one and resolves at compile time to either.
+
+`auto` prefers numba where numba is installed, which is every desktop session; the compiled backend is what a browser build has instead of nothing.
 
 ## Selecting and building {#sec-backends-building}
 

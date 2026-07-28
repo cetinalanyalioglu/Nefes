@@ -20,6 +20,7 @@ import scipy.sparse as sp
 
 from .._backend import jit_kernels
 from ..thermo.api import PERFECT_GAS
+from ..thermo.kernel import equil_scratch_len
 from .recover import ES_MDOT, NS_EST
 
 if not cython.compiled:  # a compiled build cimports these instead
@@ -282,13 +283,20 @@ def _marker_s(prob):
 
 
 def _warm_cache(prob):
-    """Fresh per-edge reacting warm-start cache for one assembly pass.
+    """Fresh per-edge reacting warm-start cache and working space for one assembly pass.
 
-    Each row is ``Np + 3`` wide: ``Np`` product moles and the temperature seed the equilibrium
+    Each row opens ``Np + 3`` wide: ``Np`` product moles and the temperature seed the equilibrium
     composition, and the two slots after them seed the outer kinetic-energy density root, one
     per leg -- ``Np + 1`` for the equilibrium leg, ``Np + 2`` for the frozen one, since a
     marker-gated edge solves both at its own density.  Reacting models only; the perfect gas
     gets the no-op ``(E, 0)``.
+
+    After those comes the equilibrium engine's working space, one edge's worth per row.  An
+    equilibrium solve wants about a dozen working arrays and converges in microseconds, so
+    reaching for them costs more than the arithmetic once a network is solved thousands of
+    times -- and several times more again where the kernels are compiled ahead of time and an
+    array comes back through numpy rather than from numba's allocator.  Owning the space here
+    makes that cost one allocation per assembly pass instead.
 
     Both assembly passes reuse within themselves.  The Jacobian re-solves each edge's closure
     once per (variable, edge) complex-step column and seeds it from the freshly-recovered base
@@ -297,7 +305,10 @@ def _warm_cache(prob):
     array is allocated fresh per call either way -- no stale cross-iterate state to risk
     diverging the cold first solve.
     """
-    width = int(prob.ti[6]) + 3 if prob.model_id != PERFECT_GAS and np.size(prob.ti) > 6 else 0
+    if prob.model_id == PERFECT_GAS or np.size(prob.ti) <= 7:
+        return np.zeros((prob.n_edges, 0), dtype=np.float64)
+    Np = int(prob.ti[6])
+    width = Np + 3 + int(equil_scratch_len(Np, int(prob.ti[0]), int(prob.ti[7])))
     return np.zeros((prob.n_edges, width), dtype=np.float64)
 
 

@@ -42,7 +42,7 @@ from nefes.thermo.constants import R_UNIVERSAL as RU  # universal gas constant [
 from .._backend import BACKEND, jit_kernels
 
 if not cython.compiled:  # a compiled build cimports these instead
-    from ..assembly._prim import kexp, klog, kreal, ksqrt, kview2, kzeros
+    from ..assembly._prim import kexp, klog, kreal, kscratch, ksqrt, kview2, kviewb, kviewi, kzeros
     from ..assembly.dense import lu_factor, lu_solve, lu_solve_copy
 
 # Equilibrium-solver controls.
@@ -163,6 +163,78 @@ def _mix_cp_h(coeffs, Tint, nj, T):
 
 
 # ---------------------------------------------------------------------------
+# Working space, owned by the caller
+# ---------------------------------------------------------------------------
+# An equilibrium solve is a couple of microseconds warm and wants about a dozen working
+# arrays.  Reaching one costs tens of nanoseconds where the kernels are compiled at run
+# time and several hundred where they are compiled ahead of it, so on a network solved
+# thousands of times the arrays cost more than the arithmetic in them.  The remedy is to
+# take the space from the caller, who has one buffer to hand for the whole assembly pass;
+# the routines below each say how much of it they want, and read their whole and byte
+# regions off the same floats (see ``kviewi`` / ``kviewb`` / ``kscratch``).
+#
+# Every one of them still works when handed nothing: too small a buffer, or none, and it
+# allocates its own exactly as it always did.  That is what keeps the public entry points
+# and the tests calling them unchanged.
+
+
+def _hp_scratch_len(Ns, Ne, ng):
+    """Floats :func:`equilibrate_hp` wants: its vectors, its pivots, and its flags."""
+    dim = Ne + 2 + (Ns - ng)
+    return 5 * Ns + 2 * dim + dim * dim + dim + (((Ns - ng) + Ne + Ns + 7) // 8)
+
+
+def _sens_scratch_len(Ns, Ne, ng):
+    """Floats :func:`_equil_sens` wants."""
+    dim = Ne + 2 + (Ns - ng)
+    return 4 * Ns + 2 * dim + dim * dim + dim
+
+
+def _cs_scratch_len(Ns, Ne, ng):
+    """Floats :func:`equilibrate_hp_cs` wants, its two callees included."""
+    dim = Ne + 2 + (Ns - ng)
+    return Ns + Ne + dim * dim + _hp_scratch_len(Ns, Ne, ng) + _sens_scratch_len(Ns, Ne, ng)
+
+
+def _sound_scratch_len(Ns, Ne):
+    """Floats :func:`equilibrium_sound_speed` wants.
+
+    Its working values follow the dtype of the state, so the region is sized for the
+    complex case (two floats to a value) and the real case uses half of it.
+    """
+    dim = Ne + 1
+    return 2 * (3 * Ns + dim * dim + 4 * dim) + dim
+
+
+def equil_scratch_len(Ns, Ne, ng):
+    """Floats one whole equilibrium state costs its caller.
+
+    The width a caller reserves per solve so that nothing below it allocates: the
+    complex-step-capable solve and the sound speed that follows it.
+
+    Parameters
+    ----------
+    Ns : int
+        Product species, gaseous and condensed.
+    Ne : int
+        Elements.
+    ng : int
+        Gaseous species; ``Ns - ng`` are the condensed ones.
+
+    Returns
+    -------
+    int
+        Length of the float buffer to hand in.
+
+    Examples
+    --------
+    >>> equil_scratch_len(12, 3, 12) > 0
+    True
+    """
+    return _cs_scratch_len(Ns, Ne, ng) + _sound_scratch_len(Ns, Ne)
+
+
+# ---------------------------------------------------------------------------
 # Element-potential HP equilibrium (CEA, Gordon & McBride NASA RP-1311)
 # ---------------------------------------------------------------------------
 def _cea_lambda(nj, ntot, dln_nj, dln_n, dln_T):
@@ -191,7 +263,7 @@ def _cea_lambda(nj, ntot, dln_nj, dln_n, dln_T):
     return lam
 
 
-def equilibrate_hp(coeffs, Tint, Af, b0, h_target, p, p_ref, T_init, ng, nj, Mout):
+def equilibrate_hp(coeffs, Tint, Af, b0, h_target, p, p_ref, T_init, ng, nj, Mout, scr_in):
     """Solve HP equilibrium in place (gas + condensed); return ``(T, ntot, flag, nit)``.
 
     Species ``0..ng-1`` are gaseous; ``ng..Ns-1`` are pure condensed phases at unit activity
@@ -202,17 +274,23 @@ def equilibrate_hp(coeffs, Tint, Af, b0, h_target, p, p_ref, T_init, ng, nj, Mou
     ``(Ne+2+Nc)x(Ne+2+Nc)`` matrix for the IFT seed.  A condensed phase is included when it
     lowers the Gibbs energy (``g_c/RT < sum_i a_ic pi_i``) and dropped when its moles vanish;
     the phase set is decided on the real state, so the complex-step derivative stays exact.
+    ``scr_in`` is working space of at least :func:`_hp_scratch_len` floats; anything shorter
+    (an empty array included) is ignored and the space allocated here instead.
     """
     Ne = Af.shape[0]
     Ns = Af.shape[1]
     Nc = Ns - ng
     dim = Ne + 2 + Nc
 
-    # Working storage, taken in as few pieces as the shapes allow rather than one array
-    # each.  The solve converges in microseconds, so a dozen separate allocations is a
-    # real fraction of it -- and dearer still once these kernels are compiled ahead of
-    # time, where an array comes back through numpy rather than from numba's allocator.
-    scr = kzeros(5 * Ns + 2 * dim + dim * dim, 0.0)
+    # Working storage, in one piece and preferably the caller's.  The solve converges in
+    # microseconds, so a dozen separate allocations is a real fraction of it -- and dearer
+    # still once these kernels are compiled ahead of time, where an array comes back
+    # through numpy rather than from numba's allocator.
+    need = _hp_scratch_len(Ns, Ne, ng)
+    if scr_in.shape[0] >= need:
+        scr = scr_in
+    else:
+        scr = kzeros(need, 0.0)
     cpR = scr[0:Ns]
     hRT = scr[Ns : 2 * Ns]
     gRT = scr[2 * Ns : 3 * Ns]
@@ -221,8 +299,15 @@ def equilibrate_hp(coeffs, Tint, Af, b0, h_target, p, p_ref, T_init, ng, nj, Mou
     rhs = scr[5 * Ns : 5 * Ns + dim]  # zeroed per iteration below
     x = scr[5 * Ns + dim : 5 * Ns + 2 * dim]  # fully written by the reduced solve
 
-    flags = np.zeros(Nc + Ne + Ns, dtype=np.bool_)
-    included = flags[0:Nc]  # must start clear: no condensed phase is present yet
+    # A condensed species is never given a correction of its own -- it moves as a direct
+    # unknown -- and the damping factor reads the whole vector, so those entries have to be
+    # zero going in.  Handed a used buffer they are whatever the last solve left.
+    for j in range(ng, Ns):
+        dln_nj[j] = 0.0
+        fj[j] = 0.0
+
+    flags = kviewb(scr, 5 * Ns + 2 * dim + dim * dim + dim, Nc + Ne + Ns)
+    included = flags[0:Nc]  # written in full by the phase seeding below
     active_el = flags[Nc : Nc + Ne]  # both written in full by the compaction below
     active_sp = flags[Nc + Ne : Nc + Ne + Ns]
 
@@ -233,7 +318,7 @@ def equilibrate_hp(coeffs, Tint, Af, b0, h_target, p, p_ref, T_init, ng, nj, Mou
     # Receives a copy of M per solve and is never read before written, so it can share the
     # block above.
     Mlu = kview2(scr, 5 * Ns + 2 * dim, dim, dim)
-    piv = np.zeros(dim, dtype=np.int64)
+    piv = kviewi(scr, 5 * Ns + 2 * dim + dim * dim, dim)
 
     # Element / species compaction (CEA keep_el-keep_sp, located on the real abundance): an
     # element with zero gram-atoms carries no products, so its balance row is null -> singular.
@@ -475,7 +560,7 @@ def equilibrate_hp(coeffs, Tint, Af, b0, h_target, p, p_ref, T_init, ng, nj, Mou
 # ---------------------------------------------------------------------------
 # Complex-step seed via the implicit function theorem
 # ---------------------------------------------------------------------------
-def _equil_sens(T_r, nj_r, ntot_r, M, Af, coeffs, Tint, b0_imag, h_imag, p_r, p_imag, ng):
+def _equil_sens(T_r, nj_r, ntot_r, M, Af, coeffs, Tint, b0_imag, h_imag, p_r, p_imag, ng, scr_in):
     """Imaginary parts ``(dT, dnj[Ns], dntot)`` of the converged equilibrium state.
 
     ``M`` is the augmented ``(Ne+2+Nc)`` reduced matrix; the pressure terms involve gas
@@ -488,14 +573,23 @@ def _equil_sens(T_r, nj_r, ntot_r, M, Af, coeffs, Tint, b0_imag, h_imag, p_r, p_
     Nc = Ns - ng
     dim = Ne + 2 + Nc
 
-    # One working buffer, cut into the six vectors and the square copy this routine needs.
-    scr = kzeros(4 * Ns + 2 * dim + dim * dim, 0.0)
+    # One working buffer, cut into the six vectors and the square copy this routine needs,
+    # and preferably the caller's rather than one of its own.
+    need = _sens_scratch_len(Ns, Ne, ng)
+    if scr_in.shape[0] >= need:
+        scr = scr_in
+    else:
+        scr = kzeros(need, 0.0)
     cpR = scr[0:Ns]
     hRT = scr[Ns : 2 * Ns]
     gRT = scr[2 * Ns : 3 * Ns]
     species_thermo9(coeffs, Tint, T_r, cpR, hRT, gRT)
 
     c = scr[3 * Ns : 3 * Ns + dim]
+    # A condensed equilibrium row has no direct dependence on the state being stepped, so
+    # its right-hand side is zero -- which a used buffer will not be.
+    for r in range(Ne + 2, dim):
+        c[r] = 0.0
     sum_nh_gas = 0.0
     for j in range(ng):
         sum_nh_gas += nj_r[j] * hRT[j]
@@ -509,7 +603,7 @@ def _equil_sens(T_r, nj_r, ntot_r, M, Af, coeffs, Tint, b0_imag, h_imag, p_r, p_
 
     dy = scr[3 * Ns + dim : 3 * Ns + 2 * dim]
     work = kview2(scr, 3 * Ns + 2 * dim, dim, dim)
-    piv = np.zeros(dim, dtype=np.int64)
+    piv = kviewi(scr, 4 * Ns + 2 * dim + dim * dim, dim)
     if not lu_solve_copy(M, c, work, piv, dy):
         raise np.linalg.LinAlgError("equilibrium sensitivity matrix is singular")
 
@@ -527,7 +621,7 @@ def _equil_sens(T_r, nj_r, ntot_r, M, Af, coeffs, Tint, b0_imag, h_imag, p_r, p_
     return dT, dnj, dntot
 
 
-def _attach_equil_imag(T_r, nj_r, ntot_r, M, Af, coeffs, Tint, b0, h, p, ng):
+def _attach_equil_imag(T_r, nj_r, ntot_r, M, Af, coeffs, Tint, b0, h, p, ng, scr_in):
     """Return ``(T, nj, ntot)`` with IFT-spliced imaginary parts (dtype-dispatched).
 
     Pure-Python base path (used if ever called outside numba); the ``@overload``
@@ -551,6 +645,7 @@ def _attach_equil_imag(T_r, nj_r, ntot_r, M, Af, coeffs, Tint, b0, h, p, ng):
         float(np.real(p)),
         float(np.imag(p)),
         ng,
+        scr_in,
     )
     T = complex(T_r, dT)
     ntot = complex(ntot_r, dntot)
@@ -567,15 +662,15 @@ if not cython.compiled and BACKEND == "numba":
     from numba.extending import overload
 
     @overload(_attach_equil_imag, inline="always")
-    def _attach_equil_imag_ovl(T_r, nj_r, ntot_r, M, Af, coeffs, Tint, b0, h, p, ng):
+    def _attach_equil_imag_ovl(T_r, nj_r, ntot_r, M, Af, coeffs, Tint, b0, h, p, ng, scr_in):
         b0_complex = getattr(b0, "dtype", None) is not None and isinstance(b0.dtype, types.Complex)
         any_complex = b0_complex or isinstance(h, types.Complex) or isinstance(p, types.Complex)
 
         if any_complex:
 
-            def impl(T_r, nj_r, ntot_r, M, Af, coeffs, Tint, b0, h, p, ng):
+            def impl(T_r, nj_r, ntot_r, M, Af, coeffs, Tint, b0, h, p, ng, scr_in):
                 dT, dnj, dntot = _equil_sens(
-                    T_r, nj_r, ntot_r, M, Af, coeffs, Tint, b0.imag, h.imag, p.real, p.imag, ng
+                    T_r, nj_r, ntot_r, M, Af, coeffs, Tint, b0.imag, h.imag, p.real, p.imag, ng, scr_in
                 )
                 Ns = nj_r.shape[0]
                 nj = np.empty(Ns, dtype=np.complex128)
@@ -585,19 +680,21 @@ if not cython.compiled and BACKEND == "numba":
 
             return impl
 
-        def impl(T_r, nj_r, ntot_r, M, Af, coeffs, Tint, b0, h, p, ng):
+        def impl(T_r, nj_r, ntot_r, M, Af, coeffs, Tint, b0, h, p, ng, scr_in):
             return T_r, nj_r, ntot_r
 
         return impl
 
 
-def equilibrate_hp_cs(coeffs, Tint, Af, b0, h, p, p_ref, T_init, ng, nj_init):
+def equilibrate_hp_cs(coeffs, Tint, Af, b0, h, p, p_ref, T_init, ng, nj_init, scr_in):
     """Complex-step-capable HP equilibrium: real solve + IFT-spliced imaginary part.
 
     On the complex path ``(b0, h, p)`` are complex128, even where the imaginary part is
     zero, since the consumer recovers a whole complex column.  ``nj_init`` is a starting
     guess only and stays real: the solve reads its real part either way.  ``ng`` is the
-    number of gaseous species (``ng..Ns-1`` are condensed).
+    number of gaseous species (``ng..Ns-1`` are condensed).  ``scr_in`` is working space of
+    at least :func:`_cs_scratch_len` floats, covering this routine and the two it calls;
+    anything shorter is ignored and each allocates its own.
     Returns ``(T, nj, ntot, flag, nit)``.
     """
     Ne = Af.shape[0]
@@ -605,7 +702,12 @@ def equilibrate_hp_cs(coeffs, Tint, Af, b0, h, p, p_ref, T_init, ng, nj_init):
     dim = Ne + 2 + (Ns - ng)
     # The real solve's inputs and its reduced matrix, taken in one piece: the matrix is
     # handed on to the splice below, which reads it and nothing else.
-    scr = kzeros(Ns + Ne + dim * dim, 0.0)
+    own = Ns + Ne + dim * dim
+    need = _cs_scratch_len(Ns, Ne, ng)
+    if scr_in.shape[0] >= need:
+        scr = scr_in
+    else:
+        scr = kzeros(need, 0.0)
     nj = scr[0:Ns]
     b0r = scr[Ns : Ns + Ne]
     for j in range(Ns):
@@ -613,16 +715,37 @@ def equilibrate_hp_cs(coeffs, Tint, Af, b0, h, p, p_ref, T_init, ng, nj_init):
     for i in range(Ne):
         b0r[i] = kreal(b0[i])
     M = kview2(scr, Ns + Ne, dim, dim)
-    T_r, ntot_r, flag, nit = equilibrate_hp(coeffs, Tint, Af, b0r, kreal(h), kreal(p), p_ref, float(T_init), ng, nj, M)
-    T, njc, ntot = _attach_equil_imag(T_r, nj, ntot_r, M, Af, coeffs, Tint, b0, h, p, ng)
+    # What is left over is the two callees' in turn: the solve finishes before the splice
+    # reads its matrix, so their regions could overlap, but keeping them apart costs a few
+    # hundred floats and removes the question.
+    hp_at = own
+    sens_at = own + _hp_scratch_len(Ns, Ne, ng)
+    T_r, ntot_r, flag, nit = equilibrate_hp(
+        coeffs, Tint, Af, b0r, kreal(h), kreal(p), p_ref, float(T_init), ng, nj, M, scr[hp_at:sens_at]
+    )
+    T, njc, ntot = _attach_equil_imag(T_r, nj, ntot_r, M, Af, coeffs, Tint, b0, h, p, ng, scr[sens_at:need])
     return T, np.asarray(njc), ntot, flag, nit
 
 
-def equil_state_cs(coeffs, Tint, Af, b0, h, p, p_ref, T_init, ng, nj_init):
-    """HP equilibrium reduced to ``(T, rho, c_eq, ntot, flag, nit)``; dtype-generic."""
-    T, nj, ntot, flag, nit = equilibrate_hp_cs(coeffs, Tint, Af, b0, h, p, p_ref, T_init, ng, nj_init)
+def equil_state_cs(coeffs, Tint, Af, b0, h, p, p_ref, T_init, ng, nj_init, scr_in):
+    """HP equilibrium reduced to ``(T, rho, c_eq, ntot, flag, nit)``; dtype-generic.
+
+    ``scr_in`` is working space of at least :func:`equil_scratch_len` floats, covering both
+    the solve and the sound speed; anything shorter is ignored.
+    """
+    Ne = Af.shape[0]
+    Ns = Af.shape[1]
+    cut = _cs_scratch_len(Ns, Ne, ng)
+    full = cut + _sound_scratch_len(Ns, Ne)
+    if scr_in.shape[0] >= full:
+        cs_scr = scr_in[0:cut]
+        snd_scr = scr_in[cut:full]
+    else:  # too short to divide; each callee allocates its own
+        cs_scr = scr_in[0:0]
+        snd_scr = scr_in[0:0]
+    T, nj, ntot, flag, nit = equilibrate_hp_cs(coeffs, Tint, Af, b0, h, p, p_ref, T_init, ng, nj_init, cs_scr)
     rho = p / (RU * ntot * T)
-    c_eq = equilibrium_sound_speed(coeffs, Tint, Af, nj, ntot, T, p, ng)
+    c_eq = equilibrium_sound_speed(coeffs, Tint, Af, nj, ntot, T, p, ng, snd_scr)
     return T, rho, c_eq, ntot, flag, nit
 
 
@@ -849,21 +972,31 @@ def equilibrate_tp(coeffs, Tint, Af, b0, T, p, p_ref, ng, nj):
 # ---------------------------------------------------------------------------
 # Sound speeds
 # ---------------------------------------------------------------------------
-def equilibrium_sound_speed(coeffs, Tint, Af, nj, ntot, T, p, ng):
+def equilibrium_sound_speed(coeffs, Tint, Af, nj, ntot, T, p, ng, scr_in):
     """Equilibrium speed of sound [m/s] from the converged TP-sensitivity block.
 
     Species ``0..ng-1`` are gaseous; any condensed species (``ng..Ns-1``) are treated as
     frozen at acoustic frequency (a solid does not re-form on the wave time scale), so the
     re-equilibration sensitivity spans the gas only, while the condensed mass still loads the
     density through the gas ``ntot``.  This is an approximation for a two-phase sound speed.
+    ``scr_in`` is working space of at least :func:`_sound_scratch_len` floats; anything
+    shorter is ignored and the space allocated here instead.  Its working values follow the
+    dtype of ``nj``, so a complex one is read off the same floats two at a time.
     """
     Ne = Af.shape[0]
     Ns = Af.shape[1]
     dim = Ne + 1
-    # One working buffer, cut into the eight this routine needs.  Reaching an array is tens
-    # of nanoseconds when the kernels are compiled at run time and several hundred when they
-    # are compiled ahead of it, so the count matters more than the size.
-    blk = kzeros(3 * Ns + dim * dim + 4 * dim, nj[0])
+    # One working buffer, cut into the eight this routine needs, and preferably the
+    # caller's.  Reaching an array is tens of nanoseconds when the kernels are compiled at
+    # run time and several hundred when they are compiled ahead of it, so the count matters
+    # more than the size.
+    values = 3 * Ns + dim * dim + 4 * dim
+    if scr_in.shape[0] >= _sound_scratch_len(Ns, Ne):
+        blk = kscratch(scr_in, 0, values, nj[0])
+        piv = kviewi(scr_in, 2 * values, dim)
+    else:
+        blk = kzeros(values, nj[0])
+        piv = np.zeros(dim, dtype=np.int64)
     cpR = blk[0:Ns]
     hRT = blk[Ns : 2 * Ns]
     gRT = blk[2 * Ns : 3 * Ns]
@@ -923,7 +1056,6 @@ def equilibrium_sound_speed(coeffs, Tint, Af, nj, ntot, T, p, ng):
             rhsP[i] = nj[0] * 0.0
 
     # One factorization serves both right-hand sides (Msens is not needed afterwards).
-    piv = np.zeros(dim, dtype=np.int64)
     if not lu_factor(Msens, piv):
         raise np.linalg.LinAlgError("equilibrium sound-speed sensitivity matrix is singular")
     xT = blk[o + 2 * dim : o + 3 * dim]
@@ -1046,6 +1178,11 @@ jit_kernels(
         "species_thermo9",
         "_mix_cp_h",
         "_cea_lambda",
+        "_hp_scratch_len",
+        "_sens_scratch_len",
+        "_cs_scratch_len",
+        "_sound_scratch_len",
+        "equil_scratch_len",
         "equilibrate_hp",
         "_equil_sens",
         "equilibrate_hp_cs",

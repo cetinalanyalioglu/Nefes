@@ -24,6 +24,7 @@ from nefes.shell import Network
 from nefes.thermo import edge_state
 from nefes.thermo.api import EQ_FROZEN, EQ_KERNEL
 from nefes.thermo.configure import equilibrium
+from nefes.thermo.kernel import equil_scratch_len
 
 thermo = pytest.importorskip("nefes.thermo")
 
@@ -79,10 +80,61 @@ def test_residual_is_invariant_to_the_warm_start(reacting_solution, monkeypatch)
 
 
 def test_cache_carries_moles_temperature_and_a_density_per_leg(reacting_solution):
-    # Np product moles + the temperature, then one kinetic-energy density seed per leg
+    # Np product moles + the temperature, then one kinetic-energy density seed per leg,
+    # then the equilibrium engine's working space -- which the caller owns so that the
+    # engine allocates nothing per solve.
     prob = reacting_solution.problem
     cache = assemble._warm_cache(prob)
-    assert cache.shape == (prob.n_edges, int(prob.ti[6]) + 3)
+    seeds = int(prob.ti[6]) + 3
+    scratch = int(equil_scratch_len(int(prob.ti[6]), int(prob.ti[0]), int(prob.ti[7])))
+    assert cache.shape == (prob.n_edges, seeds + scratch)
+    assert scratch > 0
+
+
+def _burnt(prob, cache, sol, e=0):
+    """One equilibrium state of edge ``e``, solved through ``cache``."""
+    xi, _mdot, p, ht, _area = _edge_inputs(sol, e)
+    Z = np.ascontiguousarray(edge_state._xi_to_Z(prob.tf, prob.ti, np.ascontiguousarray(xi)))
+    return edge_state.eq_kernel_state_from_Z_warm(prob.tf, prob.ti, Z, ht, p, cache)
+
+
+def test_the_state_does_not_depend_on_who_owns_the_working_space(reacting_solution):
+    """The same answer whether the engine is handed its working arrays or reaches for them.
+
+    Owning the space is what stops the engine allocating a dozen arrays per solve, which on
+    a network solved thousands of times costs more than the arithmetic in them.  It must buy
+    nothing but time: the space is written before it is read, so what it held before cannot
+    reach the answer.
+    """
+    prob = reacting_solution.problem
+    wide = assemble._warm_cache(prob)[0]
+    narrow = wide[0 : int(prob.ti[6]) + 3].copy()  # too small to hold it; the engine allocates
+
+    owned = _burnt(prob, wide, reacting_solution)
+    allocated = _burnt(prob, narrow, reacting_solution)
+    assert np.allclose(np.array(owned), np.array(allocated), rtol=0, atol=0)
+
+
+def test_a_used_buffer_answers_as_a_fresh_one_does(reacting_solution):
+    """Nothing a previous solve left in the space can reach the next one's answer.
+
+    A reused buffer arrives full of the last solve's numbers, and the two places that read
+    before writing -- the condensed corrections in the damping factor, and the condensed
+    rows of the sensitivity right-hand side -- are cleared for exactly that reason.
+    """
+    prob = reacting_solution.problem
+    fresh = assemble._warm_cache(prob)[0]
+    used = assemble._warm_cache(prob)[0]
+
+    # Dirty every slot behind the seeds, as a solve of a quite different edge would.
+    used[int(prob.ti[6]) + 3 :] = 1.0e3
+
+    assert np.allclose(
+        np.array(_burnt(prob, fresh, reacting_solution)),
+        np.array(_burnt(prob, used, reacting_solution)),
+        rtol=0,
+        atol=0,
+    )
 
 
 def _edge_inputs(sol, e):

@@ -17,6 +17,13 @@ cimport cython
 from nefes.assembly._prim cimport kreal, kview2, kview3, kzeros, prim_t
 from nefes.assembly.smooth cimport marker_gate
 
+# The equilibrium engine, reached as C functions rather than by name.  Without these the
+# innermost reacting call -- one per edge per Newton step per complex-step column -- would
+# go out through the module dictionary and box every argument on the way, which costs far
+# more than the solve behind it.
+from nefes.thermo.kernel cimport (equil_state_cs, equilibrate_hp_cs,
+                                  equilibrium_sound_speed, frozen_state_from_moles_cs)
+
 # ``cython.locals`` cannot spell a multi-word type, so the ones used here get names.
 ctypedef long long i64
 ctypedef double complex c128
@@ -45,13 +52,17 @@ cpdef prim_t[::1] _xi_to_Z(double[::1] tf, i64[::1] ti, prim_t[::1] xi)
 
 # --- the burnt (equilibrium) leg --------------------------------------------------
 @cython.locals(i=Py_ssize_t, j=Py_ssize_t, Ne=Py_ssize_t, Np=Py_ssize_t, ng=Py_ssize_t,
-               p_ref=double, T_init=double, b0=prim_t[::1], sb=double, nj_init=double[::1],
+               p_ref=double, T_init=double, b0=prim_t[:], sb=double, nj_init=double[:],
+               coeffs=double[:, :, ::1], Tint=double[:, ::1], Af=double[:, ::1], ew=double[::1],
                T=prim_t, rho=prim_t, c=prim_t, ntot=prim_t)
 cpdef tuple eq_kernel_state_from_Z(double[::1] tf, i64[::1] ti, prim_t[::1] Z_el, prim_t h, prim_t p)
 
 @cython.locals(i=Py_ssize_t, j=Py_ssize_t, Ne=Py_ssize_t, Np=Py_ssize_t, ng=Py_ssize_t,
-               p_ref=double, T_init=double, b0=prim_t[::1], sb=double, nj_init=double[::1],
-               T_start=double, has_cache=bint, rho=prim_t, c=prim_t, T=prim_t, ntot=prim_t)
+               p_ref=double, T_init=double, b0=prim_t[:], sb=double, nj_init=double[:],
+               T_start=double, has_cache=bint, rho=prim_t, c=prim_t, T=prim_t, ntot=prim_t,
+               coeffs=double[:, :, ::1], Tint=double[:, ::1], Af=double[:, ::1], ew=double[::1],
+               nj=prim_t[::1],
+               cut=Py_ssize_t, span=Py_ssize_t, cs_scr=double[::1], snd_scr=double[::1])
 cpdef tuple eq_kernel_state_from_Z_warm(double[::1] tf, i64[::1] ti, prim_t[::1] Z_el,
                                         prim_t h, prim_t p, double[::1] cache)
 
@@ -63,7 +74,10 @@ cpdef tuple eq_kernel_state_warm(double[::1] tf, i64[::1] ti, prim_t[::1] xi, pr
 cpdef tuple eq_kernel_state(double[::1] tf, i64[::1] ti, prim_t[::1] xi, prim_t h, prim_t p)
 
 # --- the unburnt (frozen) leg -----------------------------------------------------
+# The feed blocks come back in a tuple, so they arrive as Python objects unless declared,
+# and the frozen solve below is a C call that cannot take one.
 @cython.locals(f=Py_ssize_t, Nf=Py_ssize_t, K=Py_ssize_t, T_init_fr=double,
+               Nfeed=double[:, ::1], feed_coeffs=double[:, :, ::1], feed_Tint=double[:, ::1],
                n_feed=prim_t[::1], k=Py_ssize_t, acc=prim_t, T=prim_t, rho=prim_t,
                c=prim_t, ntot=prim_t)
 cpdef tuple eq_frozen_state(double[::1] tf, i64[::1] ti, prim_t[::1] xi, prim_t h, prim_t p)

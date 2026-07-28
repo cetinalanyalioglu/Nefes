@@ -33,6 +33,11 @@ from .properties import mixture_properties
 
 __all__ = ["EquilibriumResult", "equilibrate_TP", "equilibrate_HP", "elemental_abundance"]
 
+# The public entry points hand the kernels no working space of their own: each of these is
+# one solve rather than the thousands an assembly pass makes, where owning the space is what
+# keeps the arrays from costing more than the arithmetic in them.
+_NO_SCRATCH = np.zeros(0)
+
 
 @dataclass
 class EquilibriumResult:
@@ -100,7 +105,9 @@ def _finalize(lib, prod_idx, coeffs, Tint, Af, nj_prod, ntot, T, p, ng, iteratio
     mass = n_full * lib.molar_masses
     Y = mass / np.sum(mass)
     props = mixture_properties(lib, Y, T, p)
-    props.a_equilibrium = equilibrium_sound_speed(coeffs, Tint, Af, nj_prod, ntot, T, p, ng)
+    # Called once per public equilibrium, not per edge per Newton step, so it takes no
+    # caller-owned working space and allocates its own.
+    props.a_equilibrium = equilibrium_sound_speed(coeffs, Tint, Af, nj_prod, ntot, T, p, ng, _NO_SCRATCH)
     return EquilibriumResult(
         T=T,
         p=p,
@@ -162,7 +169,9 @@ def equilibrate_HP(lib, Z_elem, h, p, T_guess=2000.0):
     else:
         b0 = np.ascontiguousarray(b0, dtype=np.float64)
 
-    T, nj_prod, ntot, flag, nit = equilibrate_hp_cs(coeffs, Tint, Af, b0, h, p, lib.P_ref, float(T_guess), ng, nj_init)
+    T, nj_prod, ntot, flag, nit = equilibrate_hp_cs(
+        coeffs, Tint, Af, b0, h, p, lib.P_ref, float(T_guess), ng, nj_init, _NO_SCRATCH
+    )
     return _finalize(lib, prod_idx, coeffs, Tint, Af, nj_prod, ntot, T, p, ng, nit, flag == 1)
 
 

@@ -11,14 +11,25 @@ same names from ``_prim.pxd``, where each is a fused-type inline function resolv
 the two spellings exist; every kernel body above them is shared, and calls these by name.
 
 Public: :func:`ksqrt`, :func:`kexp`, :func:`klog`, :func:`kreal`, :func:`kzeros`,
-:func:`kview2`, :func:`kview3`.
+:func:`kview2`, :func:`kview3`, :func:`kviewi`, :func:`kviewb`, :func:`kscratch`.
 """
 
 import numpy as np
 
-from .._backend import jit_kernels
+from .._backend import BACKEND, jit_kernels
 
-__all__ = ["ksqrt", "kexp", "klog", "kreal", "kzeros", "kview2", "kview3"]
+__all__ = [
+    "ksqrt",
+    "kexp",
+    "klog",
+    "kreal",
+    "kzeros",
+    "kview2",
+    "kview3",
+    "kviewi",
+    "kviewb",
+    "kscratch",
+]
 
 
 def ksqrt(z):
@@ -159,6 +170,116 @@ def kview3(a, o, n0, n1, n2):
     return a[o : o + n0 * n1 * n2].reshape((n0, n1, n2))
 
 
+def kviewi(a, o, n):
+    """``n`` whole numbers laid over ``a[o:o + n]``.
+
+    A kernel that is handed its working space by its caller gets one buffer of one dtype,
+    and needs several: a pivot vector is whole numbers, a phase-present flag is a byte.
+    Reading a region back at another dtype is what saves the caller from passing an array
+    per dtype, and costs nothing at either end -- the same bytes, read differently.
+
+    A whole number is the width of a float here, so the region is ``n`` entries long.
+
+    Parameters
+    ----------
+    a : ndarray
+        The float buffer the region lies in.
+    o : int
+        Index of the region's first entry.
+    n : int
+        How many whole numbers are wanted.
+
+    Returns
+    -------
+    ndarray
+        An ``n``-long view of ``int64``, sharing ``a``'s memory.
+
+    See also
+    --------
+    kviewb : the same for bytes.
+    kscratch : the same for the working dtype of a kernel.
+    """
+    return a[o : o + n].view(np.int64)
+
+
+def kviewb(a, o, n):
+    """``n`` bytes laid over the float region at ``a[o:]``.
+
+    Eight to a float, so the region a caller must reserve is ``(n + 7) // 8`` long.
+
+    Parameters
+    ----------
+    a : ndarray
+        The float buffer the region lies in.
+    o : int
+        Index of the region's first entry.
+    n : int
+        How many bytes are wanted.
+
+    Returns
+    -------
+    ndarray
+        An ``n``-long view of ``uint8``, sharing ``a``'s memory.
+    """
+    return a[o : o + (n + 7) // 8].view(np.uint8)[:n]
+
+
+def kscratch(a, o, n, z):
+    """``n`` working values at the dtype of ``z``, laid over the float region at ``a[o:]``.
+
+    The kernels that carry a complex-step seed need their working space at the dtype of
+    the state, and the caller who owns that space has only one buffer. A complex value is
+    two floats wide, so the region to reserve is ``2 * n`` either way -- the real case
+    uses half of it.
+
+    Parameters
+    ----------
+    a : ndarray
+        The float buffer the region lies in.
+    o : int
+        Index of the region's first entry.
+    n : int
+        How many working values are wanted.
+    z : float or complex
+        A value at the wanted dtype; its value is not used.
+
+    Returns
+    -------
+    ndarray
+        An ``n``-long view at ``z``'s dtype, sharing ``a``'s memory.
+    """
+    if np.iscomplexobj(z):
+        return a[o : o + 2 * n].view(np.complex128)
+    return a[o : o + n]
+
+
+if BACKEND == "numba":
+    # numba resolves the dtype at compile time instead, so each specialization returns its
+    # own concrete type rather than a union the caller would have to unwrap.
+    from numba import types
+    from numba.extending import overload
+
+    @overload(kscratch, inline="always")
+    def _kscratch_ovl(a, o, n, z):
+        if isinstance(z, types.Complex):
+
+            def impl(a, o, n, z):
+                return a[o : o + 2 * n].view(np.complex128)
+
+            return impl
+
+        def impl(a, o, n, z):
+            return a[o : o + n]
+
+        return impl
+
+
 # Compiled with the kernels that call it, so a caller reaches a dispatcher rather than
-# an interpreted function (see :func:`nefes._backend.jit_kernels`).
-jit_kernels(__name__, ("ksqrt", "kexp", "klog", "kreal", "kzeros", "kview2", "kview3"))
+# an interpreted function (see :func:`nefes._backend.jit_kernels`).  ``kscratch`` is
+# deliberately absent: it is the base of the numba specialization above, and decorating it
+# would hide that registration behind a dispatcher, leaving numba to compile a body whose
+# two branches return different types.
+jit_kernels(
+    __name__,
+    ("ksqrt", "kexp", "klog", "kreal", "kzeros", "kview2", "kview3", "kviewi", "kviewb"),
+)

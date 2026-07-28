@@ -25,8 +25,22 @@ ctypedef long long i64
 cdef double TRACE
 cdef double LN_TRACE_CAP
 
-from nefes.assembly._prim cimport kexp, klog, kreal, ksqrt, kview2, kzeros, prim_t
+from nefes.assembly._prim cimport (kexp, klog, kreal, kscratch, ksqrt, kview2, kviewb,
+                                  kviewi, kzeros, prim_t)
 from nefes.assembly.dense cimport lu_factor, lu_solve, lu_solve_copy
+
+# --- working space, sized here and owned by the caller -----------------------------
+# Each says how many floats it wants; the caller reserves the sum once per assembly pass
+# and the routines read their whole and byte regions off the same floats.
+@cython.locals(dim=Py_ssize_t)
+cpdef Py_ssize_t _hp_scratch_len(Py_ssize_t Ns, Py_ssize_t Ne, long long ng) noexcept nogil
+@cython.locals(dim=Py_ssize_t)
+cpdef Py_ssize_t _sens_scratch_len(Py_ssize_t Ns, Py_ssize_t Ne, long long ng) noexcept nogil
+@cython.locals(dim=Py_ssize_t)
+cpdef Py_ssize_t _cs_scratch_len(Py_ssize_t Ns, Py_ssize_t Ne, long long ng) noexcept nogil
+@cython.locals(dim=Py_ssize_t)
+cpdef Py_ssize_t _sound_scratch_len(Py_ssize_t Ns, Py_ssize_t Ne) noexcept nogil
+cpdef Py_ssize_t equil_scratch_len(Py_ssize_t Ns, Py_ssize_t Ne, long long ng) noexcept nogil
 
 # --- species thermodynamics -------------------------------------------------------
 @cython.locals(Ns=Py_ssize_t, m=Py_ssize_t, j=Py_ssize_t, q=Py_ssize_t, k=Py_ssize_t,
@@ -65,10 +79,12 @@ cpdef double _cea_lambda(double[::1] nj, double ntot, double[::1] dln_nj,
                dln_T=double, admitted=bint, conv=double, lam=double, bi=double, bih=double,
                rj=double, b_cond=double, r=Py_ssize_t, acc=double, w=double, xj=double,
                jc=Py_ssize_t, s=double, aij_nj=double, drive=double, a_ic=double, seed=double)
-@cython.locals(M=double[:, ::1], Mlu=double[:, ::1], piv=i64[::1])
+@cython.locals(M=double[:, ::1], Mlu=double[:, ::1], piv=i64[::1], scr=double[::1],
+               need=Py_ssize_t)
 cpdef tuple equilibrate_hp(double[:, :, ::1] coeffs, double[:, ::1] Tint, double[:, ::1] Af,
                            double[::1] b0, double h_target, double p, double p_ref,
-                           double T_init, long long ng, double[::1] nj, double[:, ::1] Mout)
+                           double T_init, long long ng, double[::1] nj, double[:, ::1] Mout,
+                           double[::1] scr_in)
 
 @cython.locals(i=Py_ssize_t, j=Py_ssize_t, c=Py_ssize_t, it=Py_ssize_t, Ne=Py_ssize_t,
                Ns=Py_ssize_t, Nc=Py_ssize_t, dim=Py_ssize_t, cpR=double[::1], hRT=double[::1],
@@ -91,30 +107,34 @@ cpdef tuple equilibrate_tp(double[:, :, ::1] coeffs, double[:, ::1] Tint, double
                Nc=Py_ssize_t, dim=Py_ssize_t, cpR=double[::1], hRT=double[::1],
                gRT=double[::1], c=double[::1], sum_nh_gas=double, dy=double[::1], dlnp=double,
                dT=double, dntot=double, dnj=double[::1], bi=double, dln=double,
-               work=double[:, ::1], piv=i64[::1], scr=double[::1])
+               work=double[:, ::1], piv=i64[::1], scr=double[::1], need=Py_ssize_t,
+               r=Py_ssize_t)
 # ``b0_imag`` arrives as the imaginary half of a complex array, so its entries are two
 # doubles apart and it must be declared strided.
 cpdef tuple _equil_sens(double T_r, double[:] nj_r, double ntot_r, double[:, ::1] M,
                         double[:, ::1] Af, double[:, :, ::1] coeffs, double[:, ::1] Tint,
                         double[:] b0_imag, double h_imag, double p_r, double p_imag,
-                        long long ng)
+                        long long ng, double[::1] scr_in)
 
 # The complex-step seed is attached here.  ``equilibrate_hp_cs`` runs the real solve and
 # hands its converged reduced matrix to the splice; the arrays that cross between them are
 # real, and only the value carried back out is generic.
 @cython.locals(j=Py_ssize_t, i=Py_ssize_t, Ne=Py_ssize_t, Ns=Py_ssize_t, dim=Py_ssize_t,
                nj=double[::1], b0r=double[::1], M=double[:, ::1], scr=double[::1],
-               T_r=double, ntot_r=double,
+               T_r=double, ntot_r=double, own=Py_ssize_t, need=Py_ssize_t,
+               hp_at=Py_ssize_t, sens_at=Py_ssize_t,
                flag=Py_ssize_t, nit=Py_ssize_t)
 cpdef tuple equilibrate_hp_cs(double[:, :, ::1] coeffs, double[:, ::1] Tint, double[:, ::1] Af,
                               prim_t[:] b0, prim_t h, prim_t p, double p_ref, double T_init,
-                              long long ng, double[:] nj_init)
+                              long long ng, double[:] nj_init, double[::1] scr_in)
 
 @cython.locals(rho=prim_t, c_eq=prim_t, T=prim_t, nj=prim_t[::1], ntot=prim_t,
+               Ne=Py_ssize_t, Ns=Py_ssize_t, cut=Py_ssize_t, full=Py_ssize_t,
+               cs_scr=double[::1], snd_scr=double[::1],
                flag=Py_ssize_t, nit=Py_ssize_t)
 cpdef tuple equil_state_cs(double[:, :, ::1] coeffs, double[:, ::1] Tint, double[:, ::1] Af,
                            prim_t[:] b0, prim_t h, prim_t p, double p_ref, double T_init,
-                           long long ng, double[:] nj_init)
+                           long long ng, double[:] nj_init, double[::1] scr_in)
 
 # The equilibrium sound speed re-equilibrates at fixed entropy: one factorization of the
 # sensitivity matrix serves both right-hand sides, so it is factored here rather than solved
@@ -126,10 +146,11 @@ cpdef tuple equil_state_cs(double[:, :, ::1] coeffs, double[:, ::1] Tint, double
                floor=double, piv=i64[::1], xT=prim_t[::1], xP=prim_t[::1], dlnn_dlnT=prim_t,
                dlnn_dlnP=prim_t, dVdT=prim_t, dVdP=prim_t, cp_eq=prim_t, V=prim_t, Cv=prim_t,
                gamma_s=prim_t, a2=prim_t, bi=prim_t, bih=prim_t, nr=double, active=bint,
-               dln_nj_dlnT=prim_t, s=prim_t)
+               dln_nj_dlnT=prim_t, s=prim_t, values=Py_ssize_t)
 cpdef prim_t equilibrium_sound_speed(double[:, :, ::1] coeffs, double[:, ::1] Tint,
                                      double[:, ::1] Af, prim_t[::1] nj, prim_t ntot,
-                                     prim_t T, prim_t p, long long ng) except *
+                                     prim_t T, prim_t p, long long ng,
+                                     double[::1] scr_in) except *
 
 # --- the frozen (unburnt) leg -----------------------------------------------------
 @cython.locals(T=double, h=double, cp_mix=double, f=double, dT=double, sum_ncp=double,

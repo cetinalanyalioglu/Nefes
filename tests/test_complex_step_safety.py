@@ -572,7 +572,9 @@ def _marker_donor(mdot, phi, rid=JUNCTION, npar_f=None):
     col_edge = np.arange(deg, dtype=np.int64)
     orient = -np.ones(deg, dtype=np.int64)
     if npar_f is None:
-        npar_f = np.zeros(0, dtype=mdot.dtype)
+        # The element's own parameters are build-time constants and stay real; only the flow
+        # state carries the seed.
+        npar_f = np.zeros(0)
     npar_fptr = np.array([0, npar_f.shape[0]], dtype=np.int64)
     return node_donor(0, rid, 0, 0, row_ptr, col_edge, orient, npar_f, npar_fptr, EPS, mdot, phi)
 
@@ -633,7 +635,7 @@ def test_marker_mass_source_donor_is_sticky_and_analytic():
     bi = 0.4
     phic = np.array([bi], dtype=np.complex128)
     phic[0] += 1j * H
-    cs = _marker_donor(m.astype(np.complex128), phic, MASS_SOURCE, fresh.astype(np.complex128)).imag / H
+    cs = _marker_donor(m.astype(np.complex128), phic, MASS_SOURCE, fresh).imag / H
     fd = (
         _marker_donor(m, np.array([bi + d]), MASS_SOURCE, fresh)
         - _marker_donor(m, np.array([bi - d]), MASS_SOURCE, fresh)

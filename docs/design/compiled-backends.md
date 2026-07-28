@@ -101,7 +101,8 @@ The ahead-of-time compiler chooses a specialization from the first argument inst
 
 Nothing in the solver notices, because every call site already passes the state-derived argument first and the smoothing scale last, which is the natural order to write them in.
 What does notice is a complex-step probe, which seeds one input at a time and leaves the others real.
-Those promote every argument before calling, with a zero imaginary part on the unseeded ones — precisely what numba was doing implicitly, so the derivative is unchanged and the probe reads the same on all three backends.
+Those promote every *state* argument before calling, with a zero imaginary part on the unseeded ones — precisely what numba was doing implicitly, so the derivative is unchanged and the probe reads the same on all three backends.
+The promotion stops at the state: an element's own parameters are build-time constants that are real everywhere in the package, and a probe that promotes them too is asking for a specialization the solver never runs.
 
 ## Where a generic call has to be told which form to run {#sec-backends-untyped}
 
@@ -143,9 +144,9 @@ So a module can be compiled once every kernel it calls has been, and not before 
 | done | `assembly.closure` | `thermo.perfect_gas` |
 | done | `thermo.kernel` | `assembly.dense`, the primitives |
 | done | `thermo.edge_state` | `thermo.kernel`, `assembly.smooth` |
-| next | `thermo.api` | `thermo.edge_state`, `thermo.perfect_gas` |
-| | `assembly.recover` | `thermo.api`, `assembly.closure` |
-| | `elements.kernels` | `assembly.smooth` |
+| done | `thermo.api` | `thermo.edge_state`, `thermo.perfect_gas` |
+| done | `elements.kernels` | `assembly.smooth` |
+| next | `assembly.recover` | `thermo.api`, `assembly.closure` |
 | | `assembly.assemble` | `assembly.recover`, `elements.kernels` |
 
 Compiling one out of turn does not merely lose speed; it stops the call working at all.

@@ -1,4 +1,4 @@
-"""@njit element residual and donor kernels (dtype-generic).
+"""Element residual and donor kernels, generic over the real and complex paths.
 
 A single switch on ``residual_id`` writes either an element's steady residual
 rows (``node_residual``) or the value it donates to an adjacent edge for a given
@@ -8,9 +8,14 @@ exact.  ``kappa`` is the artificial-resistance continuation coefficient driven
 to zero by the solver.
 """
 
-from .._backend import njit
+import cython
+
+from .._backend import jit_kernels
 from ..assembly.recover import ES_AREA, ES_C, ES_M, ES_MDOT, ES_P, ES_PT, ES_RHO, ES_U
-from ..assembly.smooth import fischer_burmeister, smooth_abs, smooth_min, smooth_pos, smooth_step
+
+if not cython.compiled:  # a compiled build cimports these instead
+    from ..assembly._prim import ksqrt
+    from ..assembly.smooth import fischer_burmeister, smooth_abs, smooth_min, smooth_pos, smooth_step
 from .ids import (
     CAVITY,
     CHOKED_NOZZLE_OUTLET,
@@ -42,7 +47,6 @@ MIX_MIN_SMOOTH = 0.005
 MIX_MIN_SEED = 0.5
 
 
-@njit(cache=True)
 def node_donor(n, rid, s, marker_s, row_ptr, col_edge, orient, npar_f, npar_fptr, eps, mdot_e, phi_e):
     """Value of advected scalar ``s`` element ``n`` offers to an edge drawing from it.
 
@@ -148,7 +152,6 @@ def node_donor(n, rid, s, marker_s, row_ptr, col_edge, orient, npar_f, npar_fptr
     return mix
 
 
-@njit(cache=True)
 def node_residual(n, rid, row_ptr, col_edge, orient, npar_f, npar_fptr, eps, eps_fb, kappa, est, R, node_row_ptr):
     """Write element ``n``'s ``deg`` residual rows into ``R`` at its row block.
 
@@ -250,7 +253,7 @@ def node_residual(n, rid, row_ptr, col_edge, orient, npar_f, npar_fptr, eps, eps
         gamma = rho * c * c / p
         stag = 1.0 + 0.5 * (gamma - 1.0) * M * M  # 1 + (g-1)/2 M^2
         rho_t = rho * stag ** (1.0 / (gamma - 1.0))
-        c_t = c * stag**0.5
+        c_t = c * ksqrt(stag)
         expc = (gamma + 1.0) / (2.0 * (gamma - 1.0))
         mdot_crit = rho_t * c_t * A_star * (2.0 / (gamma + 1.0)) ** expc
         R[r0] = mdot_out - mdot_crit
@@ -505,7 +508,7 @@ def node_residual(n, rid, row_ptr, col_edge, orient, npar_f, npar_fptr, eps, eps
         # correct regardless of how the two edges were wired.
         mdot_through = -s0 * est[ES_MDOT, e0]
         u_ref = mdot_through / denom
-        u_abs = (u_ref * u_ref + (eps / denom) ** 2) ** 0.5
+        u_abs = ksqrt(u_ref * u_ref + (eps / denom) * (eps / denom))
         q_signed = 0.5 * rho_avg * u_ref * u_abs
         R[r0 + 1] = est[ES_PT, e0] - est[ES_PT, e1] - K * q_signed - kappa_term
         return
@@ -523,7 +526,7 @@ def node_residual(n, rid, row_ptr, col_edge, orient, npar_f, npar_fptr, eps, eps
             rho_avg = 0.5 * (est[ES_RHO, e0] + est[ES_RHO, e1])
             denom = rho_avg * a0
             u_ref = mdot_through / denom
-            u_abs = (u_ref * u_ref + (eps / denom) ** 2) ** 0.5
+            u_abs = ksqrt(u_ref * u_ref + (eps / denom) * (eps / denom))
             q_signed = 0.5 * rho_avg * u_ref * u_abs
             R[r0 + 1] = est[ES_PT, e0] - est[ES_PT, e1] - K * q_signed - kappa_term
             return
@@ -549,3 +552,7 @@ def node_residual(n, rid, row_ptr, col_edge, orient, npar_f, npar_fptr, eps, eps
         mdot_through = -s0 * est[ES_MDOT, e0]
         R[r0 + 1] = est[ES_PT, e0] - est[ES_PT, e1] - r_lin * mdot_through - kappa_term
         return
+
+
+# See :func:`nefes._backend.jit_kernels`.
+jit_kernels(__name__, ("node_donor", "node_residual"))

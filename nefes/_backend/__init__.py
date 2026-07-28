@@ -33,6 +33,7 @@ Report what is running, and force the plain-Python reference::
 Public: :data:`BACKEND`, :func:`backend`, :func:`available`, :func:`njit`.
 """
 
+import importlib.util
 import os
 import warnings
 
@@ -51,15 +52,35 @@ _ORDER = ("numba", "accel", "python")
 _VALID = ("accel", "numba", "python", "auto")
 
 
-def _accel_available() -> bool:
+def _accel_dir() -> str:
+    """Where the ahead-of-time build puts its compiled kernels."""
+    return os.path.join(os.path.dirname(os.path.dirname(os.path.abspath(__file__))), "_accel")
+
+
+def _accel_available(accel: str = None) -> bool:
     """Whether the ahead-of-time compiled kernels were built into this install.
 
     Located on disk rather than by importing: this runs while ``nefes._backend`` is
     still initializing, and importing anything under ``nefes`` here would re-enter the
     package before the kernels have a ``njit`` to bind.
+
+    What is looked for is a built extension, not the tree it sits in.  The build
+    mirrors each kernel source into ``_accel`` before compiling it, so a tree that
+    holds only those copies -- an install that shipped them without a compiler, or a
+    build that stopped part way -- would otherwise announce a backend that cannot run.
+
+    Parameters
+    ----------
+    accel : str, optional
+        The directory to look in; defaults to this install's own.
     """
-    marker = os.path.join(os.path.dirname(os.path.dirname(os.path.abspath(__file__))), "_accel", "__init__.py")
-    return os.path.isfile(marker)
+    accel = _accel_dir() if accel is None else accel
+    if not os.path.isfile(os.path.join(accel, "__init__.py")):
+        return False
+    for _root, _dirs, files in os.walk(accel):
+        if any(f.endswith((".so", ".pyd")) for f in files):
+            return True
+    return False
 
 
 def _numba_available() -> bool:
@@ -173,6 +194,11 @@ class _AccelRedirect:
 
     Registered on :data:`sys.meta_path` only under the accel backend, and only for the
     modules the build actually produced.  Every other import is untouched.
+
+    This sits ahead of the ordinary import machinery, so it is asked about every module
+    a session loads and must answer without importing anything itself: an import taken
+    here would be asked back through this same hook.  Hence the map lookup first, and
+    :mod:`importlib.util` brought in at the top of this file rather than on use.
     """
 
     def __init__(self, modules):
@@ -183,8 +209,6 @@ class _AccelRedirect:
 
     def find_spec(self, fullname, path=None, target=None):
         """Hand back the compiled module's spec when one is registered for this name."""
-        import importlib.util
-
         target_name = self._map.get(fullname)
         if target_name is None:
             return None
@@ -199,7 +223,7 @@ def _install_accel_redirect():
     """Point the compiled kernel modules' import names at ``nefes._accel``."""
     import sys
 
-    marker = os.path.join(os.path.dirname(os.path.dirname(os.path.abspath(__file__))), "_accel", "__init__.py")
+    marker = os.path.join(_accel_dir(), "__init__.py")
     names = {}
     with open(marker) as fh:
         for line in fh:

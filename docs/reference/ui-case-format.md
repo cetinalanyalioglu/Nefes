@@ -3,6 +3,9 @@
 Nefes exchanges cases with its graphical companion Nemo through a single YAML document: the network definition, the canvas layout, and an optional results section that carries solver output for display on the graph.
 The format is deliberately generic: Nemo colours the network from whatever the file declares, without needing to know how those numbers were produced.
 
+The document is also what crosses when there is no file between them.
+Where Nefes runs beside the canvas rather than behind it — a browser session driving the solver from the same page the network was drawn on — the case is handed over as a mapping in memory: `case_from_dict` reads it, `case_to_dict` writes it, and everything below describes that mapping just as well as the file.
+
 ## Connectivity: edges bind to ports by handle
 
 Each flow edge names the two ports it plugs into as `sourceHandle` and `targetHandle`, written `"<node>-port-<ordinal>"`.

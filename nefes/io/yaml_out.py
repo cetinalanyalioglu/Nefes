@@ -46,6 +46,10 @@ topology is unchanged) the node/edge ids, port handles, canvas positions, id
 counters and title are reused verbatim, while the physical parameters are
 refreshed from the live network.  Otherwise a fresh layered left-to-right layout
 and synthetic ids are generated.
+
+Public: :func:`case_to_dict`, :func:`dump_case`, :func:`save_case`,
+:func:`save_solution`, and the dataset containers :class:`DataSet`,
+:class:`DataItem`, :class:`FrameAxis` and :class:`MetaEntry`.
 """
 
 import cmath
@@ -286,7 +290,7 @@ class DataSet:
 # --------------------------------------------------------------------------- #
 # Public API
 # --------------------------------------------------------------------------- #
-def dump_case(
+def case_to_dict(
     network,
     *,
     solution=None,
@@ -306,8 +310,13 @@ def dump_case(
     extra_datasets=None,
     include_in_save=True,
     mean_flow_name="Mean flow",
-) -> str:
-    """Serialize a network (and optional results) to a UI-readable YAML string.
+) -> dict:
+    """Build a network (and optional results) as a UI-readable case mapping.
+
+    The file-less core of :func:`dump_case`, and the inverse of
+    :func:`~nefes.io.yaml_in.case_from_dict`.  Where the UI is reached without a
+    file between them -- a browser session running Nefes beside the canvas --
+    this is what crosses.
 
     Parameters
     ----------
@@ -375,8 +384,13 @@ def dump_case(
 
     Returns
     -------
-    str
-        The YAML document.
+    dict
+        The case document, in the same shape the UI saves and loads.
+
+    See Also
+    --------
+    dump_case : The same document, serialized to YAML text.
+    nefes.io.case_from_dict : Build a network back from such a mapping.
     """
     datasets = _build_datasets(
         network,
@@ -398,8 +412,27 @@ def dump_case(
     )
     if extra_datasets:
         datasets = list(datasets) + list(extra_datasets)
-    payload = build_payload(network, datasets, title)
-    return _yaml_dump(payload)
+    return build_payload(network, datasets, title)
+
+
+def dump_case(network, **kwargs) -> str:
+    """Serialize a network (and optional results) to a UI-readable YAML string.
+
+    Accepts the same keyword arguments as :func:`case_to_dict`.
+
+    Parameters
+    ----------
+    network : Network
+        The flow network to write.
+    **kwargs
+        Forwarded to :func:`case_to_dict`.
+
+    Returns
+    -------
+    str
+        The YAML document.
+    """
+    return _yaml_dump(case_to_dict(network, **kwargs))
 
 
 def save_case(network, path: str, **kwargs) -> None:
@@ -452,7 +485,7 @@ def save_solution(network, solution, path: str, *, dataset: str = "Mean flow", *
         doc = _yaml.safe_load(fh)
     _require_matching_topology(doc, network, path)
 
-    fresh = _yaml.safe_load(dump_case(network, solution=solution, mean_flow_name=dataset, **kwargs))
+    fresh = case_to_dict(network, solution=solution, mean_flow_name=dataset, **kwargs)
     new_datasets = (fresh.get("data") or {}).get("datasets", [])
     existing = doc.setdefault("data", {}).setdefault("datasets", [])
     existing_names = {d.get("name") for d in existing}

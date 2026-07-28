@@ -151,6 +151,31 @@ Compiled modules land in `nefes/_accel`, mirroring the package layout, rather th
 Keeping them apart is what lets one checkout run any backend, so the three can be compared against each other — which is how their agreement is checked at all.
 `auto` prefers numba where it is installed, for the reason measured above.
 
+## Installing where there is no compiler {#sec-backends-browser}
+
+A browser session installs the package as a wheel, into an interpreter that cannot build anything and has no numba to build with.
+Two properties of the install have to hold for that to work, and both are the kind that fail silently.
+
+**numba must not be asked for.**
+It has no WebAssembly build, so a resolver that sees it as a hard requirement fails before it ever looks at Nefes.
+It is therefore requested only off that platform:
+
+``` toml
+"numba>=0.60; sys_platform != 'emscripten'",
+```
+
+Nothing changes for any other install — the marker is true everywhere else — and the backend seam already treats numba as something to look for rather than something to assume.
+
+**A tree of kernel sources is not a build.**
+The build copies each kernel source into `nefes/_accel` and *then* compiles it, so the tree exists well before anything in it can run, and a wheel built without a compiler carries the copies and none of the results.
+What the backend looks for is therefore a built extension rather than the directory that holds one; otherwise such an install announces the compiled backend and runs every kernel as plain Python, which is the shortfall this design is otherwise careful to make loud.
+
+There is one trap that only a bare install springs.
+The redirect that points a kernel's import name at its compiled twin sits ahead of the ordinary import machinery, so it is consulted about every module the session loads — including any module it imports itself, which is then asked back through it.
+`importlib.util` was imported inside it, and a desktop session never noticed, because numba imports that module long before.
+Where numba is absent nothing does, and the session ends in unbounded recursion rather than in an error that names the cause.
+The hook now imports nothing at all.
+
 ## The order the port has to go in {#sec-backends-order}
 
 A compiled kernel and a jitted one cannot share an array between them.

@@ -97,6 +97,44 @@ def test_a_partial_compiled_build_warns_on_import():
     assert "kernel modules" in proc.stderr
 
 
+def test_a_source_only_accel_tree_is_not_a_backend(tmp_path):
+    """The build mirrors each kernel source into ``_accel`` before compiling it.
+
+    So the tree exists well before anything in it can run, and an install that carried
+    those copies without a compiler would otherwise announce a backend whose modules all
+    fall back to plain Python -- the shortfall this file exists to make loud, arrived at
+    by claiming a build that never happened.
+    """
+    from nefes._backend import _accel_available
+
+    accel = tmp_path / "_accel"
+    (accel / "assembly").mkdir(parents=True)
+    (accel / "__init__.py").write_text("MODULES = ['assembly.smooth']\n")
+    (accel / "assembly" / "smooth.py").write_text("")
+    assert not _accel_available(str(accel))
+
+    (accel / "assembly" / "smooth.cpython-312-x86_64-linux-gnu.so").write_bytes(b"")
+    assert _accel_available(str(accel))
+
+
+def test_the_compiled_import_hook_answers_without_importing():
+    """The redirect sits ahead of the import machinery, so it must import nothing itself.
+
+    An import taken inside it is handed back to it, and the session ends in unbounded
+    recursion rather than in an error that names the cause.  Nothing pulls in
+    ``importlib.util`` on a bare install, which is the ordinary case where no run-time
+    compiler exists; a desktop session hides it behind whatever imported it first.
+    """
+    from nefes._backend import available
+
+    if "accel" not in available():
+        pytest.skip("no compiled build in this install")
+    code = "import sys; sys.modules.pop('importlib.util', None)\nimport nefes; print(nefes.backend())"
+    proc = _run("accel", code)
+    assert proc.returncode == 0, proc.stderr
+    assert proc.stdout.strip() == "accel"
+
+
 def test_the_build_list_is_derived_from_the_inventory():
     """setup.py must take the same list, or coverage would report on the wrong set."""
     text = (ROOT / "setup.py").read_text()

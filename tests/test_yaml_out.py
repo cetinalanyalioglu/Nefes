@@ -18,7 +18,7 @@ import yaml
 
 from nefes.assembly.recover import ES_C
 from nefes.elements import catalog as cat
-from nefes.io import DataItem, DataSet, MetaEntry, dump_case, load_case, save_case
+from nefes.io import DataItem, DataSet, MetaEntry, case_from_dict, case_to_dict, dump_case, load_case, save_case
 from nefes.io.yaml_out import _FIELD_META, SAVE_FILE_VERSION
 from nefes.perturbation import PerturbationBC, eigenmodes, forced_response
 from nefes.shell import Network
@@ -86,6 +86,30 @@ def test_synthesized_roundtrip_resolves(tmp_path):
     sol = net.solve()
     assert sol.converged
     net2, _ = _reload(net, sol, str(tmp_path))
+    sol2 = net2.solve()
+    assert sol2.converged
+    for f in _FIELD_META:
+        assert np.allclose(sol.field(f), sol2.field(f), rtol=1e-9, atol=1e-9), f
+
+
+def test_file_less_case_is_the_same_document_and_resolves():
+    """``case_to_dict`` is what ``dump_case`` writes, and reloads without a file.
+
+    This is the pair a browser session crosses on: the canvas hands its case in as a
+    mapping and takes the solved one back the same way, with no YAML text between.
+    """
+    net = _nozzle_in_python()
+    sol = net.solve()
+    assert sol.converged
+
+    doc = case_to_dict(net, solution=sol)
+    written = yaml.safe_load(dump_case(net, solution=sol))
+    # The timestamp is stamped per call, so it is the one field allowed to differ.
+    doc.pop("timestamp")
+    written.pop("timestamp")
+    assert doc == written
+
+    net2 = case_from_dict(doc)
     sol2 = net2.solve()
     assert sol2.converged
     for f in _FIELD_META:

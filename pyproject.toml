@@ -18,7 +18,10 @@ classifiers = [
 dependencies = [
     "numpy>=1.26",
     "scipy>=1.15",
-    "numba>=0.60",
+    # numba has no WebAssembly build, and asking for it would fail the install of the
+    # browser wheel before the resolver ever reached Nefes.  There the kernels come
+    # from the ahead-of-time build instead; every other install gets numba as before.
+    "numba>=0.60; sys_platform != 'emscripten'",
     "pyyaml>=6",
 ]
 

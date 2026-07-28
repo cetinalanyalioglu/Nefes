@@ -34,13 +34,16 @@ which also makes the species-thermodynamics and frozen-property path (used by
 complex-transparent.
 """
 
+import cython
 import numpy as np
 
 from nefes.thermo.constants import R_UNIVERSAL as RU  # universal gas constant [J/(mol*K)]
 
-from .._backend import BACKEND, njit
-from ..assembly._prim import kreal
-from ..assembly.dense import lu_factor, lu_solve, lu_solve_copy
+from .._backend import BACKEND, jit_kernels
+
+if not cython.compiled:  # a compiled build cimports these instead
+    from ..assembly._prim import kexp, klog, kreal, ksqrt
+    from ..assembly.dense import lu_factor, lu_solve, lu_solve_copy
 
 # Equilibrium-solver controls.
 MAX_ITER = 300
@@ -61,7 +64,6 @@ CONDENSED_INCLUDE_TOL = 1.0e-8
 # ---------------------------------------------------------------------------
 # Canonical 9-term species thermodynamics
 # ---------------------------------------------------------------------------
-@njit(cache=True)
 def species_thermo9(coeffs, Tint, T, cpR, hRT, gRT):
     """Fill ``cp/R, h/RT, g/RT`` for every species at temperature ``T``.
 
@@ -80,8 +82,8 @@ def species_thermo9(coeffs, Tint, T, cpR, hRT, gRT):
     """
     Ns = coeffs.shape[0]
     m = Tint.shape[1]
-    Tr = T.real
-    lnT = np.log(T)
+    Tr = kreal(T)
+    lnT = klog(T)
     Tinv = 1.0 / T
     Tinv2 = Tinv * Tinv
     T2 = T * T
@@ -118,13 +120,12 @@ def species_thermo9(coeffs, Tint, T, cpR, hRT, gRT):
         gRT[j] = h - s
 
 
-@njit(cache=True)
 def _mix_cp_h(coeffs, Tint, nj, T):
     """Mixture ``(Σ n_j cp_j/R, Σ n_j h_j/RT)`` at ``T`` (scalar, dtype-generic)."""
     Ns = coeffs.shape[0]
     m = Tint.shape[1]
-    Tr = T.real
-    lnT = np.log(T)  # unused for cp/h but keeps one code path; cheap
+    Tr = kreal(T)
+    lnT = klog(T)  # unused for cp/h but keeps one code path; cheap
     Tinv = 1.0 / T
     Tinv2 = Tinv * Tinv
     T2 = T * T
@@ -164,7 +165,6 @@ def _mix_cp_h(coeffs, Tint, nj, T):
 # ---------------------------------------------------------------------------
 # Element-potential HP equilibrium (CEA, Gordon & McBride NASA RP-1311)
 # ---------------------------------------------------------------------------
-@njit(cache=True)
 def _cea_lambda(nj, ntot, dln_nj, dln_n, dln_T):
     """CEA correction-damping factor in ``(0, 1]`` (RP-1311 eqs 3.1-3.3)."""
     Ns = nj.shape[0]
@@ -185,13 +185,12 @@ def _cea_lambda(nj, ntot, dln_nj, dln_n, dln_T):
         if x < TRACE and dln_nj[j] > 0.0:
             denom = dln_nj[j] - dln_n
             if denom > 1.0e-300:
-                lt = (-np.log(x) - LN_TRACE_CAP) / denom
+                lt = (-klog(x) - LN_TRACE_CAP) / denom
                 if 0.0 < lt < lam:
                     lam = lt
     return lam
 
 
-@njit(cache=True)
 def equilibrate_hp(coeffs, Tint, Af, b0, h_target, p, p_ref, T_init, ng, nj, Mout):
     """Solve HP equilibrium in place (gas + condensed); return ``(T, ntot, flag, nit)``.
 
@@ -285,14 +284,14 @@ def equilibrate_hp(coeffs, Tint, Af, b0, h_target, p, p_ref, T_init, ng, nj, Mou
     for it in range(MAX_ITER):
         nit = it + 1
         species_thermo9(coeffs, Tint, T, cpR, hRT, gRT)
-        lnp = np.log(p / p_ref)
+        lnp = klog(p / p_ref)
         for j in range(ng):
             if active_sp[j]:
                 # floor the mole fraction inside log so an underflowed active species stays finite
                 xj = nj[j] / ntot
                 if xj < MOLE_FRAC_FLOOR:
                     xj = MOLE_FRAC_FLOOR
-                fj[j] = gRT[j] + np.log(xj) + lnp
+                fj[j] = gRT[j] + klog(xj) + lnp
             else:
                 fj[j] = 0.0
         hhat_target = h_target / (RU * T)
@@ -454,9 +453,9 @@ def equilibrate_hp(coeffs, Tint, Af, b0, h_target, p, p_ref, T_init, ng, nj, Mou
 
         lam = _cea_lambda(nj, ntot, dln_nj, dln_n, dln_T)
         for j in range(ng):
-            nj[j] = nj[j] * np.exp(lam * dln_nj[j])
-        ntot = ntot * np.exp(lam * dln_n)
-        T = T * np.exp(lam * dln_T)
+            nj[j] = nj[j] * kexp(lam * dln_nj[j])
+        ntot = ntot * kexp(lam * dln_n)
+        T = T * kexp(lam * dln_T)
         # condensed moles update directly; a phase that goes non-positive is dropped
         for c in range(Nc):
             if included[c]:
@@ -474,7 +473,6 @@ def equilibrate_hp(coeffs, Tint, Af, b0, h_target, p, p_ref, T_init, ng, nj, Mou
 # ---------------------------------------------------------------------------
 # Complex-step seed via the implicit function theorem
 # ---------------------------------------------------------------------------
-@njit(cache=True)
 def _equil_sens(T_r, nj_r, ntot_r, M, Af, coeffs, Tint, b0_imag, h_imag, p_r, p_imag, ng):
     """Imaginary parts ``(dT, dnj[Ns], dntot)`` of the converged equilibrium state.
 
@@ -586,7 +584,6 @@ if BACKEND == "numba":
         return impl
 
 
-@njit(cache=True)
 def equilibrate_hp_cs(coeffs, Tint, Af, b0, h, p, p_ref, T_init, ng, nj_init):
     """Complex-step-capable HP equilibrium: real solve + IFT-spliced imaginary part.
 
@@ -598,15 +595,18 @@ def equilibrate_hp_cs(coeffs, Tint, Af, b0, h, p, p_ref, T_init, ng, nj_init):
     Ne = Af.shape[0]
     Ns = Af.shape[1]
     dim = Ne + 2 + (Ns - ng)
-    nj = nj_init.real.copy()
-    b0r = b0.real.copy()
+    nj = np.empty(Ns)
+    b0r = np.empty(Ne)
+    for j in range(Ns):
+        nj[j] = kreal(nj_init[j])
+    for i in range(Ne):
+        b0r[i] = kreal(b0[i])
     M = np.zeros((dim, dim))
-    T_r, ntot_r, flag, nit = equilibrate_hp(coeffs, Tint, Af, b0r, h.real, p.real, p_ref, float(T_init), ng, nj, M)
+    T_r, ntot_r, flag, nit = equilibrate_hp(coeffs, Tint, Af, b0r, kreal(h), kreal(p), p_ref, float(T_init), ng, nj, M)
     T, njc, ntot = _attach_equil_imag(T_r, nj, ntot_r, M, Af, coeffs, Tint, b0, h, p, ng)
     return T, njc, ntot, flag, nit
 
 
-@njit(cache=True)
 def equil_state_cs(coeffs, Tint, Af, b0, h, p, p_ref, T_init, ng, nj_init):
     """HP equilibrium reduced to ``(T, rho, c_eq, ntot, flag, nit)``; dtype-generic."""
     T, nj, ntot, flag, nit = equilibrate_hp_cs(coeffs, Tint, Af, b0, h, p, p_ref, T_init, ng, nj_init)
@@ -618,7 +618,6 @@ def equil_state_cs(coeffs, Tint, Af, b0, h, p, p_ref, T_init, ng, nj_init):
 # ---------------------------------------------------------------------------
 # Fixed-temperature (TP) equilibrium
 # ---------------------------------------------------------------------------
-@njit(cache=True)
 def equilibrate_tp(coeffs, Tint, Af, b0, T, p, p_ref, ng, nj):
     """Solve TP equilibrium (gas + condensed) at fixed ``T`` in place; return ``(ntot, flag, nit)``.
 
@@ -697,13 +696,13 @@ def equilibrate_tp(coeffs, Tint, Af, b0, T, p, p_ref, ng, nj):
     for it in range(MAX_ITER):
         nit = it + 1
         species_thermo9(coeffs, Tint, T, cpR, hRT, gRT)
-        lnp = np.log(p / p_ref)
+        lnp = klog(p / p_ref)
         for j in range(ng):
             if active_sp[j]:
                 xj = nj[j] / ntot
                 if xj < MOLE_FRAC_FLOOR:
                     xj = MOLE_FRAC_FLOOR
-                fj[j] = gRT[j] + np.log(xj) + lnp
+                fj[j] = gRT[j] + klog(xj) + lnp
             else:
                 fj[j] = 0.0
 
@@ -821,8 +820,8 @@ def equilibrate_tp(coeffs, Tint, Af, b0, T, p, p_ref, ng, nj):
 
         lam = _cea_lambda(nj, ntot, dln_nj, dln_n, 0.0)
         for j in range(ng):
-            nj[j] = nj[j] * np.exp(lam * dln_nj[j])
-        ntot = ntot * np.exp(lam * dln_n)
+            nj[j] = nj[j] * kexp(lam * dln_nj[j])
+        ntot = ntot * kexp(lam * dln_n)
         for c in range(Nc):
             if included[c]:
                 nj[ng + c] += lam * x[Ne + 1 + c]
@@ -839,7 +838,6 @@ def equilibrate_tp(coeffs, Tint, Af, b0, T, p, p_ref, ng, nj):
 # ---------------------------------------------------------------------------
 # Sound speeds
 # ---------------------------------------------------------------------------
-@njit(cache=True)
 def equilibrium_sound_speed(coeffs, Tint, Af, nj, ntot, T, p, ng):
     """Equilibrium speed of sound [m/s] from the converged TP-sensitivity block.
 
@@ -891,14 +889,14 @@ def equilibrium_sound_speed(coeffs, Tint, Af, nj, ntot, T, p, ng):
     # identity it, mirroring the HP compaction so the block stays non-singular.  Real moles.
     maxn = 0.0
     for j in range(ng):
-        nr = nj[j].real
+        nr = kreal(nj[j])
         if nr > maxn:
             maxn = nr
     floor = 1.0e-30 * maxn
     for i in range(Ne):
         active = False
         for j in range(ng):
-            if Af[i, j] != 0.0 and nj[j].real > floor:
+            if Af[i, j] != 0.0 and kreal(nj[j]) > floor:
                 active = True
                 break
         if not active:
@@ -935,13 +933,12 @@ def equilibrium_sound_speed(coeffs, Tint, Af, nj, ntot, T, p, ng):
     Cv = cp_eq + (p * V / T) * dVdT * dVdT / dVdP
     gamma_s = cp_eq / Cv
     a2 = -(p * V) * gamma_s / dVdP
-    return np.sqrt(a2)
+    return ksqrt(a2)
 
 
 # ---------------------------------------------------------------------------
 # Frozen (non-reacting) real-gas state -- the unburnt side of a flame
 # ---------------------------------------------------------------------------
-@njit(cache=True)
 def _frozen_T_real(coeffs, Tint, nj, h_target, T_init):
     """Solve ``Σ n_j H_j(T) = h_target`` for ``T`` (real Newton, f'(T)=cp_mix)."""
     T = T_init
@@ -957,7 +954,6 @@ def _frozen_T_real(coeffs, Tint, nj, h_target, T_init):
     return T
 
 
-@njit(cache=True)
 def _attach_frozen_imag(T_r, cp_mix, iseed):
     """Splice the frozen temperature's imaginary part ``iseed / cp_mix``.
 
@@ -969,7 +965,6 @@ def _attach_frozen_imag(T_r, cp_mix, iseed):
     return T_r + iseed / cp_mix
 
 
-@njit(cache=True)
 def _frozen_comp_seed(coeffs, Tint, n_feed, h, T_r):
     """``i [Im(h) - Σ_k H_k(T_r) Im(n_feed_k)]`` -- the frozen temperature's IFT seed.
 
@@ -989,7 +984,6 @@ def _frozen_comp_seed(coeffs, Tint, n_feed, h, T_r):
     return s
 
 
-@njit(cache=True)
 def frozen_state_from_moles_cs(feed_coeffs, feed_Tint, n_feed, h, p, T_init):
     """Frozen real-gas state ``(T, rho, c_frozen, ntot)`` of the unburnt mixture.
 
@@ -1001,8 +995,10 @@ def frozen_state_from_moles_cs(feed_coeffs, feed_Tint, n_feed, h, p, T_init):
     in ``n_feed``) and enthalpy propagate via the temperature's implicit-function
     seed -- the lone non-smooth step is the ``h -> T`` inversion.
     """
-    n_real = np.real(n_feed).copy()
-    T_r = _frozen_T_real(feed_coeffs, feed_Tint, n_real, h.real, T_init)
+    n_real = np.empty(n_feed.shape[0])
+    for k in range(n_feed.shape[0]):
+        n_real[k] = kreal(n_feed[k])
+    T_r = _frozen_T_real(feed_coeffs, feed_Tint, n_real, kreal(h), T_init)
     sum_ncp_r, _ = _mix_cp_h(feed_coeffs, feed_Tint, n_real, T_r)
     cp_mix_r = RU * sum_ncp_r
     iseed = _frozen_comp_seed(feed_coeffs, feed_Tint, n_feed, h, T_r)
@@ -1016,5 +1012,29 @@ def frozen_state_from_moles_cs(feed_coeffs, feed_Tint, n_feed, h, p, T_init):
     sum_ncp, _ = _mix_cp_h(feed_coeffs, feed_Tint, n_feed, T)
     cp_c = RU * sum_ncp
     gamma = cp_c / (cp_c - R_mix)
-    c = np.sqrt(gamma * R_mix * T)
+    c = ksqrt(gamma * R_mix * T)
     return T, rho, c, ntot
+
+
+# See :func:`nefes._backend.jit_kernels`.  ``_attach_equil_imag`` is deliberately absent:
+# it is the base of a numba specialization, and decorating it would hide that
+# registration behind a dispatcher, leaving numba to compile a body whose two branches
+# return different types.
+jit_kernels(
+    __name__,
+    (
+        "species_thermo9",
+        "_mix_cp_h",
+        "_cea_lambda",
+        "equilibrate_hp",
+        "_equil_sens",
+        "equilibrate_hp_cs",
+        "equil_state_cs",
+        "equilibrate_tp",
+        "equilibrium_sound_speed",
+        "_frozen_T_real",
+        "_attach_frozen_imag",
+        "_frozen_comp_seed",
+        "frozen_state_from_moles_cs",
+    ),
+)

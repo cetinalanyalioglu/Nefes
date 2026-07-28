@@ -310,6 +310,7 @@ def case_to_dict(
     extra_datasets=None,
     include_in_save=True,
     mean_flow_name="Mean flow",
+    internal_edges=True,
 ) -> dict:
     """Build a network (and optional results) as a UI-readable case mapping.
 
@@ -381,6 +382,17 @@ def case_to_dict(
     mean_flow_name : str, optional
         Name for the mean-flow dataset built from ``solution`` (default ``"Mean flow"``); the
         companion chemistry dataset, if any, is named ``"<mean_flow_name> chemistry"``.
+    internal_edges : bool, optional
+        Whether the mean-flow and chemistry series cover a composite element's *internal*
+        edges as well as the drawn ones (default ``True``).
+
+        A composite is one element on the canvas and several after expansion, so the two
+        counts differ whenever a network holds one.  Keeping the internals is what lets
+        :func:`~nefes.io.load_solution` rebuild the whole solver state from the file, and
+        it is why this defaults to ``True``.  It also means the series are longer than the
+        drawn network, which the UI binds to element by position and will refuse -- so pass
+        ``False`` when the document is for display rather than for reloading.  Every other
+        result the writer emits already covers the drawn edges only.
 
     Returns
     -------
@@ -409,6 +421,7 @@ def case_to_dict(
         nyquist,
         include_in_save,
         mean_flow_name,
+        internal_edges,
     )
     if extra_datasets:
         datasets = list(datasets) + list(extra_datasets)
@@ -537,13 +550,16 @@ def _build_datasets(
     nyquist,
     include_in_save,
     mean_flow_name="Mean flow",
+    internal_edges=True,
 ):
     datasets = []
     if solution is not None:
+        edges = _edge_ids(solution, internal_edges)
         items = []
         for name in _select_fields(fields):
             label, unit = _FIELD_META[name]
-            items.append(DataItem(label, "edge", [float(v) for v in solution.field(name)], unit))
+            values = solution.field(name)
+            items.append(DataItem(label, "edge", [float(values[e]) for e in edges], unit))
         if node_data:
             items += _node_items(network, items)
         info = [
@@ -551,7 +567,7 @@ def _build_datasets(
             MetaEntry("converged", "Converged", bool(solution.converged)),
         ]
         datasets.append(DataSet(mean_flow_name, items, include_in_save, info=info))
-        chem = _chemistry_items(network, solution)
+        chem = _chemistry_items(network, solution, edges)
         if chem:
             # Namespaced under the mean-flow name so several appended solutions never collide.
             datasets.append(
@@ -578,7 +594,21 @@ def _build_datasets(
     return datasets
 
 
-def _chemistry_items(network, solution):
+def _edge_ids(solution, internal_edges):
+    """Which edges the mean-flow and chemistry series run over.
+
+    Every edge of the compiled network, or -- when the internals are not wanted -- only
+    those a drawn element maps to.  A composite's internal edges append at the tail, so
+    the drawn ones keep their ids either way and a series binds to the same elements.
+    """
+    n_edges = int(solution.problem.n_edges)
+    cmap = getattr(solution.problem, "composite_map", None)
+    if internal_edges or cmap is None or not cmap.internal_edges:
+        return list(range(n_edges))
+    return [e for e in range(n_edges) if e not in cmap.internal_edges]
+
+
+def _chemistry_items(network, solution, edges):
     """Per-edge composition datasets: feed-stream mixture fractions, burnt marker, and species mass fractions.
 
     Emitted by default whenever the network transports a composition.  Each transported feed
@@ -587,19 +617,18 @@ def _chemistry_items(network, solution):
     per species present anywhere (mass fraction, ``0`` where the species is absent).  Light
     enough to always include -- the per-edge chemistry the solver otherwise hides behind the
     conserved mixture fractions.
+
+    ``edges`` is the edge list the mean-flow dataset was built over, so the two stay the
+    same length and bind to the same elements.
     """
     prob = solution.problem
     n_elem = int(prob.n_elem)
     if n_elem == 0:
         return []
-    # Every compiled edge, matching the mean-flow dataset: the composite *internal* edges append
-    # at the tail (no UI edge maps to them, so the UI simply ignores those trailing values), and
-    # including them lets a saved solution be reloaded as the full solver state (see load_solution).
-    n_edges = int(prob.n_edges)
     items = []
     # transported feed-stream mixture fractions (always present when composition is carried)
     for name in prob.scalar_names:
-        vals = [float(solution.mixture_fractions(e).get(name, 0.0)) for e in range(n_edges)]
+        vals = [float(solution.mixture_fractions(e).get(name, 0.0)) for e in edges]
         items.append(DataItem(f"xi:{name}", "edge", vals, ""))
     lib = network.gas.species_set
     if lib is not None:
@@ -608,12 +637,12 @@ def _chemistry_items(network, solution):
         # edge's model instead (frozen -> fresh, equilibrium -> burnt).
         marker_row = int(getattr(prob, "marker_row", -1))
         if marker_row >= 0:
-            burnt = [float(solution.marker(e)) for e in range(n_edges)]
+            burnt = [float(solution.marker(e)) for e in edges]
         else:
-            burnt = [0.0 if int(prob.edge_model[e]) == EQ_FROZEN else 1.0 for e in range(n_edges)]
+            burnt = [0.0 if int(prob.edge_model[e]) == EQ_FROZEN else 1.0 for e in edges]
         items.append(DataItem("burnt", "edge", burnt, ""))
         # solved chemical species (reacting only -- a perfect gas carries passive scalars, no species)
-        per_edge = [solution.species(e, basis="mass") for e in range(n_edges)]
+        per_edge = [solution.species(e, basis="mass") for e in edges]
         present = [s for s in (sp.name for sp in lib.species) if any(s in d for d in per_edge)]
         for s in present:
             vals = [float(d.get(s, 0.0)) for d in per_edge]

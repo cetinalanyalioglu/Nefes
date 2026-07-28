@@ -17,7 +17,7 @@ import yaml
 
 from nefes.elements import catalog as cat
 from nefes.elements.composite import CompositeElementSpec
-from nefes.io import load_case, save_case
+from nefes.io import case_to_dict, load_case, save_case
 from nefes.io.yaml_in import _parse_area_profile, _parse_fractions
 from nefes.shell import Network
 from nefes.thermo.configure import perfect_gas
@@ -155,6 +155,46 @@ def test_composite_provenance_roundtrip(tmp_path):
     sol3 = net3.solve()
     np.testing.assert_allclose(sol2.field("mdot"), sol3.field("mdot"), rtol=1e-10)
     assert float(sol3.composite("orf").throat_state["M"]) > 0.5
+
+
+def test_a_composite_makes_the_result_series_longer_than_the_drawing():
+    """The default keeps the internal edges, which is what a reload rebuilds the state from."""
+    net = _inline_net(cat.orifice(1.2e-3, name="orf"))
+    sol = net.solve()
+    doc = case_to_dict(net, solution=sol)
+    n_drawn = len(doc["model"]["edges"])
+    values = doc["data"]["datasets"][0]["items"][0]["values"]
+    assert len(values) == int(sol.problem.n_edges)
+    assert len(values) > n_drawn  # the orifice expands
+
+
+def test_a_display_document_carries_one_value_per_drawn_element():
+    """What the UI binds by position has to be as long as what it binds to.
+
+    A composite is one element on the canvas and several once expanded, so a document
+    written for display has to stop at the drawn ones -- every series in it, mean flow
+    and chemistry alike, since they are read as one set.
+    """
+    net = _inline_net(cat.orifice(1.2e-3, name="orf"))
+    sol = net.solve()
+    doc = case_to_dict(net, solution=sol, internal_edges=False)
+
+    n_drawn = len(doc["model"]["edges"])
+    n_nodes = len(doc["model"]["nodes"])
+    assert n_drawn < int(sol.problem.n_edges)  # the orifice really did expand
+    for dataset in doc["data"]["datasets"]:
+        for item in dataset["items"]:
+            want = n_nodes if item["target"] == "node" else n_drawn
+            assert len(item["values"]) == want, f"{dataset['name']} / {item['name']}"
+
+
+def test_display_and_full_documents_agree_on_the_drawn_edges():
+    """Dropping the internals must not shift what is left; the drawn edges keep their ids."""
+    net = _inline_net(cat.orifice(1.2e-3, name="orf"))
+    sol = net.solve()
+    full = case_to_dict(net, solution=sol)["data"]["datasets"][0]["items"][0]["values"]
+    drawn = case_to_dict(net, solution=sol, internal_edges=False)["data"]["datasets"][0]["items"][0]["values"]
+    assert drawn == full[: len(drawn)]
 
 
 def test_lumped_fanno_pipe_serializes_as_pipe(tmp_path):

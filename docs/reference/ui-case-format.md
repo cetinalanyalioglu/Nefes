@@ -21,6 +21,15 @@ Elements are not referenced by name or type; that positional rule is the entire 
 Mean-flow quantities live on edges.
 They can optionally be averaged onto the nodes for display; phase angles are never averaged in that way.
 
+## One element drawn, several solved
+
+An element that stands for several — an orifice, a nozzle, a segmented pipe — is one node on the canvas and several once expanded, joined by edges the drawing never shows.
+So the network's own edge count and the drawn one differ whenever a case holds one, and a series covering every solved edge is longer than the network it would be bound to.
+
+The mean-flow and chemistry series carry the expanded edges by default, because that is the whole solver state and is what lets a saved case be reloaded without solving again.
+A document written for display asks for the drawn edges instead (`internal_edges=False`), and every other result — forced response, eigenmodes — covers the drawn edges already.
+The internal edges append after the drawn ones, so an element keeps the same index either way.
+
 ## Metadata alongside the fields
 
 Each result set carries a display name and the per-element series.

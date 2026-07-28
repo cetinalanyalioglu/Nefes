@@ -183,3 +183,45 @@ def test_a_real_state_stays_real_through_every_reacting_entry_point():
     for fn, args in calls:
         for value in fn(*args):
             assert not np.iscomplexobj(np.asarray(value)), f"{fn.__name__} returned a complex state"
+
+
+class TestDtypePrimitives:
+    """The three primitives that let a shared body carry a dtype branch.
+
+    ``kiscomplex`` is asked which of the two solves a kernel is on, ``kimag`` reads a
+    complex-step seed off a value, and ``kcomplex`` builds one back.  A compiled build
+    answers all three at compile time, which is what lets the routines calling them be
+    given C types; an interpreted one answers at run time.  The two must agree, and the
+    active backend is whichever this session resolved -- so these run against it.
+    """
+
+    def test_a_real_value_carries_no_imaginary_part(self):
+        from nefes.assembly._prim import kimag, kiscomplex
+
+        assert not kiscomplex(1.5)
+        assert kimag(1.5) == 0.0
+
+    def test_a_complex_value_is_reported_as_one_even_with_a_zero_seed(self):
+        # The question is which solve this is, not whether the seed happens to be zero:
+        # a complex-step column crosses as complex128 whichever entry holds the step.
+        from nefes.assembly._prim import kimag, kiscomplex
+
+        assert kiscomplex(complex(1.5, 0.0))
+        assert kimag(complex(1.5, 0.0)) == 0.0
+        assert kimag(complex(1.5, 2.5)) == 2.5
+
+    def test_a_value_is_rebuilt_at_the_type_it_is_asked_for(self):
+        from nefes.assembly._prim import kcomplex
+
+        assert kcomplex(1.5, 2.5, 1.0j) == complex(1.5, 2.5)
+        # The imaginary part is dropped where the caller is real, which is the case no
+        # caller reaches with one worth keeping.
+        assert kcomplex(1.5, 2.5, 1.0) == 1.5
+
+    def test_the_step_survives_the_round_trip_it_is_carried_through(self):
+        # What the splice does with them: read the seed off the input, put it back on the
+        # output. A derivative is only exact if that loses nothing.
+        from nefes.assembly._prim import kcomplex, kimag, kreal
+
+        z = complex(2400.0, 1.0e-30)
+        assert kcomplex(kreal(z), kimag(z), z) == z

@@ -227,10 +227,28 @@ Named so far, per closure call:
 So the direction is fewer and cheaper crossings rather than faster maths, and 1.54x is the floor those changes approach rather than parity.
 One crossing was claimed while measuring: the solve handed its moles back through `np.asarray`, which compiled is a module-global lookup, an attribute lookup and a call into numpy on the way out of every solve -- a tenth of the closure, moved to the one public caller that wants an array.
 
-**Why `_attach_equil_imag` is not a mechanical fix.**
+**How the splice was made declarable.**
 Its caller is fused on `prim_t`, and the branch it exists to make is a genuine one on dtype: the real path must skip the sensitivity solve, the complex path must run it.
 Expressing that without a runtime type test needs a compile-time fused branch (`if prim_t is double:`), which the shared body cannot carry -- the same source feeds numba and the interpreter, and neither knows what that means.
-`_prim.pxd` resolves this for the small primitives by writing them twice, once as `cdef inline` and once in Python; whether that licence extends beyond primitives is the open design question, and it is what this item is waiting on rather than any measurement.
+
+The question moved into `_prim` instead, where the licence to write a routine twice already lives and exists for exactly this reason: `kiscomplex` asks which of the two solves this is, `kimag` reads a seed off a value, and `kcomplex` puts one back.
+Each is three lines, each is answered by the compiler in a compiled build and by the value in an interpreted one, and between them the splice becomes an ordinary declared routine writing into space the caller owns.
+The kernels above it are unchanged, which is the property that mattered.
+
+What it bought, measured before and against after on the same machine:
+
+| | before | after |
+|---|---|---|
+| warm closure, complex step | 11.50 µs | 8.07 µs |
+| warm closure, real | 6.06 µs | 6.04 µs |
+| a 15-element reacting solve | 27.6 ms | 25.4 ms |
+| that solve against numba | 3.54 | 3.39 |
+
+The complex-step path is where it lands, and that is the one a solve spends its time in: a Jacobian is built by complex step, so each real residual is followed by a column per unknown.
+The real path barely moves, because what the call cost it got back it spends again on the two buffer views and the copy that replace the tuple -- worth knowing before assuming the same change pays everywhere.
+
+Eight percent end to end, against thirteen predicted for this item; the accounting is honest but incomplete, since only about a quarter of the gap has been attributed to anything specific.
+Reaching the 1.54x floor needs the rest of it found, not just the part already named.
 
 `auto` prefers numba where numba is installed, which is every desktop session; the compiled backend is what a browser build has instead of nothing.
 

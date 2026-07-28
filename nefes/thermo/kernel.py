@@ -39,10 +39,23 @@ import numpy as np
 
 from nefes.thermo.constants import R_UNIVERSAL as RU  # universal gas constant [J/(mol*K)]
 
-from .._backend import BACKEND, jit_kernels
+from .._backend import jit_kernels
 
 if not cython.compiled:  # a compiled build cimports these instead
-    from ..assembly._prim import kexp, klog, kreal, kscratch, ksqrt, kview2, kviewb, kviewi, kzeros
+    from ..assembly._prim import (
+        kcomplex,
+        kexp,
+        kimag,
+        kiscomplex,
+        klog,
+        kreal,
+        kscratch,
+        ksqrt,
+        kview2,
+        kviewb,
+        kviewi,
+        kzeros,
+    )
     from ..assembly.dense import lu_factor, lu_solve, lu_solve_copy
 
 # Equilibrium-solver controls.
@@ -191,9 +204,15 @@ def _sens_scratch_len(Ns, Ne, ng):
 
 
 def _cs_scratch_len(Ns, Ne, ng):
-    """Floats :func:`equilibrate_hp_cs` wants, its two callees included."""
+    """Floats :func:`equilibrate_hp_cs` wants, its two callees included.
+
+    The trailing ``Ne`` is the splice's elemental seed, which it reads off ``b0`` an
+    entry at a time rather than through numpy.
+    """
     dim = Ne + 2 + (Ns - ng)
-    return Ns + Ne + dim * dim + _hp_scratch_len(Ns, Ne, ng) + _sens_scratch_len(Ns, Ne, ng)
+    # The two tails are the splice's: ``Ne`` for the elemental seed it reads off ``b0``,
+    # then the state it writes back, sized for the complex case at two floats a value.
+    return Ns + Ne + dim * dim + _hp_scratch_len(Ns, Ne, ng) + _sens_scratch_len(Ns, Ne, ng) + Ne + 2 * Ns + 4
 
 
 def _sound_scratch_len(Ns, Ne):
@@ -621,80 +640,53 @@ def _equil_sens(T_r, nj_r, ntot_r, M, Af, coeffs, Tint, b0_imag, h_imag, p_r, p_
     return dT, dnj, dntot
 
 
-def _attach_equil_imag(T_r, nj_r, ntot_r, M, Af, coeffs, Tint, b0, h, p, ng, scr_in):
-    """Return ``(T, nj, ntot)`` with IFT-spliced imaginary parts (dtype-dispatched).
+def _attach_equil_imag(T_r, nj_r, ntot_r, M, Af, coeffs, Tint, b0, h, p, ng, scr_in, nj_out, out):
+    """Write the equilibrium state with IFT-spliced imaginary parts into the caller's space.
 
-    Pure-Python base path; the ``@overload`` below provides the numba specializations, and
-    an ahead-of-time build compiles this body with Python semantics -- it asks what type
-    its arguments are, which no declaration can express.  Both of those make the work here
-    worth doing in as few operations as possible: it runs once per equilibrium solve, and a
-    reacting assembly pass makes tens of thousands.
+    ``out[0]`` takes the temperature and ``out[1]`` the total moles; ``nj_out`` takes the
+    moles, one per species.  Both follow the dtype of ``(b0, h, p)``, which is what the
+    caller is on: the three cross together, a complex-step column carrying all of them as
+    complex128 whichever holds the seed.
 
-    The scalars settle it, and only the scalars are asked.  The three state arguments cross
-    together -- a complex-step column carries ``(b0, h, p)`` as complex128 whichever of them
-    holds the seed, which is what :func:`equilibrate_hp_cs` documents and what a single
-    fused parameter enforces in a compiled build.  Asking ``b0`` as well would mean building
-    an array from a buffer on every solve, real ones included, and that costs more than the
-    equilibrium it is reporting on.
+    Nothing is handed back, and nothing here asks what type a *value* has.  Which of the
+    two solves this is comes from :func:`kiscomplex`, which the compiler answers rather
+    than the run: compiled it is a constant and the branch it guards is dropped, which is
+    what lets every argument above be given a C type.  Asked of a value instead, the call
+    itself would cross into Python and cost several hundred nanoseconds -- once per solve,
+    and a reacting assembly pass makes tens of thousands.
+
+    ``scr_in`` is working space of at least :func:`_sens_scratch_len` floats *plus* ``Ne``
+    for the elemental seed; anything shorter and the sensitivity solve allocates its own.
     """
-    if not (isinstance(h, complex) or isinstance(p, complex)):
-        return T_r, nj_r, ntot_r
-    nj_r = np.asarray(nj_r)
-    b0_imag = np.imag(np.asarray(b0, dtype=np.complex128))
+    Ne = Af.shape[0]
+    Ns = Af.shape[1]
+    if not kiscomplex(h) and not kiscomplex(p) and not kiscomplex(b0[0]):
+        out[0] = T_r
+        out[1] = ntot_r
+        for j in range(Ns):
+            nj_out[j] = nj_r[j]
+        return
+
+    # The elemental seed, read off b0 an entry at a time rather than through numpy: a
+    # compiled build has no array here to take the imaginary half of, and an interpreted
+    # one is copying Ne floats.
+    need = _sens_scratch_len(Ns, Ne, ng)
+    if scr_in.shape[0] >= need + Ne:
+        b0_imag = scr_in[need : need + Ne]
+        sens_scr = scr_in[0:need]
+    else:
+        b0_imag = kzeros(Ne, 0.0)
+        sens_scr = scr_in[0:0]
+    for i in range(Ne):
+        b0_imag[i] = kimag(b0[i])
+
     dT, dnj, dntot = _equil_sens(
-        T_r,
-        nj_r,
-        ntot_r,
-        M,
-        Af,
-        coeffs,
-        Tint,
-        b0_imag,
-        float(np.imag(h)),
-        float(np.real(p)),
-        float(np.imag(p)),
-        ng,
-        scr_in,
+        T_r, nj_r, ntot_r, M, Af, coeffs, Tint, b0_imag, kimag(h), kreal(p), kimag(p), ng, sens_scr
     )
-    T = complex(T_r, dT)
-    ntot = complex(ntot_r, dntot)
-    # Built in one operation rather than a species at a time: written as a loop, each entry
-    # is a Python complex object made and thrown away, which on a large product slate costs
-    # more than the equilibrium solve it is reporting.  numba is unaffected -- its
-    # specialization below carries a loop of its own, which it compiles.
-    nj = nj_r + 1j * np.asarray(dnj)
-    return T, nj, ntot
-
-
-if not cython.compiled and BACKEND == "numba":
-    # numba resolves the dtype dispatch of the base bodies at compile time instead,
-    # so each specialization is branch-free and returns its own concrete type.
-    from numba import types
-    from numba.extending import overload
-
-    @overload(_attach_equil_imag, inline="always")
-    def _attach_equil_imag_ovl(T_r, nj_r, ntot_r, M, Af, coeffs, Tint, b0, h, p, ng, scr_in):
-        b0_complex = getattr(b0, "dtype", None) is not None and isinstance(b0.dtype, types.Complex)
-        any_complex = b0_complex or isinstance(h, types.Complex) or isinstance(p, types.Complex)
-
-        if any_complex:
-
-            def impl(T_r, nj_r, ntot_r, M, Af, coeffs, Tint, b0, h, p, ng, scr_in):
-                dT, dnj, dntot = _equil_sens(
-                    T_r, nj_r, ntot_r, M, Af, coeffs, Tint, b0.imag, h.imag, p.real, p.imag, ng, scr_in
-                )
-                Ns = nj_r.shape[0]
-                nj = np.empty(Ns, dtype=np.complex128)
-                for j in range(Ns):
-                    nj[j] = complex(nj_r[j], dnj[j])
-                return complex(T_r, dT), nj, complex(ntot_r, dntot)
-
-            return impl
-
-        def impl(T_r, nj_r, ntot_r, M, Af, coeffs, Tint, b0, h, p, ng, scr_in):
-            return T_r, nj_r, ntot_r
-
-        return impl
+    out[0] = kcomplex(T_r, dT, h)
+    out[1] = kcomplex(ntot_r, dntot, h)
+    for j in range(Ns):
+        nj_out[j] = kcomplex(nj_r[j], dnj[j], h)
 
 
 def equilibrate_hp_cs(coeffs, Tint, Af, b0, h, p, p_ref, T_init, ng, nj_init, scr_in):
@@ -731,15 +723,20 @@ def equilibrate_hp_cs(coeffs, Tint, Af, b0, h, p, p_ref, T_init, ng, nj_init, sc
     # hundred floats and removes the question.
     hp_at = own
     sens_at = own + _hp_scratch_len(Ns, Ne, ng)
+    out_at = sens_at + _sens_scratch_len(Ns, Ne, ng) + Ne
     T_r, ntot_r, flag, nit = equilibrate_hp(
         coeffs, Tint, Af, b0r, kreal(h), kreal(p), p_ref, float(T_init), ng, nj, M, scr[hp_at:sens_at]
     )
-    T, njc, ntot = _attach_equil_imag(T_r, nj, ntot_r, M, Af, coeffs, Tint, b0, h, p, ng, scr[sens_at:need])
+    # The splice writes into the tail of the same buffer, read at the state's dtype: a
+    # complex value is two floats, which is what the sizing above already allows for.
+    njc = kscratch(scr, out_at, Ns, h)
+    outv = kscratch(scr, out_at + 2 * Ns, 2, h)
+    _attach_equil_imag(T_r, nj, ntot_r, M, Af, coeffs, Tint, b0, h, p, ng, scr[sens_at:out_at], njc, outv)
     # The moles go back as they are.  Naming ``np.asarray`` here would be a module-global
     # lookup, an attribute lookup and a call into numpy on every solve, and every caller in
     # the hot path wants a buffer to read rather than an array to keep; the one caller that
     # wants an array -- the public entry point, called once -- asks for it there.
-    return T, njc, ntot, flag, nit
+    return outv[0], njc, outv[1], flag, nit
 
 
 def equil_state_cs(coeffs, Tint, Af, b0, h, p, p_ref, T_init, ng, nj_init, scr_in):
@@ -1200,6 +1197,7 @@ jit_kernels(
         "equil_scratch_len",
         "equilibrate_hp",
         "_equil_sens",
+        "_attach_equil_imag",
         "equilibrate_hp_cs",
         "equil_state_cs",
         "equilibrate_tp",

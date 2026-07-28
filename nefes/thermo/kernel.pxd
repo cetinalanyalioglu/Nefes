@@ -25,7 +25,8 @@ ctypedef long long i64
 cdef double TRACE
 cdef double LN_TRACE_CAP
 
-from nefes.assembly._prim cimport (kexp, klog, kreal, kscratch, ksqrt, kview2, kviewb,
+from nefes.assembly._prim cimport (kcomplex, kexp, kimag, kiscomplex, klog, kreal,
+                                   kscratch, ksqrt, kview2, kviewb,
                                   kviewi, kzeros, prim_t)
 from nefes.assembly.dense cimport lu_factor, lu_solve, lu_solve_copy
 
@@ -116,13 +117,25 @@ cpdef tuple _equil_sens(double T_r, double[:] nj_r, double ntot_r, double[:, ::1
                         double[:] b0_imag, double h_imag, double p_r, double p_imag,
                         long long ng, double[::1] scr_in)
 
+# The splice, declared: which of the two solves it is on comes from ``kiscomplex``, which
+# the compiler answers, so every argument below can carry a C type and the call is a C
+# call.  Results go into space the caller owns rather than back as a tuple.
+@cython.locals(Ne=Py_ssize_t, Ns=Py_ssize_t, i=Py_ssize_t, j=Py_ssize_t, need=Py_ssize_t,
+               b0_imag=double[::1], sens_scr=double[::1],
+               dT=double, dntot=double, dnj=double[::1])
+cpdef void _attach_equil_imag(double T_r, double[::1] nj_r, double ntot_r, double[:, ::1] M,
+                              double[:, ::1] Af, double[:, :, ::1] coeffs, double[:, ::1] Tint,
+                              prim_t[:] b0, prim_t h, prim_t p, long long ng,
+                              double[::1] scr_in, prim_t[::1] nj_out, prim_t[::1] out)
+
 # The complex-step seed is attached here.  ``equilibrate_hp_cs`` runs the real solve and
 # hands its converged reduced matrix to the splice; the arrays that cross between them are
 # real, and only the value carried back out is generic.
 @cython.locals(j=Py_ssize_t, i=Py_ssize_t, Ne=Py_ssize_t, Ns=Py_ssize_t, dim=Py_ssize_t,
                nj=double[::1], b0r=double[::1], M=double[:, ::1], scr=double[::1],
                T_r=double, ntot_r=double, own=Py_ssize_t, need=Py_ssize_t,
-               hp_at=Py_ssize_t, sens_at=Py_ssize_t,
+               hp_at=Py_ssize_t, sens_at=Py_ssize_t, out_at=Py_ssize_t,
+               njc=prim_t[::1], outv=prim_t[::1],
                flag=Py_ssize_t, nit=Py_ssize_t)
 cpdef tuple equilibrate_hp_cs(double[:, :, ::1] coeffs, double[:, ::1] Tint, double[:, ::1] Af,
                               prim_t[:] b0, prim_t h, prim_t p, double p_ref, double T_init,

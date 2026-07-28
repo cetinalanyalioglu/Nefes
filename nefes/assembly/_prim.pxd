@@ -55,6 +55,48 @@ cdef inline prim_t klog(prim_t z) noexcept nogil:
         return clog(z)
 
 
+cdef inline double kimag(prim_t z) noexcept nogil:
+    """Imaginary part of a real or complex argument, resolved at compile time.
+
+    Zero for a real argument, as ``float.imag`` is in Python, so a caller reading a seed
+    off a value need not first ask which it has.
+    """
+    if prim_t is double:
+        return 0.0
+    else:
+        return z.imag
+
+
+cdef inline bint kiscomplex(prim_t z) noexcept nogil:
+    """Whether ``z`` carries an imaginary part at all, resolved at compile time.
+
+    Not whether that part is non-zero: a complex-step column crosses as complex128 even
+    where the seed sits elsewhere, and the question every caller is really asking is
+    which of the two solves it is on.  Compiled this is a constant and the branch it
+    guards is dropped, which is the whole reason it exists -- a kernel that asked the
+    same question of a Python object could not be given C types at all.
+    """
+    if prim_t is double:
+        return False
+    else:
+        return True
+
+
+cdef inline prim_t kcomplex(double re, double im, prim_t z) noexcept nogil:
+    """A value of ``z``'s type from a real and an imaginary part; ``z``'s value is unused.
+
+    The type has to be carried by an argument for the specialization to be chosen, as it
+    is in :func:`kzeros`.  The imaginary part is dropped in the real specialization, where
+    no caller reaches this with one worth keeping: the imaginary parts are spliced on the
+    complex path alone.  Writing it this way is what lets one shared body carry the
+    splice, since ``re + 1j * im`` cannot be spelled generically.
+    """
+    if prim_t is double:
+        return re
+    else:
+        return re + 1j * im
+
+
 cdef inline prim_t[::1] kzeros(Py_ssize_t n, prim_t z):
     """A zeroed buffer of length ``n`` at ``z``'s type, allocated without going through numpy.
 

@@ -10,8 +10,8 @@ same names from ``_prim.pxd``, where each is a fused-type inline function resolv
 ``sqrt`` or ``csqrt`` at compile time.  That header and this module are the *only* place
 the two spellings exist; every kernel body above them is shared, and calls these by name.
 
-Public: :func:`ksqrt`, :func:`kexp`, :func:`klog`, :func:`kreal`, :func:`kzeros`,
-:func:`kview2`, :func:`kview3`, :func:`kviewi`, :func:`kviewb`, :func:`kscratch`.
+Public: :func:`ksqrt`, :func:`kexp`, :func:`klog`, :func:`kreal`, :func:`kimag`, :func:`kiscomplex`,
+:func:`kcomplex`, :func:`kzeros`, :func:`kview2`, :func:`kview3`, :func:`kviewi`, :func:`kviewb`, :func:`kscratch`.
 """
 
 import numpy as np
@@ -23,6 +23,9 @@ __all__ = [
     "kexp",
     "klog",
     "kreal",
+    "kimag",
+    "kiscomplex",
+    "kcomplex",
     "kzeros",
     "kview2",
     "kview3",
@@ -97,6 +100,67 @@ def kreal(z):
     float
     """
     return z.real
+
+
+def kimag(z):
+    """Imaginary part of a real or complex argument.
+
+    Python gives every number an ``.imag``, zero for a real one, so this is a
+    pass-through here; C does not, so the compiled twin resolves it per specialization.
+
+    Parameters
+    ----------
+    z : float or complex
+
+    Returns
+    -------
+    float
+    """
+    return z.imag
+
+
+def kiscomplex(z):
+    """Whether ``z`` carries an imaginary part at all.
+
+    Not whether that part is non-zero: a complex-step column crosses as complex128 even
+    where the seed sits elsewhere, and the question every caller is really asking is
+    which of the two solves it is on.
+
+    Asked here of the value, which is what an interpreted backend can do; the compiled
+    twin answers it per specialization, where it becomes a constant and the branch it
+    guards is dropped.  That is what lets the routines below it be given C types.
+
+    Parameters
+    ----------
+    z : float or complex
+
+    Returns
+    -------
+    bool
+    """
+    return isinstance(z, complex)
+
+
+def kcomplex(re, im, z):
+    """A value carrying ``re`` and ``im``, at the dtype of ``z``; ``z``'s value is unused.
+
+    The imaginary part is dropped where ``z`` is real, which no caller reaches with one
+    worth keeping: the imaginary parts are spliced on the complex path alone.  The type
+    travels as an argument because that is how the compiled twin chooses a
+    specialization, and it is what lets one shared body carry a splice that cannot be
+    written generically.
+
+    Parameters
+    ----------
+    re, im : float
+    z : float or complex
+        A value at the wanted dtype.
+
+    Returns
+    -------
+    float or complex
+    """
+    return complex(re, im) if kiscomplex(z) else re
 
 
 def kzeros(n, z):
@@ -273,13 +337,42 @@ if BACKEND == "numba":
 
         return impl
 
+    @overload(kcomplex, inline="always")
+    def _kcomplex_ovl(re, im, z):
+        # Resolved at typing time rather than by a branch: a branch would leave the two
+        # sides returning different types, which is exactly what the caller cannot store.
+        if isinstance(z, types.Complex):
+
+            def impl(re, im, z):
+                return complex(re, im)
+
+            return impl
+
+        def impl(re, im, z):
+            return re
+
+        return impl
+
+    @overload(kiscomplex, inline="always")
+    def _kiscomplex_ovl(z):
+        # A constant here, as it is in the compiled build, so the branch it guards is
+        # dropped rather than compiled: the two sides of that branch do different amounts
+        # of work and return different types, and only one of them is ever reachable.
+        dtype = getattr(z, "dtype", z)
+        answer = isinstance(dtype, types.Complex)
+
+        def impl(z):
+            return answer
+
+        return impl
+
 
 # Compiled with the kernels that call it, so a caller reaches a dispatcher rather than
-# an interpreted function (see :func:`nefes._backend.jit_kernels`).  ``kscratch`` is
-# deliberately absent: it is the base of the numba specialization above, and decorating it
-# would hide that registration behind a dispatcher, leaving numba to compile a body whose
-# two branches return different types.
+# an interpreted function (see :func:`nefes._backend.jit_kernels`).  ``kscratch``,
+# ``kcomplex`` and ``kiscomplex`` are deliberately absent: each is the base of one of the
+# specializations above, and decorating one would hide that registration behind a
+# dispatcher, leaving numba to compile a body whose two branches return different types.
 jit_kernels(
     __name__,
-    ("ksqrt", "kexp", "klog", "kreal", "kzeros", "kview2", "kview3", "kviewi", "kviewb"),
+    ("ksqrt", "kexp", "klog", "kreal", "kimag", "kzeros", "kview2", "kview3", "kviewi", "kviewb"),
 )

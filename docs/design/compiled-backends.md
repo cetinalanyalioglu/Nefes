@@ -114,6 +114,30 @@ Compiled modules land in `nefes/_accel`, mirroring the package layout, rather th
 Keeping them apart is what lets one checkout run any backend, so the three can be compared against each other — which is how their agreement is checked at all.
 While the build covers only part of the kernel layer, `auto` prefers numba: anything uncompiled falls back to plain Python, so a partial build is slower than numba rather than faster.
 
+## The order the port has to go in {#sec-backends-order}
+
+A compiled kernel and a jitted one cannot share an array between them.
+The compiled side holds a typed buffer, and handing that to a numba function passes a memoryview object rather than the array numba expects, which it refuses to type.
+Declaring the parameter untyped avoids it, at the cost of the typing that made compiling the module worth it.
+
+So a module can be compiled once every kernel it calls has been, and not before — which fixes the order, bottom-up along the call graph:
+
+| | module | calls |
+|---|---|---|
+| done | `assembly._prim` | — (a header when compiled) |
+| done | `assembly.smooth`, `assembly.dense` | the primitives |
+| done | `thermo.perfect_gas` | the primitives |
+| done | `assembly.closure` | `thermo.perfect_gas` |
+| next | `thermo.kernel` | `assembly.dense`, the primitives |
+| | `thermo.edge_state` | `thermo.kernel`, `assembly.smooth` |
+| | `thermo.api` | `thermo.edge_state`, `thermo.perfect_gas` |
+| | `assembly.recover` | `thermo.api`, `assembly.closure` |
+| | `elements.kernels` | `assembly.smooth` |
+| | `assembly.assemble` | `assembly.recover`, `elements.kernels` |
+
+Every remaining module is therefore gated on the equilibrium engine, and the engine is gated on its working arrays (see above).
+Compiling one out of turn does not merely lose speed; it stops the call working at all.
+
 ## Knowing what is compiled {#sec-backends-coverage}
 
 That fallback is the one failure in this design that would otherwise look like success.

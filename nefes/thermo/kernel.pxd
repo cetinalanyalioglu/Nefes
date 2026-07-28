@@ -19,11 +19,21 @@ cimport cython
 ctypedef unsigned char u8
 ctypedef long long i64
 
-# Read inside a nogil kernel, so these two must be C globals rather than Python ones.
-# The rest stay Python-visible: other modules import them, and nothing without the GIL
-# reads them.
+# The engine's constants, as C globals.  Left Python, each use is a lookup in the module
+# dictionary, an unboxing and arithmetic on objects rather than on doubles -- in the
+# Newton loop's own control, and in ``RU``, which sits in the hottest expression the
+# package has.  Declared here they are immediate operands, which is what they read as.
+#
+# A C global cannot be read from outside the module, so anything another module imports
+# is published again at the foot of the body; ``RU`` is the only one, and its readers are
+# on the once-per-solution path where a Python float costs nothing.
 cdef double TRACE
 cdef double LN_TRACE_CAP
+cdef double RU
+cdef double TOL
+cdef double MOLE_FRAC_FLOOR
+cdef double CONDENSED_INCLUDE_TOL
+cdef long long MAX_ITER
 
 from nefes.assembly._prim cimport (kcomplex, kexp, kimag, kiscomplex, klog, kreal,
                                    kscratch, ksqrt, kview2, kviewb,

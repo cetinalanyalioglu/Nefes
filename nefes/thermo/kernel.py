@@ -1208,3 +1208,9 @@ jit_kernels(
         "frozen_state_from_moles_cs",
     ),
 )
+
+
+if cython.compiled:
+    # ``RU`` is a C constant when compiled, and a C constant cannot be read from outside
+    # the module.  Publishing it again keeps it importable, as it is elsewhere.
+    globals()["RU"] = RU

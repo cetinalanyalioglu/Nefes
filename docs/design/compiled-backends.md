@@ -212,10 +212,17 @@ A declared call is a C call and costs nothing worth naming.
 A tuple return costs forty times that, because a real Python tuple is built and every value in it boxed -- a float becomes an object, an array becomes a memoryview object.
 A call to a routine the `.pxd` does not cover costs two hundred and fifty times it: every argument is boxed on the way in, and an array argument is the expensive kind.
 
-**So the inner loop is not where the gap lives.**
-Timed over its iteration cap, where per-call cost amortizes away, one Newton iteration of `equilibrate_hp` is **324 ns jitted against 500 ns compiled -- 1.54x**.
-Everything that loop calls is declared, so that ratio is the arithmetic and the un-inlined C calls together, with no object crossing in it at all.
-A warm closure takes a couple of those iterations and runs 1.44 µs against 6.06 µs, so the loop accounts for about a tenth of the gap and the crossings around it for the rest.
+**The inner loop is not where most of the gap lives, but it was not clean either.**
+Timed over its iteration cap, where per-call cost amortizes away, one Newton iteration of `equilibrate_hp` was **324 ns jitted against 500 ns compiled -- 1.54x**.
+That was first read as the floor, on the grounds that everything the loop calls is declared.
+Reading the disassembly rather than the timings said otherwise: the loop was fetching `RU`, `TOL`, `MAX_ITER`, `MOLE_FRAC_FLOOR` and `CONDENSED_INCLUDE_TOL` out of the module dictionary, boxing doubles to compare against them, and unboxing the answers -- nine `PyFloat_FromDouble`, five `PyObject_RichCompare`, five `PyObject_IsTrue` and thirty-one deallocations per call.
+`TRACE` and `LN_TRACE_CAP` were already C globals for exactly this reason; the rest had simply never been added.
+
+Declaring them took the loop to **365 ns against 326 jitted -- 1.12x**, and `equilibrate_hp` from 4,718 machine instructions to 4,004 with none of those Python calls left in it.
+So the arithmetic core is at parity, as the per-species measurement always said it was, and the whole of the remaining gap is in the layers around it.
+
+A lesson worth keeping: a timing decomposition says how much, and only the generated code says what.
+Three attributions were made from timings alone here and two of them were wrong.
 
 Named so far, per closure call:
 
@@ -247,8 +254,10 @@ What it bought, measured before and against after on the same machine:
 The complex-step path is where it lands, and that is the one a solve spends its time in: a Jacobian is built by complex step, so each real residual is followed by a column per unknown.
 The real path barely moves, because what the call cost it got back it spends again on the two buffer views and the copy that replace the tuple -- worth knowing before assuming the same change pays everywhere.
 
-Eight percent end to end, against thirteen predicted for this item; the accounting is honest but incomplete, since only about a quarter of the gap has been attributed to anything specific.
-Reaching the 1.54x floor needs the rest of it found, not just the part already named.
+Eight percent end to end, against thirteen predicted for this item.
+
+Together with the constants above, a 15-element reacting solve went 27.6 -> 23.3 ms and the ratio 3.54 -> 3.07.
+What is left is the crossings between the closure and the solve: the tuple returns still in the chain, the bundle accessors handing back several memoryviews at once, and the memoryview reference counting that survives everywhere -- thirty-one clears and fourteen increments in `equilibrate_hp` alone.
 
 `auto` prefers numba where numba is installed, which is every desktop session; the compiled backend is what a browser build has instead of nothing.
 

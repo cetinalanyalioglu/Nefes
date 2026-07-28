@@ -624,11 +624,20 @@ def _equil_sens(T_r, nj_r, ntot_r, M, Af, coeffs, Tint, b0_imag, h_imag, p_r, p_
 def _attach_equil_imag(T_r, nj_r, ntot_r, M, Af, coeffs, Tint, b0, h, p, ng, scr_in):
     """Return ``(T, nj, ntot)`` with IFT-spliced imaginary parts (dtype-dispatched).
 
-    Pure-Python base path (used if ever called outside numba); the ``@overload``
-    below provides the compiled specializations.
+    Pure-Python base path; the ``@overload`` below provides the numba specializations, and
+    an ahead-of-time build compiles this body with Python semantics -- it asks what type
+    its arguments are, which no declaration can express.  Both of those make the work here
+    worth doing in as few operations as possible: it runs once per equilibrium solve, and a
+    reacting assembly pass makes tens of thousands.
+
+    The scalars settle it, and only the scalars are asked.  The three state arguments cross
+    together -- a complex-step column carries ``(b0, h, p)`` as complex128 whichever of them
+    holds the seed, which is what :func:`equilibrate_hp_cs` documents and what a single
+    fused parameter enforces in a compiled build.  Asking ``b0`` as well would mean building
+    an array from a buffer on every solve, real ones included, and that costs more than the
+    equilibrium it is reporting on.
     """
-    complex_in = np.iscomplexobj(np.asarray(b0)) or isinstance(h, complex) or isinstance(p, complex)
-    if not complex_in:
+    if not (isinstance(h, complex) or isinstance(p, complex)):
         return T_r, nj_r, ntot_r
     nj_r = np.asarray(nj_r)
     b0_imag = np.imag(np.asarray(b0, dtype=np.complex128))
@@ -649,9 +658,11 @@ def _attach_equil_imag(T_r, nj_r, ntot_r, M, Af, coeffs, Tint, b0, h, p, ng, scr
     )
     T = complex(T_r, dT)
     ntot = complex(ntot_r, dntot)
-    nj = nj_r.astype(np.complex128)
-    for j in range(nj_r.shape[0]):
-        nj[j] = complex(nj_r[j], dnj[j])
+    # Built in one operation rather than a species at a time: written as a loop, each entry
+    # is a Python complex object made and thrown away, which on a large product slate costs
+    # more than the equilibrium solve it is reporting.  numba is unaffected -- its
+    # specialization below carries a loop of its own, which it compiles.
+    nj = nj_r + 1j * np.asarray(dnj)
     return T, nj, ntot
 
 

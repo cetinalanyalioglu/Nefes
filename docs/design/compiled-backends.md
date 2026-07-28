@@ -82,7 +82,7 @@ A pivot vector is whole numbers, a phase-present flag is a byte, and the sound s
 Two places had to be cleared rather than merely written, and they are the two that read before writing: a condensed species is never given a correction of its own, so the damping factor reads zeros there, and the condensed rows of the sensitivity right-hand side are zero by construction.
 Handed a used buffer, both would otherwise read the last solve's numbers.
 
-On the reacting 42-edge combustor this took the compiled build from 765 ms to 571 ms per solve, against 127 ms under numba.
+On the reacting 42-edge combustor this took the compiled build from 765 ms to 571 ms per solve, against 126 ms under numba.
 
 ## Routes that do not work {#sec-backends-rejected}
 
@@ -135,8 +135,8 @@ A reacting mean-flow solve of the packaged 42-edge combustor case, whose Jacobia
 
 | backend | solve | residual (all real) | Jacobian (complex-stepped) |
 |---|---|---|---|
-| numba | 126 ms | 1.68 ms | 6.72 ms |
-| compiled | 571 ms | 6.63 ms | 35.6 ms |
+| numba | 126 ms | 1.74 ms | 6.79 ms |
+| compiled | 539 ms | 6.44 ms | 33.8 ms |
 | plain Python | 24.9 s | — | — |
 
 So the compiled backend is about forty times the interpreted one and about four and a half times slower than the jitted one.
@@ -151,10 +151,47 @@ Three of the four calls the innermost reacting path makes — into the equilibri
 Declaring them is most of what the 765-to-571 was.
 The habit to keep: a cross-module call that is not `cimport`ed is a Python call, and nothing says so at build time.
 
-**The complex-step splice**, still outstanding.
-`_attach_equil_imag` chooses between returning a real state and a complex one, which no single declaration can express, so it is left untyped and runs with Python semantics: `np.asarray` and `np.iscomplexobj` on every solve, and on the complex path a per-species Python loop building the complex mole vector.
-That is about 2.5 µs per call against 47,000 calls in one solve of the case above — roughly 100 ms of the 571, and it is paid on the real path too.
-Removing it means expressing the splice as arithmetic rather than as a type test, the way `_attach_frozen_imag` already does: a primitive that carries a real part and an imaginary one and resolves at compile time to either.
+**Objects made per solve**, largely removed.
+`_attach_equil_imag` chooses between returning a real state and a complex one, which no single declaration can express, so it is left untyped and runs with Python semantics.
+It was asking whether its elemental vector was complex, which meant building an array from a buffer on every solve — real ones included, where the answer is always no.
+The three state arguments cross together, which is what one fused parameter enforces and what the public entry point promotes to ensure, so two scalar type tests answer the same question without allocating: 571 ms to 538 ms.
+Its per-species loop over the complex mole vector went the same way, into one vector operation.
+
+## What the remaining gap is, and what it is not {#sec-backends-remaining}
+
+Four and a half times is worth understanding rather than guessing at, and the guesses were wrong.
+Each of these was measured, and each is recorded because ruling a cause out is worth as much as finding one.
+
+**It is not the arithmetic.**
+Timing a kernel from Python charges every call for handing its arguments across; sweeping the work per call separates the two, and the slope is what the maths costs.
+For the species polynomial evaluator that slope is **4.6 ns per species compiled against 4.3 jitted** — parity.
+The instruction mixes agree too: about twenty multiplies and twenty adds either way, both scalar, neither vectorized, neither using fused multiply-add.
+
+**It is not division by constants.**
+The evaluator divides by 3 and by 5, which a compiler may not fold without fast-math, and four `divsd` survive in the compiled body.
+Replacing them with reciprocal multiplies removes three and is worth 8% of that one kernel — real, and nowhere near the gap.
+
+**It is not passing memoryviews between kernels.**
+A memoryview argument is a 208-byte structure passed by value, and the innermost evaluator takes six of them.
+In isolation that costs 2.35 ns a call, which is what six plain pointers cost.
+
+**It is the cost of a call, and it compounds with depth.**
+Every layer of the reacting path, measured on the same warm state, one Python crossing included in each:
+
+| | numba | compiled | ratio |
+|---|---|---|---|
+| `_product_blocks` | 1.01 µs | 1.28 µs | 1.3 |
+| `species_thermo9` | 0.29 µs | 0.74 µs | 2.5 |
+| `lu_solve_copy` | 0.31 µs | 0.81 µs | 2.6 |
+| `equilibrate_hp`, one warm solve | 1.79 µs | 3.78 µs | 2.1 |
+| `equilibrate_hp_cs`, its wrapper | 1.90 µs | 4.91 µs | 2.6 |
+| the whole warm closure | 1.38 µs | 7.21 µs | 5.2 |
+
+The ratio rising monotonically with how deep the call sits is the signature of a fixed cost per call rather than slow arithmetic: the closure is several layers deep and a reacting assembly evaluates it tens of thousands of times.
+Crossing into a kernel *from Python* costs 708 ns compiled against 268 ns jitted, because a buffer must be acquired for each array argument — which is why a small kernel timed from Python looks far worse than it is, and why the `cimport`s above mattered so much.
+
+So the direction is fewer crossings rather than faster maths.
+Two are known and unclaimed: the warm closure still allocates its elemental vector and its composition guess through `kzeros`, at roughly 180 ns each compiled against 14 ns jitted, and the layers between the closure and the Newton solve exist for readability rather than necessity.
 
 `auto` prefers numba where numba is installed, which is every desktop session; the compiled backend is what a browser build has instead of nothing.
 

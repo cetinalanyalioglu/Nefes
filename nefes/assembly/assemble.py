@@ -14,20 +14,24 @@ Each column recomputes just those rows and scatters ``Im/h`` into the fixed CSC
 pattern, keeping assembly cost proportional to the number of nonzeros.
 """
 
+import cython
 import numpy as np
 import scipy.sparse as sp
 
-from .._backend import njit
-from ..elements.kernels import node_donor, node_residual
+from .._backend import jit_kernels
 from ..thermo.api import PERFECT_GAS
-from .recover import ES_MDOT, NS_EST, recover_all, recover_edge
-from .smooth import smooth_step
+from .recover import ES_MDOT, NS_EST
+
+if not cython.compiled:  # a compiled build cimports these instead
+    from ..assembly._prim import kzeros
+    from ..elements.kernels import node_donor, node_residual
+    from .recover import recover_all, recover_edge
+    from .smooth import smooth_step
 
 # Complex step perturbation size
 CS_H = 1e-30
 
 
-@njit(cache=True)
 def assemble_residual(
     edge_model,
     tf,
@@ -71,7 +75,7 @@ def assemble_residual(
     # advected scalars: band-1 rows 2.. (s=0 is h_t, s>=1 are composition Z_el, marker_s is the marker)
     n_scalars = x.shape[0] - 2
     mdot_e = est[ES_MDOT]
-    Hd = R[:N] * 0.0  # per-node donor value of the current scalar (reused each s)
+    Hd = kzeros(N, R[0])  # per-node donor value of the current scalar (reused each s)
     for s in range(n_scalars):
         phi_e = x[2 + s]
         # donor value seen at each node (the flux-weighted upstream mix of scalar s)
@@ -86,7 +90,6 @@ def assemble_residual(
             R[transport_row0 + s * E + e] = phi_e[e] - phi_up
 
 
-@njit(cache=True)
 def _find_slot(c, row, indptr, indices):
     """Binary-search the CSC data index of entry ``(row, c)`` in the fixed pattern."""
     lo = indptr[c]
@@ -100,7 +103,6 @@ def _find_slot(c, row, indptr, indices):
     return lo
 
 
-@njit(cache=True)
 def jacobian_fill(
     edge_model,
     tf,
@@ -137,7 +139,7 @@ def jacobian_fill(
     H = CS_H
     has_marker = marker_row >= 0
 
-    xc = x.astype(np.complex128)
+    xc = np.asarray(x).astype(np.complex128)
     est = np.zeros((NS_EST, E), dtype=np.complex128)
     recover_all(edge_model, tf, ti, xc, area, n_elem, marker_row, est, nj_cache)
     Rc = np.zeros(n_eq, dtype=np.complex128)
@@ -161,19 +163,10 @@ def jacobian_fill(
             c = n_solve * e + v
             xc[v, e] = x[v, e] + 1j * H
             marker = xc[marker_row, e] if has_marker else xc[2, e] * 0.0
-            recover_edge(
-                edge_model[e],
-                tf,
-                ti,
-                xc[0, e],
-                xc[1, e],
-                xc[2, e],
-                area[e],
-                xc[3 : 3 + n_elem, e],
-                marker,
-                est[:, e],
-                nj_cache[e],
-            )
+            Z_col = xc[3 : 3 + n_elem, e]
+            out = est[:, e]
+            seed = nj_cache[e]
+            recover_edge(edge_model[e], tf, ti, xc[0, e], xc[1, e], xc[2, e], area[e], Z_col, marker, out, seed)
 
             # (a) the two endpoint node-equation blocks
             node_residual(
@@ -227,6 +220,7 @@ def jacobian_fill(
                     for nn in (n_t, n_h):
                         if donor_col[nn] != c:
                             for s in range(n_scalars):
+                                phi_c = xc[2 + s]
                                 donor_val[nn, s] = node_donor(
                                     nn,
                                     node_rid[nn],
@@ -239,7 +233,7 @@ def jacobian_fill(
                                     npar_fptr,
                                     eps,
                                     mdot_e,
-                                    xc[2 + s],
+                                    phi_c,
                                 )
                             donor_col[nn] = c
                     for s in range(n_scalars):
@@ -256,6 +250,17 @@ def jacobian_fill(
 # --------------------------------------------------------------------------
 # Python wrappers
 # --------------------------------------------------------------------------
+
+
+# See :func:`nefes._backend.jit_kernels`.  The wrappers below are absent: they read the
+# compiled problem and allocate, which is not kernel work.
+jit_kernels(__name__, ("assemble_residual", "_find_slot", "jacobian_fill"))
+
+# The wrapper below is ordinary Python, so it reaches the generic kernel through a
+# module-level name: a generic call made from an untyped caller has no argument type to take
+# its form from, and binding the name after the decoration above is what makes it the
+# compiled form rather than the body.
+_ASSEMBLE_RESIDUAL = assemble_residual
 
 
 def _resolve_node_eps(prob):
@@ -300,12 +305,12 @@ def residual(prob, x2d, eps, eps_fb, kappa=0.0):
     """Assemble the residual vector (R) for state ``x2d`` of shape (n_solve, E)."""
     R = np.zeros(prob.n_eq, dtype=x2d.dtype)
     est = np.zeros((NS_EST, prob.n_edges), dtype=x2d.dtype)
-    assemble_residual(
+    _ASSEMBLE_RESIDUAL(
         prob.edge_model,
         prob.tf,
         prob.ti,
         prob.n_elem,
-        x2d,
+        np.ascontiguousarray(x2d),
         prob.area,
         prob.row_ptr,
         prob.col_edge,

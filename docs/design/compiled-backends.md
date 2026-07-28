@@ -85,6 +85,10 @@ A kernel layer is a web of calls between modules, and a call that crosses back i
 A test such as `if prim_t is double` written inside a body is invisible to numba, which type-infers the whole function including branches it will never take and fails on a name that means nothing to it.
 Keeping the bodies free of compiler names avoids this entirely.
 
+**Slicing in the argument list of a generic kernel.**
+`f(est[:, e])` does not compile where `f(col)` after `col = est[:, e]` does: a slice written at the call is not something the compiler will take a specialization from, and it reports only that no candidate matched.
+Every such call site names its view first.
+
 **Claiming contiguity that the caller does not have.**
 A declaration such as `prim_t[::1]` promises a contiguous buffer and is rejected at the boundary when one does not arrive.
 Several kernels take a composition vector that reaches them as a *column* of the two-dimensional solve state, whose entries are a row apart; those must be declared strided.
@@ -115,6 +119,23 @@ Where such a call must stay generic it is made through a module-level name inste
 That costs about a microsecond and is paid once per edge recovery, against a recovery that is already several.
 `test_a_real_state_stays_real_through_every_reacting_entry_point` walks the reacting entry points on real input and holds the property directly, since this is the one failure here that produces an answer rather than an error.
 
+## Where the compiled backend stands {#sec-backends-standing}
+
+A reacting mean-flow solve of the packaged 48-edge combustor case, whose Jacobian is two thirds of it:
+
+| backend | solve | one edge recovery | one equilibrium closure |
+|---|---|---|---|
+| numba | 127 ms | 7.2 µs | 2.0 µs |
+| compiled | 864 ms | 68.5 µs | 14.5 µs |
+| plain Python | 24.8 s | 1257 µs | 334 µs |
+
+So the compiled backend is about thirty times the interpreted one and about seven times slower than the jitted one, and the whole of that last gap is **allocation**.
+A reacting closure makes some sixteen working arrays, and where numba reaches one in tens of nanoseconds a compiled kernel goes back through numpy and pays several hundred.
+The arithmetic between them is the same speed on both — the smoothing and dense-solve kernels, which allocate nothing, are bit-identical and equally fast.
+
+Handing those arrays in from the caller rather than making them per call is the remedy, it helps numba too, and it is the work still to do.
+Until then `auto` prefers numba where numba is installed, which is every desktop session; the compiled backend is what a browser build has instead of nothing.
+
 ## Selecting and building {#sec-backends-building}
 
 `NEFES_BACKEND` selects the backend and `nefes.backend()` reports it; naming one that is not installed is an error rather than a silent downgrade, so a run never quietly loses the speed it asked for.
@@ -126,7 +147,7 @@ NEFES_BUILD_ACCEL=1 pip install -e .[accel]
 
 Compiled modules land in `nefes/_accel`, mirroring the package layout, rather than beside their sources.
 Keeping them apart is what lets one checkout run any backend, so the three can be compared against each other — which is how their agreement is checked at all.
-While the build covers only part of the kernel layer, `auto` prefers numba: anything uncompiled falls back to plain Python, so a partial build is slower than numba rather than faster.
+`auto` prefers numba where it is installed, for the reason measured above.
 
 ## The order the port has to go in {#sec-backends-order}
 
@@ -146,8 +167,8 @@ So a module can be compiled once every kernel it calls has been, and not before 
 | done | `thermo.edge_state` | `thermo.kernel`, `assembly.smooth` |
 | done | `thermo.api` | `thermo.edge_state`, `thermo.perfect_gas` |
 | done | `elements.kernels` | `assembly.smooth` |
-| next | `assembly.recover` | `thermo.api`, `assembly.closure` |
-| | `assembly.assemble` | `assembly.recover`, `elements.kernels` |
+| done | `assembly.recover` | `thermo.api`, `assembly.closure` |
+| done | `assembly.assemble` | `assembly.recover`, `elements.kernels` |
 
 Compiling one out of turn does not merely lose speed; it stops the call working at all.
 

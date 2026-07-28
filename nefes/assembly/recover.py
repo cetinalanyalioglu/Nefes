@@ -14,21 +14,17 @@ converged (real) state, because a reacting edge takes them from a complex step o
 its closure -- which cannot ride the already-seeded residual/Jacobian recovery.
 """
 
+import cython
 import numpy as np
 
-from .._backend import njit
-from ..thermo.api import (
-    EQ_FROZEN,
-    EQ_KERNEL,
-    EQ_MARKER,
-    PERFECT_GAS,
-    thermo_state,
-    thermo_state_warm,
-    thermo_total_pressure,
-)
+from .._backend import jit_kernels
+from ..thermo.api import EQ_FROZEN, EQ_KERNEL, EQ_MARKER, PERFECT_GAS, thermo_state_warm
 from ..thermo.edge_state import eq_frozen_state_ke, eq_kernel_state_ke_warm, eq_marker_state_ke_warm
 from ..thermo.kernel import RU
-from .closure import closure_solve
+
+if not cython.compiled:  # a compiled build cimports these instead
+    from ..thermo.api import thermo_state, thermo_total_pressure
+    from .closure import closure_solve
 
 # edge-state table (est) slot layout
 ES_MDOT = 0
@@ -48,7 +44,6 @@ ES_DHDP = 13  # caloric partial (dh/dp)_rho [m^3/kg] (filled by enrich_caloric)
 NS_EST = 14
 
 
-@njit(cache=True)
 def recover_edge(model_id, tf, ti, mdot, p, ht, area, Z_el, marker, out, nj_io):
     """Recover one edge's full state into ``out[0:NS_EST]`` (dtype-generic).
 
@@ -102,7 +97,6 @@ def recover_edge(model_id, tf, ti, mdot, p, ht, area, Z_el, marker, out, nj_io):
     out[ES_CP] = c * c / (T * (gamma - 1.0))
 
 
-@njit(cache=True)
 def recover_all(edge_model, tf, ti, x, area, n_elem, marker_row, est, nj_cache):
     """Recover every edge state into ``est[NS_EST, E]`` (per-edge thermo model).
 
@@ -119,7 +113,11 @@ def recover_all(edge_model, tf, ti, x, area, n_elem, marker_row, est, nj_cache):
     for e in range(E):
         Z_el = x[3 : 3 + n_elem, e]
         marker = x[marker_row, e] if has_marker else x[2, e] * 0.0
-        recover_edge(edge_model[e], tf, ti, x[0, e], x[1, e], x[2, e], area[e], Z_el, marker, est[:, e], nj_cache[e])
+        # The two views are named rather than sliced in the call: a slice written there is
+        # not something a generic kernel can take a form from.
+        out = est[:, e]
+        seed = nj_cache[e]
+        recover_edge(edge_model[e], tf, ti, x[0, e], x[1, e], x[2, e], area[e], Z_el, marker, out, seed)
 
 
 def enrich_caloric(edge_model, tf, ti, x, est, n_elem, marker_row, nj_cache=None):
@@ -187,3 +185,30 @@ def enrich_caloric(edge_model, tf, ti, x, est, n_elem, marker_row, nj_cache=None
         drho_dp = thermo_state_warm(eff, tf, ti, xi, h_static + 0j, p + 1j * d, seed)[1].imag / d
         est[ES_DHDRHO, e] = 1.0 / drho_dh
         est[ES_DHDP, e] = -drho_dp / drho_dh
+
+
+# See :func:`nefes._backend.jit_kernels`.  ``enrich_caloric`` is absent: it runs once per
+# converged solution rather than once per residual, and is numpy work rather than kernel work.
+jit_kernels(__name__, ("recover_edge", "recover_all"))
+
+if cython.compiled:
+    # The table's row indices are C constants when compiled, and a C constant cannot be read
+    # from outside the module.  They are part of this module's interface -- every element
+    # kernel, stamp and report reads the state table by them -- so they are published again.
+    globals().update(
+        ES_MDOT=ES_MDOT,
+        ES_P=ES_P,
+        ES_HT=ES_HT,
+        ES_RHO=ES_RHO,
+        ES_U=ES_U,
+        ES_T=ES_T,
+        ES_C=ES_C,
+        ES_M=ES_M,
+        ES_PT=ES_PT,
+        ES_AREA=ES_AREA,
+        ES_W=ES_W,
+        ES_CP=ES_CP,
+        ES_DHDRHO=ES_DHDRHO,
+        ES_DHDP=ES_DHDP,
+        NS_EST=NS_EST,
+    )

@@ -78,18 +78,20 @@ def _run(backend_name, code):
 
 
 def test_a_partial_compiled_build_warns_on_import():
-    """The shortfall has to announce itself; discovering it by profiling is too late."""
+    """The shortfall has to announce itself; discovering it by profiling is too late.
+
+    What the build covers is a property of the session that selects it, so the count comes
+    from the subprocess rather than from this one -- a session on another backend reports no
+    compiled modules whatever is built.
+    """
     from nefes._backend import available
 
     if "accel" not in available():
         pytest.skip("no compiled build in this install")
-    proc = _run("accel", "import nefes")
-    if "0 of" in proc.stderr:  # nothing built at all is a different message
-        pytest.skip("no modules built")
-    from nefes._backend import ACCEL_MODULES
-
-    if len(ACCEL_MODULES) == len(KERNEL_MODULES):
-        assert "RuntimeWarning" not in proc.stderr  # complete build: nothing to warn about
+    proc = _run("accel", "from nefes._backend import coverage; print(len(coverage()[1]))")
+    assert proc.returncode == 0, proc.stderr
+    if int(proc.stdout.strip()) == 0:
+        assert "RuntimeWarning" not in proc.stderr  # a complete build has nothing to warn about
         return
     assert "plain Python" in proc.stderr
     assert "kernel modules" in proc.stderr

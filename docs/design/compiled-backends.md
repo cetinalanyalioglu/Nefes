@@ -197,14 +197,40 @@ Handing gcc the real target puts seven fused multiply-adds into the species eval
 That is four percent, not a factor, which is the same answer the parity measurement gave: the arithmetic was never the problem.
 `NEFES_ACCEL_MARCH` sets it, defaulting to the portable baseline, since a binary built this way crashes on a processor without the instructions rather than running slower.
 
-**Where the two really part company is inlining.**
-numba compiles the reacting chain into one function -- its `equilibrate_hp` is 9,400 instructions with the polynomial evaluator, the damping factor and the dense solve folded in.
-The compiled build cannot: each kernel module is its own shared object, so every layer is a real call across a library boundary, with its arguments as 208-byte structures and its result as a Python tuple.
-That is what makes the ratio climb with depth, and it is not a flag anyone can pass.
+**What the crossings actually cost, by how the callee is declared.**
+The ratio climbing with depth was first read as inlining, on the grounds that each kernel module is its own shared object and no call between them can be folded away.
+That reading was incomplete, and the correction matters because it points the work somewhere else entirely.
+Three routines doing identical arithmetic, called the same number of times from compiled code, differing only in their declaration:
 
-So the direction is fewer crossings rather than faster maths.
-One was claimed while measuring: the solve handed its moles back through `np.asarray`, which compiled is a module-global lookup, an attribute lookup and a call into numpy on the way out of every solve -- a tenth of the closure, moved to the one public caller that wants an array.
-Two remain: the warm closure still allocates its elemental vector and its composition guess through `kzeros`, at roughly 180 ns each compiled against 14 ns jitted, and the layers between the closure and the Newton solve exist for readability rather than necessity.
+| the call | cost |
+|---|---|
+| declared, writing into space the caller owns | 2.3 ns |
+| declared, handing a tuple back | 91 ns |
+| **not declared, so the call enters Python** | **583 ns** |
+
+A declared call is a C call and costs nothing worth naming.
+A tuple return costs forty times that, because a real Python tuple is built and every value in it boxed -- a float becomes an object, an array becomes a memoryview object.
+A call to a routine the `.pxd` does not cover costs two hundred and fifty times it: every argument is boxed on the way in, and an array argument is the expensive kind.
+
+**So the inner loop is not where the gap lives.**
+Timed over its iteration cap, where per-call cost amortizes away, one Newton iteration of `equilibrate_hp` is **324 ns jitted against 500 ns compiled -- 1.54x**.
+Everything that loop calls is declared, so that ratio is the arithmetic and the un-inlined C calls together, with no object crossing in it at all.
+A warm closure takes a couple of those iterations and runs 1.44 µs against 6.06 µs, so the loop accounts for about a tenth of the gap and the crossings around it for the rest.
+
+Named so far, per closure call:
+
+- `_attach_equil_imag` is deliberately absent from the `.pxd` -- it asks what type its arguments are, which no declaration can express -- so its call boxes seven arrays and enters Python: **~580 ns**, the largest single item found.
+- Four or five tuple returns in the chain, at ~91 ns each: **~400 ns**.
+- The bundle accessors hand back several memoryviews at once, each of which becomes an object.
+- The warm closure still allocates its elemental vector and its composition guess through `kzeros`, at roughly 180 ns each compiled against 14 ns jitted.
+
+So the direction is fewer and cheaper crossings rather than faster maths, and 1.54x is the floor those changes approach rather than parity.
+One crossing was claimed while measuring: the solve handed its moles back through `np.asarray`, which compiled is a module-global lookup, an attribute lookup and a call into numpy on the way out of every solve -- a tenth of the closure, moved to the one public caller that wants an array.
+
+**Why `_attach_equil_imag` is not a mechanical fix.**
+Its caller is fused on `prim_t`, and the branch it exists to make is a genuine one on dtype: the real path must skip the sensitivity solve, the complex path must run it.
+Expressing that without a runtime type test needs a compile-time fused branch (`if prim_t is double:`), which the shared body cannot carry -- the same source feeds numba and the interpreter, and neither knows what that means.
+`_prim.pxd` resolves this for the small primitives by writing them twice, once as `cdef inline` and once in Python; whether that licence extends beyond primitives is the open design question, and it is what this item is waiting on rather than any measurement.
 
 `auto` prefers numba where numba is installed, which is every desktop session; the compiled backend is what a browser build has instead of nothing.
 

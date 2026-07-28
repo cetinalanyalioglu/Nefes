@@ -121,14 +121,19 @@ cpdef double _ke_root_real(int frozen, double[::1] tf, i64[::1] ti, double[::1] 
 # Only ever reached with a seed in play, so it is declared complex outright rather than
 # generic.  The composition is the exception: it arrives real whenever the seed sits on one
 # of the scalars, so it is left untyped and copied into a complex buffer inside.
+#
+# ``pack_equilibrium`` is undeclared for a different reason: it builds the bundle once
+# per network, from Python objects, and is never on a solve path at all.
 @cython.locals(p_r=double, area_r=double, mdot_r=double, n_xi=Py_ssize_t, i=Py_ssize_t,
                xc=c128[::1], xr=c128[::1], eps=double, inner_h=c128, rho_h=double,
                rho_r=double, gp=double, rho0=c128, u0=c128, g0=c128, im_hs=double)
 cpdef tuple _ke_state_complex(int frozen, double[::1] tf, i64[::1] ti, object xi, c128 mdot,
                               c128 p, c128 ht, c128 area, double[::1] cache, double h_s)
 
-# ``_ke_solve``, ``_attach_ke_state`` and the three entry points above it are deliberately
-# left undeclared, so they stay ordinary Python inside the compiled module.  The dispatcher
+# ``_ke_solve``, ``_attach_ke_state`` and the three entry points above them --
+# ``eq_kernel_state_ke_warm``, ``eq_frozen_state_ke`` and ``eq_marker_state_ke_warm`` --
+# are deliberately left undeclared, so they stay ordinary Python inside the compiled
+# module.  The dispatcher
 # chooses between two kernels of different argument types, which no single declaration can
 # express, and the layer is reached once per edge recovery.  What it dispatches *to* is
 # compiled: the bracketing root, the secant and the closure evaluations are where a

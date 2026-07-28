@@ -261,6 +261,20 @@ What is left is the crossings between the closure and the solve: the tuple retur
 
 `auto` prefers numba where numba is installed, which is every desktop session; the compiled backend is what a browser build has instead of nothing.
 
+## Coverage within a module, not merely of it {#sec-backends-coverage}
+
+`backend_report()` counts modules, and a module reported as compiled can still hold a function the declarations do not cover.
+Cython gives that one a Python signature -- every argument boxed on the way in, an array argument the expensive kind -- and nothing anywhere says so.
+That is how the equilibrium splice came to cost 583 ns a call against 2.3 for a declared one, while the report read ten of ten and was not wrong.
+
+So a kernel function must be either declared or explained, and `tests/test_backend_coverage.py` holds it:
+
+- every module-level function in a kernel body is named in its sibling `.pxd`, as a declaration or in a comment saying why not;
+- the routines of the reacting hot chain are named individually, since an undeclared one there is a mistake rather than a judgement;
+- the engine's constants are C globals, since each one left Python is a dictionary lookup per use.
+
+Naming the reason in the `.pxd` rather than in a list beside the test is deliberate: it keeps the account next to the declarations it is about, where the next person to add one will be reading.
+
 ## Selecting and building {#sec-backends-building}
 
 `NEFES_BACKEND` selects the backend and `nefes.backend()` reports it; naming one that is not installed is an error rather than a silent downgrade, so a run never quietly loses the speed it asked for.

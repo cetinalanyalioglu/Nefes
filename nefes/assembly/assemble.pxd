@@ -14,7 +14,11 @@
 # real derivatives, carrying the seed only in its own working arrays.
 #
 # The Python wrappers below the kernels are deliberately undeclared -- they read the compiled
-# problem, allocate, and hand a sparse matrix back, none of which is kernel work.
+# problem, allocate, and hand a sparse matrix back, none of which is kernel work.  Named,
+# so that leaving one out stays a decision rather than an oversight: ``jacobian``,
+# ``jacobian_dense``, ``_resolve_node_eps``, ``_marker_row``, ``_marker_s`` and
+# ``_warm_cache``.  Each runs once per Newton step or once per assembly pass, against the
+# per-edge sweep below them, so a Python call costs nothing measurable there.
 
 cimport cython
 

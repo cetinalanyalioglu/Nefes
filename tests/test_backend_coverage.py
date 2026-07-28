@@ -140,3 +140,81 @@ def test_the_build_list_is_derived_from_the_inventory():
     text = (ROOT / "setup.py").read_text()
     assert "_kernel_modules.py" in text
     assert "KERNEL_MODULES" in text
+
+
+# --------------------------------------------------------------------------- #
+# Coverage within a module, not merely of it
+# --------------------------------------------------------------------------- #
+# A module reported as compiled can still hold a function the declarations do not cover.
+# Cython gives that one a Python signature -- every argument boxed on the way in, an array
+# argument the expensive kind -- and nothing says so: the module compiled, the report says
+# so, and the call costs a few hundred nanoseconds instead of a few.  Measured on this
+# package, a declared call is 2.3 ns and an undeclared one at the equilibrium splice's
+# argument shape is 583 ns.
+#
+# So a function must be either declared or explained.  Naming it in a comment in the same
+# `.pxd` counts as explaining it, which keeps the reason where the declarations are rather
+# than in a list here that would drift from them.
+
+# `_prim.pxd` is a full rewrite rather than an augmenting header: its bodies are written
+# twice on purpose, so its names deliberately do not correspond.
+_FULL_REWRITES = {"_prim.pxd"}
+
+
+def _kernel_sources():
+    """Each kernel body paired with the declarations that augment it."""
+    for pxd in sorted((ROOT / "nefes").rglob("*.pxd")):
+        if pxd.name in _FULL_REWRITES or "_accel" in pxd.parts:
+            continue
+        py = pxd.with_suffix(".py")
+        if py.is_file():
+            yield py, pxd
+
+
+def test_every_kernel_function_is_declared_or_says_why():
+    import ast
+
+    unexplained = []
+    for py, pxd in _kernel_sources():
+        text = pxd.read_text()
+        for node in ast.parse(py.read_text()).body:
+            if isinstance(node, ast.FunctionDef) and node.name not in text:
+                unexplained.append(f"{py.relative_to(ROOT)}:{node.lineno} {node.name}")
+
+    assert not unexplained, (
+        "these functions are neither declared in their sibling .pxd nor named in a "
+        "comment there saying why not, so they compile to Python-level calls without "
+        "anything reporting it:\n  " + "\n  ".join(unexplained)
+    )
+
+
+def test_the_declarations_cover_the_hot_equilibrium_chain():
+    """The routines a reacting assembly runs tens of thousands of times, named.
+
+    The roll-call above catches a function nobody thought about.  This catches one
+    somebody thought about and got wrong: these are on the per-edge path, so an
+    undeclared one is not a judgement call about a cold routine but a mistake.
+    """
+    declared = (ROOT / "nefes" / "thermo" / "kernel.pxd").read_text()
+    for name in (
+        "species_thermo9",
+        "_cea_lambda",
+        "_equil_sens",
+        "_attach_equil_imag",
+        "equilibrate_hp",
+        "equilibrate_hp_cs",
+        "equil_state_cs",
+        "equilibrium_sound_speed",
+    ):
+        assert f"{name}(" in declared, f"{name} is on the hot path and must be declared"
+
+
+def test_the_engines_constants_are_c_globals():
+    """Left Python, each use of one is a lookup in the module dictionary.
+
+    ``RU`` sits in the hottest expression the package has and the rest are the Newton
+    loop's own control, so all of them are read once per iteration or oftener.
+    """
+    declared = (ROOT / "nefes" / "thermo" / "kernel.pxd").read_text()
+    for name in ("RU", "TOL", "MAX_ITER", "TRACE", "LN_TRACE_CAP", "MOLE_FRAC_FLOOR"):
+        assert f" {name}\n" in declared, f"{name} should be a C global, not a module attribute"

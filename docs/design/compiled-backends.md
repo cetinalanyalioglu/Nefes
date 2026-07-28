@@ -190,8 +190,21 @@ Every layer of the reacting path, measured on the same warm state, one Python cr
 The ratio rising monotonically with how deep the call sits is the signature of a fixed cost per call rather than slow arithmetic: the closure is several layers deep and a reacting assembly evaluates it tens of thousands of times.
 Crossing into a kernel *from Python* costs 708 ns compiled against 268 ns jitted, because a buffer must be acquired for each array argument — which is why a small kernel timed from Python looks far worse than it is, and why the `cimport`s above mattered so much.
 
+**And it is partly the instruction set, which is worth naming because the two compilers do not choose it the same way.**
+numba compiles for the processor it finds -- `znver4` here, with AVX-512 and fused multiply-add.
+The ahead-of-time build compiles for the `x86-64` baseline, because a wheel has to run wherever it is installed, and that baseline has neither.
+Handing gcc the real target puts seven fused multiply-adds into the species evaluator and takes the reacting solve from 537 ms to 517 ms.
+That is four percent, not a factor, which is the same answer the parity measurement gave: the arithmetic was never the problem.
+`NEFES_ACCEL_MARCH` sets it, defaulting to the portable baseline, since a binary built this way crashes on a processor without the instructions rather than running slower.
+
+**Where the two really part company is inlining.**
+numba compiles the reacting chain into one function -- its `equilibrate_hp` is 9,400 instructions with the polynomial evaluator, the damping factor and the dense solve folded in.
+The compiled build cannot: each kernel module is its own shared object, so every layer is a real call across a library boundary, with its arguments as 208-byte structures and its result as a Python tuple.
+That is what makes the ratio climb with depth, and it is not a flag anyone can pass.
+
 So the direction is fewer crossings rather than faster maths.
-Two are known and unclaimed: the warm closure still allocates its elemental vector and its composition guess through `kzeros`, at roughly 180 ns each compiled against 14 ns jitted, and the layers between the closure and the Newton solve exist for readability rather than necessity.
+One was claimed while measuring: the solve handed its moles back through `np.asarray`, which compiled is a module-global lookup, an attribute lookup and a call into numpy on the way out of every solve -- a tenth of the closure, moved to the one public caller that wants an array.
+Two remain: the warm closure still allocates its elemental vector and its composition guess through `kzeros`, at roughly 180 ns each compiled against 14 ns jitted, and the layers between the closure and the Newton solve exist for readability rather than necessity.
 
 `auto` prefers numba where numba is installed, which is every desktop session; the compiled backend is what a browser build has instead of nothing.
 

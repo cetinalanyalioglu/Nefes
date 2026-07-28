@@ -43,7 +43,21 @@ def _kernel_inventory():
 ACCEL_MODULES = [m for m in _kernel_inventory() if (HERE / "nefes" / f"{m.replace('.', '/')}.pxd").exists()]
 
 # -O3 over the default -O2; no fast-math (see the module docstring).
+#
+# The instruction set is the baseline one, which is what a wheel that has to run on any
+# machine can assume: no AVX, and so no fused multiply-add.  numba has no such constraint --
+# it compiles for the processor it finds -- and on a polynomial-heavy kernel that is worth a
+# few percent.  ``NEFES_ACCEL_MARCH`` hands the build a target when the result is only ever
+# going to run where it was built, which is what an editable install is::
+#
+#     NEFES_ACCEL_MARCH=native NEFES_BUILD_ACCEL=1 pip install -e .
+#
+# Never set it for a wheel anyone else will install: the binary then crashes on a processor
+# without the instructions rather than running slower.
 COMPILE_ARGS = ["-O3"]
+_MARCH = os.environ.get("NEFES_ACCEL_MARCH", "").strip()
+if _MARCH:
+    COMPILE_ARGS.append(f"-march={_MARCH}")
 DIRECTIVES = {
     "language_level": "3",
     "boundscheck": False,

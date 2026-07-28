@@ -735,7 +735,11 @@ def equilibrate_hp_cs(coeffs, Tint, Af, b0, h, p, p_ref, T_init, ng, nj_init, sc
         coeffs, Tint, Af, b0r, kreal(h), kreal(p), p_ref, float(T_init), ng, nj, M, scr[hp_at:sens_at]
     )
     T, njc, ntot = _attach_equil_imag(T_r, nj, ntot_r, M, Af, coeffs, Tint, b0, h, p, ng, scr[sens_at:need])
-    return T, np.asarray(njc), ntot, flag, nit
+    # The moles go back as they are.  Naming ``np.asarray`` here would be a module-global
+    # lookup, an attribute lookup and a call into numpy on every solve, and every caller in
+    # the hot path wants a buffer to read rather than an array to keep; the one caller that
+    # wants an array -- the public entry point, called once -- asks for it there.
+    return T, njc, ntot, flag, nit
 
 
 def equil_state_cs(coeffs, Tint, Af, b0, h, p, p_ref, T_init, ng, nj_init, scr_in):

@@ -125,15 +125,17 @@ A reacting mean-flow solve of the packaged 48-edge combustor case, whose Jacobia
 
 | backend | solve | one edge recovery | one equilibrium closure |
 |---|---|---|---|
-| numba | 127 ms | 7.2 µs | 2.0 µs |
-| compiled | 864 ms | 68.5 µs | 14.5 µs |
+| numba | 127 ms | 6.9 µs | 2.1 µs |
+| compiled | 752 ms | 61.3 µs | 12.0 µs |
 | plain Python | 24.8 s | 1257 µs | 334 µs |
 
-So the compiled backend is about thirty times the interpreted one and about seven times slower than the jitted one, and the whole of that last gap is **allocation**.
-A reacting closure makes some sixteen working arrays, and where numba reaches one in tens of nanoseconds a compiled kernel goes back through numpy and pays several hundred.
+So the compiled backend is about thirty times the interpreted one and about six times slower than the jitted one, and the whole of that last gap is **allocation**.
+Where numba reaches an array in tens of nanoseconds a compiled kernel goes back through numpy and pays a few hundred, so what a reacting closure costs is set by how many arrays it makes rather than how large they are.
 The arithmetic between them is the same speed on both — the smoothing and dense-solve kernels, which allocate nothing, are bit-identical and equally fast.
 
-Handing those arrays in from the caller rather than making them per call is the remedy, it helps numba too, and it is the work still to do.
+The count is down from about twenty per closure to about eight, by each kernel taking one working buffer and cutting it into the pieces it needs instead of asking for each separately.
+That is worth a third off the equilibrium Newton solve on *both* compiled backends, and it is as far as a kernel can get on its own: the eight that remain are one per kernel.
+Removing them means the caller owning the scratch rather than the kernel, which is the work still to do.
 Until then `auto` prefers numba where numba is installed, which is every desktop session; the compiled backend is what a browser build has instead of nothing.
 
 ## Selecting and building {#sec-backends-building}

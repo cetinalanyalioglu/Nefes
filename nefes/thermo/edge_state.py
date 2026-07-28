@@ -222,9 +222,10 @@ def eq_kernel_state_from_Z(tf, ti, Z_el, h, p):
     for i in range(Ne):
         b0[i] = Z_el[i] / ew[i]
         sb += kreal(b0[i])
-    nj_init = np.full(Np, sb / (2.0 * ng))  # gas products seeded uniformly
-    for j in range(ng, Np):
-        nj_init[j] = 0.0  # condensed products start absent (admitted by the phase test)
+    nj_init = kzeros(Np, 0.0)
+    for j in range(ng):
+        nj_init[j] = sb / (2.0 * ng)  # gas products seeded uniformly
+    # condensed products start absent (admitted by the phase test), which is how they arrive
     # flag/nit are the solver's convergence diagnostics; unused on this path
     T, rho, c, ntot, _flag, _nit = equil_state_cs(coeffs, Tint, Af, b0, h, p, p_ref, T_init, ng, nj_init)
     return T, rho, c, 1.0 / ntot
@@ -257,9 +258,9 @@ def eq_kernel_state_from_Z_warm(tf, ti, Z_el, h, p, cache):
     for i in range(Ne):
         b0[i] = Z_el[i] / ew[i]
         sb += kreal(b0[i])
-    nj_init = np.full(Np, sb / (2.0 * ng))
-    for j in range(ng, Np):
-        nj_init[j] = 0.0
+    nj_init = kzeros(Np, 0.0)
+    for j in range(ng):
+        nj_init[j] = sb / (2.0 * ng)
     T_start = T_init
     has_cache = cache.shape[0] >= Np + 1  # wider caches carry the density seeds after these slots
     if has_cache and cache[Np] > 0.0:  # a populated cache: warm-start composition *and* temperature

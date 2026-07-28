@@ -42,7 +42,7 @@ from nefes.thermo.constants import R_UNIVERSAL as RU  # universal gas constant [
 from .._backend import BACKEND, jit_kernels
 
 if not cython.compiled:  # a compiled build cimports these instead
-    from ..assembly._prim import kexp, klog, kreal, ksqrt
+    from ..assembly._prim import kexp, klog, kreal, ksqrt, kview2, kzeros
     from ..assembly.dense import lu_factor, lu_solve, lu_solve_copy
 
 # Equilibrium-solver controls.
@@ -212,7 +212,7 @@ def equilibrate_hp(coeffs, Tint, Af, b0, h_target, p, p_ref, T_init, ng, nj, Mou
     # each.  The solve converges in microseconds, so a dozen separate allocations is a
     # real fraction of it -- and dearer still once these kernels are compiled ahead of
     # time, where an array comes back through numpy rather than from numba's allocator.
-    scr = np.empty(5 * Ns + 2 * dim)
+    scr = kzeros(5 * Ns + 2 * dim + dim * dim, 0.0)
     cpR = scr[0:Ns]
     hRT = scr[Ns : 2 * Ns]
     gRT = scr[2 * Ns : 3 * Ns]
@@ -230,7 +230,9 @@ def equilibrate_hp(coeffs, Tint, Af, b0, h_target, p, p_ref, T_init, ng, nj, Mou
     # scratch on every iteration and read by nobody in between, so the converged one is
     # simply the last one written -- which is exactly what ``Mout`` is for.
     M = Mout
-    Mlu = np.empty((dim, dim))  # receives a copy of M per solve; never read before written
+    # Receives a copy of M per solve and is never read before written, so it can share the
+    # block above.
+    Mlu = kview2(scr, 5 * Ns + 2 * dim, dim, dim)
     piv = np.zeros(dim, dtype=np.int64)
 
     # Element / species compaction (CEA keep_el-keep_sp, located on the real abundance): an
@@ -486,12 +488,14 @@ def _equil_sens(T_r, nj_r, ntot_r, M, Af, coeffs, Tint, b0_imag, h_imag, p_r, p_
     Nc = Ns - ng
     dim = Ne + 2 + Nc
 
-    cpR = np.empty(Ns)
-    hRT = np.empty(Ns)
-    gRT = np.empty(Ns)
+    # One working buffer, cut into the six vectors and the square copy this routine needs.
+    scr = kzeros(4 * Ns + 2 * dim + dim * dim, 0.0)
+    cpR = scr[0:Ns]
+    hRT = scr[Ns : 2 * Ns]
+    gRT = scr[2 * Ns : 3 * Ns]
     species_thermo9(coeffs, Tint, T_r, cpR, hRT, gRT)
 
-    c = np.zeros(dim)
+    c = scr[3 * Ns : 3 * Ns + dim]
     sum_nh_gas = 0.0
     for j in range(ng):
         sum_nh_gas += nj_r[j] * hRT[j]
@@ -503,8 +507,8 @@ def _equil_sens(T_r, nj_r, ntot_r, M, Af, coeffs, Tint, b0_imag, h_imag, p_r, p_
     c[Ne] = (ntot_r / p_r) * p_imag
     c[Ne + 1] = h_imag / (RU * T_r) + (sum_nh_gas / p_r) * p_imag
 
-    dy = np.zeros(dim)
-    work = np.empty((dim, dim))
+    dy = scr[3 * Ns + dim : 3 * Ns + 2 * dim]
+    work = kview2(scr, 3 * Ns + 2 * dim, dim, dim)
     piv = np.zeros(dim, dtype=np.int64)
     if not lu_solve_copy(M, c, work, piv, dy):
         raise np.linalg.LinAlgError("equilibrium sensitivity matrix is singular")
@@ -512,7 +516,7 @@ def _equil_sens(T_r, nj_r, ntot_r, M, Af, coeffs, Tint, b0_imag, h_imag, p_r, p_
     dlnp = p_imag / p_r
     dT = T_r * dy[Ne + 1]
     dntot = ntot_r * dy[Ne]
-    dnj = np.empty(Ns)
+    dnj = scr[3 * Ns + 2 * dim + dim * dim : 4 * Ns + 2 * dim + dim * dim]
     for j in range(ng):
         dln = dy[Ne] + hRT[j] * dy[Ne + 1] - dlnp
         for i in range(Ne):
@@ -599,13 +603,16 @@ def equilibrate_hp_cs(coeffs, Tint, Af, b0, h, p, p_ref, T_init, ng, nj_init):
     Ne = Af.shape[0]
     Ns = Af.shape[1]
     dim = Ne + 2 + (Ns - ng)
-    nj = np.empty(Ns)
-    b0r = np.empty(Ne)
+    # The real solve's inputs and its reduced matrix, taken in one piece: the matrix is
+    # handed on to the splice below, which reads it and nothing else.
+    scr = kzeros(Ns + Ne + dim * dim, 0.0)
+    nj = scr[0:Ns]
+    b0r = scr[Ns : Ns + Ne]
     for j in range(Ns):
         nj[j] = kreal(nj_init[j])
     for i in range(Ne):
         b0r[i] = kreal(b0[i])
-    M = np.zeros((dim, dim))
+    M = kview2(scr, Ns + Ne, dim, dim)
     T_r, ntot_r, flag, nit = equilibrate_hp(coeffs, Tint, Af, b0r, kreal(h), kreal(p), p_ref, float(T_init), ng, nj, M)
     T, njc, ntot = _attach_equil_imag(T_r, nj, ntot_r, M, Af, coeffs, Tint, b0, h, p, ng)
     return T, np.asarray(njc), ntot, flag, nit
@@ -852,19 +859,21 @@ def equilibrium_sound_speed(coeffs, Tint, Af, nj, ntot, T, p, ng):
     """
     Ne = Af.shape[0]
     Ns = Af.shape[1]
-    # ``np.asarray`` first: a compiled build hands this a typed buffer, which carries no
-    # dtype of its own, and the call is a no-op on an array.
-    dt = np.asarray(nj).dtype
-
-    cpR = np.empty(Ns, dtype=dt)
-    hRT = np.empty(Ns, dtype=dt)
-    gRT = np.empty(Ns, dtype=dt)
+    dim = Ne + 1
+    # One working buffer, cut into the eight this routine needs.  Reaching an array is tens
+    # of nanoseconds when the kernels are compiled at run time and several hundred when they
+    # are compiled ahead of it, so the count matters more than the size.
+    blk = kzeros(3 * Ns + dim * dim + 4 * dim, nj[0])
+    cpR = blk[0:Ns]
+    hRT = blk[Ns : 2 * Ns]
+    gRT = blk[2 * Ns : 3 * Ns]
     species_thermo9(coeffs, Tint, T, cpR, hRT, gRT)
 
-    dim = Ne + 1
-    Msens = np.zeros((dim, dim), dtype=dt)
-    rhsT = np.zeros(dim, dtype=dt)
-    rhsP = np.zeros(dim, dtype=dt)
+    o = 3 * Ns
+    Msens = kview2(blk, o, dim, dim)
+    o += dim * dim
+    rhsT = blk[o : o + dim]
+    rhsP = blk[o + dim : o + 2 * dim]
 
     # The element-element block is symmetric, so only its upper triangle is formed.
     for i in range(Ne):
@@ -917,8 +926,8 @@ def equilibrium_sound_speed(coeffs, Tint, Af, nj, ntot, T, p, ng):
     piv = np.zeros(dim, dtype=np.int64)
     if not lu_factor(Msens, piv):
         raise np.linalg.LinAlgError("equilibrium sound-speed sensitivity matrix is singular")
-    xT = np.zeros(dim, dtype=dt)
-    xP = np.zeros(dim, dtype=dt)
+    xT = blk[o + 2 * dim : o + 3 * dim]
+    xP = blk[o + 3 * dim : o + 4 * dim]
     lu_solve(Msens, piv, rhsT, xT)
     lu_solve(Msens, piv, rhsP, xP)
 
@@ -985,9 +994,10 @@ def _frozen_comp_seed(coeffs, Tint, n_feed, h, T_r):
     real temperature without first asking whether anything was seeded.
     """
     Nf = n_feed.shape[0]
-    cpR = np.empty(Nf)
-    hRT = np.empty(Nf)
-    gRT = np.empty(Nf)
+    scr = kzeros(3 * Nf, 0.0)
+    cpR = scr[0:Nf]
+    hRT = scr[Nf : 2 * Nf]
+    gRT = scr[2 * Nf : 3 * Nf]
     species_thermo9(coeffs, Tint, T_r, cpR, hRT, gRT)
     s = h - kreal(h)
     for f in range(Nf):
@@ -1007,7 +1017,7 @@ def frozen_state_from_moles_cs(feed_coeffs, feed_Tint, n_feed, h, p, T_init):
     in ``n_feed``) and enthalpy propagate via the temperature's implicit-function
     seed -- the lone non-smooth step is the ``h -> T`` inversion.
     """
-    n_real = np.empty(n_feed.shape[0])
+    n_real = kzeros(n_feed.shape[0], 0.0)
     for k in range(n_feed.shape[0]):
         n_real[k] = kreal(n_feed[k])
     T_r, cp_mix_r = _frozen_T_real(feed_coeffs, feed_Tint, n_real, kreal(h), T_init)

@@ -25,7 +25,7 @@ ctypedef long long i64
 cdef double TRACE
 cdef double LN_TRACE_CAP
 
-from nefes.assembly._prim cimport kexp, klog, kreal, ksqrt, prim_t
+from nefes.assembly._prim cimport kexp, klog, kreal, ksqrt, kview2, kzeros, prim_t
 from nefes.assembly.dense cimport lu_factor, lu_solve, lu_solve_copy
 
 # --- species thermodynamics -------------------------------------------------------
@@ -91,7 +91,7 @@ cpdef tuple equilibrate_tp(double[:, :, ::1] coeffs, double[:, ::1] Tint, double
                Nc=Py_ssize_t, dim=Py_ssize_t, cpR=double[::1], hRT=double[::1],
                gRT=double[::1], c=double[::1], sum_nh_gas=double, dy=double[::1], dlnp=double,
                dT=double, dntot=double, dnj=double[::1], bi=double, dln=double,
-               work=double[:, ::1], piv=i64[::1])
+               work=double[:, ::1], piv=i64[::1], scr=double[::1])
 # ``b0_imag`` arrives as the imaginary half of a complex array, so its entries are two
 # doubles apart and it must be declared strided.
 cpdef tuple _equil_sens(double T_r, double[:] nj_r, double ntot_r, double[:, ::1] M,
@@ -103,7 +103,8 @@ cpdef tuple _equil_sens(double T_r, double[:] nj_r, double ntot_r, double[:, ::1
 # hands its converged reduced matrix to the splice; the arrays that cross between them are
 # real, and only the value carried back out is generic.
 @cython.locals(j=Py_ssize_t, i=Py_ssize_t, Ne=Py_ssize_t, Ns=Py_ssize_t, dim=Py_ssize_t,
-               nj=double[::1], b0r=double[::1], M=double[:, ::1], T_r=double, ntot_r=double,
+               nj=double[::1], b0r=double[::1], M=double[:, ::1], scr=double[::1],
+               T_r=double, ntot_r=double,
                flag=Py_ssize_t, nit=Py_ssize_t)
 cpdef tuple equilibrate_hp_cs(double[:, :, ::1] coeffs, double[:, ::1] Tint, double[:, ::1] Af,
                               prim_t[:] b0, prim_t h, prim_t p, double p_ref, double T_init,
@@ -118,7 +119,8 @@ cpdef tuple equil_state_cs(double[:, :, ::1] coeffs, double[:, ::1] Tint, double
 # The equilibrium sound speed re-equilibrates at fixed entropy: one factorization of the
 # sensitivity matrix serves both right-hand sides, so it is factored here rather than solved
 # twice (see assembly/dense.pxd).
-@cython.locals(i=Py_ssize_t, j=Py_ssize_t, Ne=Py_ssize_t, Ns=Py_ssize_t, cpR=prim_t[::1],
+@cython.locals(i=Py_ssize_t, j=Py_ssize_t, Ne=Py_ssize_t, Ns=Py_ssize_t, blk=prim_t[::1],
+               o=Py_ssize_t, cpR=prim_t[::1],
                hRT=prim_t[::1], gRT=prim_t[::1], dim=Py_ssize_t, Msens=prim_t[:, ::1],
                rhsT=prim_t[::1], rhsP=prim_t[::1], k=Py_ssize_t, sum_nh=prim_t, maxn=double,
                floor=double, piv=i64[::1], xT=prim_t[::1], xP=prim_t[::1], dlnn_dlnT=prim_t,
@@ -137,12 +139,13 @@ cpdef tuple _frozen_T_real(double[:, :, ::1] coeffs, double[:, ::1] Tint, double
 
 cpdef prim_t _attach_frozen_imag(double T_r, double cp_mix, prim_t iseed) noexcept nogil
 
-@cython.locals(f=Py_ssize_t, Nf=Py_ssize_t, cpR=double[::1], hRT=double[::1], gRT=double[::1],
-               s=prim_t, Hk=double)
+@cython.locals(f=Py_ssize_t, Nf=Py_ssize_t, scr=double[::1], cpR=double[::1],
+               hRT=double[::1], gRT=double[::1], s=prim_t, Hk=double)
 cpdef prim_t _frozen_comp_seed(double[:, :, ::1] coeffs, double[:, ::1] Tint,
                                prim_t[::1] n_feed, prim_t h, double T_r)
 
-@cython.locals(k=Py_ssize_t, f=Py_ssize_t, n_real=double[::1], T_r=double, cp_mix_r=double,
+@cython.locals(k=Py_ssize_t, f=Py_ssize_t, n_real=double[::1], scr=double[::1],
+               T_r=double, cp_mix_r=double,
                iseed=prim_t, T=prim_t, ntot=prim_t, R_mix=prim_t, rho=prim_t, cp_c=prim_t,
                gamma=prim_t, c=prim_t, sum_ncp_r=double, mix_r=double[::1],
                sum_ncp=prim_t, _unused_c=prim_t)

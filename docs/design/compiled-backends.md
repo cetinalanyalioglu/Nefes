@@ -287,10 +287,16 @@ Reading the generated C for every kernel found three hundred and thirty-three su
 - the gas-model ids, so that each per-edge dispatch boxed an integer and compared two objects, four times over to reach the last branch;
 - the scratch sizers, declared but never cimported, so each call boxed three integers and went out by name;
 - three layers of the kinetic-energy path left undeclared alongside the one dispatcher that needs to be;
-- the edge-state slot indices, declared as C constants where they are defined and not where the residual sweep reads them, so `est[ES_MDOT, e]` was a dictionary lookup for every edge of every scalar.
+- the edge-state slot indices, declared as C constants where they are defined and not where the residual sweep reads them, so `est[ES_MDOT, e]` was a dictionary lookup for every edge of every scalar;
+- `for nd in (nt, nh)`, which builds a tuple of two boxed integers each time round, inside the Jacobian's column sweep.
 
-Two hundred and two remain, and each is either cold or structural: an error path, an allocation taken only when the caller supplies no space, the dtype dispatcher, or a vector handed back inside a tuple at a layer boundary.
-Both `.pxd` files record which is which beside the declarations.
+Thirteen remain, in three routines, and all three are Python's own boundary: the two bundle accessors a post-processing pass reads whole, and the fixed-temperature entry point a user calls once.
+A function callable from Python that reports four values must build a tuple; that is the floor, and it is where the count stopped.
+
+Everything else went, and most of it was structural rather than accidental.
+The producers of a state -- the equilibrium solve, the frozen leg, the kinetic-energy root and the closures over them -- all returned `(T, rho, c, W)` or similar as a tuple, once per edge per residual evaluation.
+They write into space their caller owns instead: the per-edge row carries three slots in its tail, one for the result, one for a blended leg and one for the inner evaluations of the root, each eight values wide -- four for the state, four for the routines below it, which hand theirs back the same way.
+The dispatcher said to be irreducible was not: `kiscomplex` answers its question at compile time, once `kcomplex` and `kimag` replaced the complex literals that could not be written generically.
 
 What this is worth is smaller than the count suggests, and the reason is worth stating: **a count says what the compiler emitted, not what the processor runs**.
 Some of the three hundred sat on branches a warm solve never takes.

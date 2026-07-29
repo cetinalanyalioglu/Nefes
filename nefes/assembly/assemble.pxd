@@ -66,6 +66,7 @@ cpdef Py_ssize_t _find_slot(Py_ssize_t c, Py_ssize_t row, i64[::1] indptr,
                xc=c128[:, ::1], est=c128[:, ::1], Rc=c128[::1], est_base=c128[::1],
                donor_val=c128[:, ::1], donor_col=i64[::1], Z_col=c128[:], out=c128[:],
                seed=double[::1], phi_c=c128[::1], mdot_e=c128[::1],
+               side=Py_ssize_t, nd=Py_ssize_t, end=Py_ssize_t, nn=Py_ssize_t,
                cplx=c128, n_row=Py_ssize_t, at_est=Py_ssize_t, at_R=Py_ssize_t,
                at_donor=Py_ssize_t, blk=c128[::1], col_block=double[::1],
                marker=c128, theta=c128, val=c128)

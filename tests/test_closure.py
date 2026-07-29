@@ -26,13 +26,17 @@ CASES = [
 
 
 def _call(mdot, p, h_t, area):
-    return closure_solve(PERFECT_GAS, CFG.tf, CFG.ti, mdot, p, h_t, np.zeros(0), area)
+    out = np.zeros(2)
+    closure_solve(PERFECT_GAS, CFG.tf, CFG.ti, mdot, p, h_t, np.zeros(0), area, out)
+    return out[0], out[1]
 
 
 def _call_seeded(state, k):
     """``_call`` with band-1 input ``k`` of ``(mdot, p, h_t, area)`` complex-stepped."""
     mdot, p, h_t, area = seed(state, k)
-    return closure_solve(PERFECT_GAS, CFG.tf, CFG.ti, mdot, p, h_t, np.zeros(0, dtype=complex), area)
+    out = np.zeros(2, dtype=complex)
+    closure_solve(PERFECT_GAS, CFG.tf, CFG.ti, mdot, p, h_t, np.zeros(0, dtype=complex), area, out)
+    return out[0], out[1]
 
 
 @pytest.mark.parametrize("mdot, p, h_t, area", CASES)

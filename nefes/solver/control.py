@@ -155,7 +155,7 @@ def _choked_chamber_pressure(prob, node, edge_mdot, edge_ht, edge_xi):
 
     pc = float(prob.var_scale[1])  # the reference pressure as the starting scale
     for _ in range(12):
-        st = np.zeros(4)
+        st = np.zeros(8)
         thermo_state(prob.model_id, prob.tf, prob.ti, z_el, h_t, pc, st)
         rho, c = st[1], st[2]
         if not (np.isfinite(rho) and np.isfinite(c) and rho > 0.0 and c > 0.0):

@@ -249,7 +249,9 @@ def edge_formation_enthalpy(prob, x, e, *, moles=None):
         nj = xi @ Nfeed  # feed-species moles per kg, the frozen forward blend
         # each packed stream is exactly one kg of mixture, so the blend's mass is sum(xi)
         mass = float(np.sum(xi))
-    _cp, sum_nh = _mix_cp_h(np.ascontiguousarray(coeffs), np.ascontiguousarray(Tint), np.ascontiguousarray(nj), T_REF)
+    mix = np.zeros(2)
+    _mix_cp_h(np.ascontiguousarray(coeffs), np.ascontiguousarray(Tint), np.ascontiguousarray(nj), T_REF, mix)
+    sum_nh = mix[1]
     return float(RU * T_REF * sum_nh / mass)
 
 

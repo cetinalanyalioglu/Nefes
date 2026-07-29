@@ -26,5 +26,5 @@ from nefes.thermo.api cimport (EQ_FROZEN, EQ_KERNEL, EQ_MARKER, EQ_TABLE,
 from nefes.thermo.perfect_gas cimport pg_solve_density, prim_t
 
 @cython.locals(K=double, m=prim_t, rho=prim_t, u=prim_t, h=prim_t)
-cpdef tuple closure_solve(long long model_id, double[::1] tf, long long[::1] ti,
-                          prim_t mdot, prim_t p, prim_t h_t, prim_t[:] comp, prim_t area)
+cpdef void closure_solve(long long model_id, double[::1] tf, long long[::1] ti,
+                          prim_t mdot, prim_t p, prim_t h_t, prim_t[:] comp, prim_t area, prim_t[::1] out)

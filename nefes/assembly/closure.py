@@ -21,7 +21,7 @@ if not cython.compiled:  # a compiled build cimports the density root instead
     from ..thermo.perfect_gas import pg_solve_density
 
 
-def closure_solve(model_id, tf, ti, mdot, p, h_t, comp, area):
+def closure_solve(model_id, tf, ti, mdot, p, h_t, comp, area, out):
     """Return ``(rho, h)`` for a perfect-gas edge state.  Dtype-generic, complex-safe.
 
     ``comp`` is accepted for signature parity with the recovery kernels but is unused
@@ -33,8 +33,10 @@ def closure_solve(model_id, tf, ti, mdot, p, h_t, comp, area):
         rho = pg_solve_density(m, p, h_t, K)
         u = m / rho
         h = h_t - 0.5 * u * u
-        return rho, h
-    raise ValueError("closure_solve handles only the perfect gas; reacting edges recover via eq_*_state_ke_*")
+        out[0] = rho
+        out[1] = h
+    else:
+        raise ValueError("closure_solve handles only the perfect gas; reacting edges recover via eq_*_state_ke_*")
 
 
 # See :func:`nefes._backend.jit_kernels`.

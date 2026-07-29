@@ -36,6 +36,7 @@ ctypedef double complex c128
 # it would be the concrete argument the compiler picks the specialization from, and the
 # complex path would then be asked to narrow its state to a real.
 cdef Py_ssize_t KE_STATE_SLOTS
+cdef Py_ssize_t STATE_SLOT
 cdef double MARKER_GATE_WIDTH
 
 # Read inside a nogil kernel.  Imported from thermo.kernel, and re-exported by nobody, so

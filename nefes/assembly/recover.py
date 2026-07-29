@@ -53,8 +53,8 @@ def _state_slot(cache, z):
     nothing else -- so the fallback is for a caller that brought no row at all.
     """
     if cache.shape[0] >= KE_STATE_SLOTS:
-        return kscratch(cache, cache.shape[0] - KE_STATE_SLOTS, 4, z)
-    return kzeros(4, z)
+        return kscratch(cache, cache.shape[0] - KE_STATE_SLOTS, 8, z)
+    return kzeros(8, z)
 
 
 def recover_edge(model_id, tf, ti, mdot, p, ht, area, Z_el, marker, out, nj_io):
@@ -79,7 +79,11 @@ def recover_edge(model_id, tf, ti, mdot, p, ht, area, Z_el, marker, out, nj_io):
     # for every edge of every residual evaluation, and the row already has room for it.
     st = _state_slot(nj_io, mdot)
     if model_id == PERFECT_GAS:
-        rho, h = closure_solve(model_id, tf, ti, mdot, p, ht, Z_el, area)
+        # The closure writes into the tail of the same slot, which is what the state
+        # producers use for their own results.
+        closure_solve(model_id, tf, ti, mdot, p, ht, Z_el, area, st[4:8])
+        rho = st[4]
+        h = st[5]
         # The closure already converged the density; the state fills in the rest.
         thermo_state(model_id, tf, ti, Z_el, h, p, st)
     elif model_id == EQ_KERNEL:
@@ -204,7 +208,7 @@ def enrich_caloric(edge_model, tf, ti, x, est, n_elem, marker_row, nj_cache=None
         xi = np.ascontiguousarray(x[3 : 3 + n_elem, e]).astype(np.complex128)
         h_static = complex(float(x[2, e]) - 0.5 * u * u)
         seed = no_cache if nj_cache is None else nj_cache[e]
-        probe = kzeros(4, 1j)
+        probe = kzeros(8, 1j)
         thermo_state_warm(eff, tf, ti, xi, h_static + 1j * d, complex(p), seed, probe)
         drho_dh = probe[1].imag / d
         thermo_state_warm(eff, tf, ti, xi, h_static + 0j, p + 1j * d, seed, probe)

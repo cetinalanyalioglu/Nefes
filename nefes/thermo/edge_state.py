@@ -64,11 +64,19 @@ if not cython.compiled:  # a compiled build cimports these instead
 
 _OFF_BLOCKS = 3  # p_ref, T_init, T_init_frozen precede the flat data blocks
 
-# The tail of a per-edge row carries three states the closures write through rather than
+# The tail of a per-edge row carries three slots the closures write through rather than
 # return: the one the caller asked for, one for a blended leg, and one for the inner
-# evaluations of the kinetic-energy root.  Four values each, at two floats a value so the
-# complex path fits the same room, and each distinct because they are live together.
-KE_STATE_SLOTS = 24
+# evaluations of the kinetic-energy root.  Each distinct, because they are live together.
+#
+# A slot is eight values wide: the four of the state, then four the producer uses for the
+# results of the routines below it, which hand theirs back the same way.  At two floats a
+# value, so the complex path fits the same room.
+KE_STATE_SLOTS = 48
+
+# Values in one slot: the four of the state, then four the producer works in.  Every
+# buffer handed to a state producer is this long, and nothing checks it -- bounds
+# checking is off in a compiled build, so a shorter one runs off the end.
+STATE_SLOT = 8
 
 # Transition width of the burnt-marker blend gate (nefes.smooth.marker_gate).  Gentle (so the
 # coupled solve stays Newton-friendly); the gate's zero-leak normalization makes the converged
@@ -439,11 +447,8 @@ def eq_frozen_state(tf, ti, xi, h, p, st):
             acc = acc + xi[k] * Nfeed[k, f]
         n_feed[f] = acc
 
-    T, rho, c, ntot = frozen_state_from_moles_cs(feed_coeffs, feed_Tint, n_feed, h, p, T_init_fr)
-    st[0] = T
-    st[1] = rho
-    st[2] = c
-    st[3] = 1.0 / ntot
+    frozen_state_from_moles_cs(feed_coeffs, feed_Tint, n_feed, h, p, T_init_fr, st)
+    st[3] = 1.0 / st[3]
 
 
 def eq_marker_state(tf, ti, xi, marker, h, p, st):
@@ -460,7 +465,7 @@ def eq_marker_state(tf, ti, xi, marker, h, p, st):
     cold ``T``, the burnt mixture to the flame ``T`` -- so both solves always converge and the
     gate selects the physical one.  Complex-step-safe (smooth gate, complex-analytic closures).
     """
-    leg = kzeros(4, h)  # the stream-free path, called once rather than per edge
+    leg = kzeros(STATE_SLOT, h)  # the stream-free path, called once rather than per edge
     eq_frozen_state(tf, ti, xi, h, p, leg)
     eq_kernel_state(tf, ti, xi, h, p, st)
     g = marker_gate(marker, MARKER_GATE_WIDTH)
@@ -486,15 +491,15 @@ def eq_marker_state_warm(tf, ti, xi, marker, h, p, cache, st):
 def _blend_slot(cache, z):
     """The row's blended-leg state, at ``z``'s dtype, or a buffer of its own if too narrow."""
     if cache.shape[0] >= KE_STATE_SLOTS:
-        return kscratch(cache, cache.shape[0] - 16, 4, z)
-    return kzeros(4, z)
+        return kscratch(cache, cache.shape[0] - 32, 8, z)
+    return kzeros(8, z)
 
 
 def _inner_slot(cache, z):
     """The row's inner-evaluation state, at ``z``'s dtype, or a buffer of its own."""
     if cache.shape[0] >= KE_STATE_SLOTS:
-        return kscratch(cache, cache.shape[0] - 8, 4, z)
-    return kzeros(4, z)
+        return kscratch(cache, cache.shape[0] - 16, 8, z)
+    return kzeros(8, z)
 
 
 def _blend_into(st, leg, g):
@@ -799,3 +804,4 @@ if cython.compiled:
     # elsewhere -- the row width the assembly allocates depends on the second.
     globals()["MARKER_GATE_WIDTH"] = MARKER_GATE_WIDTH
     globals()["KE_STATE_SLOTS"] = KE_STATE_SLOTS
+    globals()["STATE_SLOT"] = STATE_SLOT

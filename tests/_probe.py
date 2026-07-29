@@ -51,6 +51,6 @@ def state_of(producer, *args):
     at whichever dtype the arguments carry.
     """
     seeded = any(isinstance(a, complex) or (hasattr(a, "dtype") and np.iscomplexobj(a)) for a in args)
-    st = np.zeros(4, dtype=np.complex128 if seeded else np.float64)
+    st = np.zeros(8, dtype=np.complex128 if seeded else np.float64)
     producer(*args, st)
-    return st
+    return st[:4]

@@ -133,8 +133,8 @@ def species_thermo9(coeffs, Tint, T, cpR, hRT, gRT):
         gRT[j] = h - s
 
 
-def _mix_cp_h(coeffs, Tint, nj, T):
-    """Mixture ``(Σ n_j cp_j/R, Σ n_j h_j/RT)`` at ``T`` (scalar, dtype-generic)."""
+def _mix_cp_h(coeffs, Tint, nj, T, out):
+    """Mixture ``Σ n_j cp_j/R`` into ``out[0]`` and ``Σ n_j h_j/RT`` into ``out[1]``."""
     Ns = coeffs.shape[0]
     m = Tint.shape[1]
     Tr = kreal(T)
@@ -172,7 +172,8 @@ def _mix_cp_h(coeffs, Tint, nj, T):
         )
         sum_ncp += nj[j] * cp
         sum_nh += nj[j] * h
-    return sum_ncp, sum_nh
+    out[0] = sum_ncp
+    out[1] = sum_nh
 
 
 # ---------------------------------------------------------------------------
@@ -1125,8 +1126,8 @@ def equilibrium_sound_speed(coeffs, Tint, Af, nj, ntot, T, p, ng, scr_in):
 # ---------------------------------------------------------------------------
 # Frozen (non-reacting) real-gas state -- the unburnt side of a flame
 # ---------------------------------------------------------------------------
-def _frozen_T_real(coeffs, Tint, nj, h_target, T_init):
-    """Solve ``Σ n_j H_j(T) = h_target`` for ``T``; return ``(T, cp_mix(T))``.
+def _frozen_T_real(coeffs, Tint, nj, h_target, T_init, out):
+    """Solve ``Σ n_j H_j(T) = h_target`` for ``T``, into ``out[0]``; ``cp_mix(T)`` into ``out[1]``.
 
     The mixture heat capacity is the derivative this Newton uses, so it is already to
     hand; returning it saves the caller evaluating the polynomials a second time at the
@@ -1134,16 +1135,17 @@ def _frozen_T_real(coeffs, Tint, nj, h_target, T_init):
     """
     T = T_init
     for _ in range(100):
-        sum_ncp, sum_nh = _mix_cp_h(coeffs, Tint, nj, T)
-        h = RU * T * sum_nh
-        cp_mix = RU * sum_ncp
+        _mix_cp_h(coeffs, Tint, nj, T, out)
+        h = RU * T * out[1]
+        cp_mix = RU * out[0]
         f = h - h_target
         dT = -f / cp_mix
         T += dT
         if abs(dT) <= 1e-12 * T:
             break
-    sum_ncp, _sum_nh = _mix_cp_h(coeffs, Tint, nj, T)  # at the converged T
-    return T, RU * sum_ncp
+    _mix_cp_h(coeffs, Tint, nj, T, out)  # at the converged T
+    out[1] = RU * out[0]
+    out[0] = T
 
 
 def _attach_frozen_imag(T_r, cp_mix, iseed):
@@ -1177,7 +1179,7 @@ def _frozen_comp_seed(coeffs, Tint, n_feed, h, T_r):
     return s
 
 
-def frozen_state_from_moles_cs(feed_coeffs, feed_Tint, n_feed, h, p, T_init):
+def frozen_state_from_moles_cs(feed_coeffs, feed_Tint, n_feed, h, p, T_init, st):
     """Frozen real-gas state ``(T, rho, c_frozen, ntot)`` of the unburnt mixture.
 
     ``n_feed`` [mol/kg] is the feed-species mole vector of the unburnt mixture --
@@ -1188,10 +1190,16 @@ def frozen_state_from_moles_cs(feed_coeffs, feed_Tint, n_feed, h, p, T_init):
     in ``n_feed``) and enthalpy propagate via the temperature's implicit-function
     seed -- the lone non-smooth step is the ``h -> T`` inversion.
     """
-    n_real = kzeros(n_feed.shape[0], 0.0)
-    for k in range(n_feed.shape[0]):
+    # Two floats past the moles: the temperature solve below is real throughout and hands
+    # its pair back through them, so it needs no buffer of its own.
+    Nf = n_feed.shape[0]
+    n_real = kzeros(Nf + 2, 0.0)
+    for k in range(Nf):
         n_real[k] = kreal(n_feed[k])
-    T_r, cp_mix_r = _frozen_T_real(feed_coeffs, feed_Tint, n_real, kreal(h), T_init)
+    scr_r = n_real[Nf : Nf + 2]
+    _frozen_T_real(feed_coeffs, feed_Tint, n_real[0:Nf], kreal(h), T_init, scr_r)
+    T_r = scr_r[0]
+    cp_mix_r = scr_r[1]
     iseed = _frozen_comp_seed(feed_coeffs, feed_Tint, n_feed, h, T_r)
     T = _attach_frozen_imag(T_r, cp_mix_r, iseed)
 
@@ -1200,11 +1208,16 @@ def frozen_state_from_moles_cs(feed_coeffs, feed_Tint, n_feed, h, p, T_init):
         ntot += n_feed[f]
     R_mix = RU * ntot
     rho = p / (R_mix * T)
-    sum_ncp, _unused_c = _mix_cp_h(feed_coeffs, feed_Tint, n_feed, T)
-    cp_c = RU * sum_ncp
+    # This one is at the state's dtype, so it uses the tail of the slot.
+    scr = st[4:8]
+    _mix_cp_h(feed_coeffs, feed_Tint, n_feed, T, scr)
+    cp_c = RU * scr[0]
     gamma = cp_c / (cp_c - R_mix)
     c = ksqrt(gamma * R_mix * T)
-    return T, rho, c, ntot
+    st[0] = T
+    st[1] = rho
+    st[2] = c
+    st[3] = ntot
 
 
 # See :func:`nefes._backend.jit_kernels`.  ``_attach_equil_imag`` is deliberately absent:

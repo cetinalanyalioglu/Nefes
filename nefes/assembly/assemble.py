@@ -228,13 +228,17 @@ def jacobian_fill(
             #     so each (node, scalar) is evaluated once per column and stamped with the
             #     column index instead of being recomputed for every edge that reads it.
             mdot_e = est[ES_MDOT]
-            for nd in (nt, nh):
+            # Two sides, walked by index: written as a loop over a pair, each pass builds
+            # a tuple of two boxed integers, and this sits inside the column sweep.
+            for side in range(2):
+                nd = nt if side == 0 else nh
                 for k in range(row_ptr[nd], row_ptr[nd + 1]):
                     e2 = col_edge[k]
                     theta = smooth_step(est[ES_MDOT, e2], eps)
                     n_t = tail_node[e2]
                     n_h = head_node[e2]
-                    for nn in (n_t, n_h):
+                    for end in range(2):
+                        nn = n_t if end == 0 else n_h
                         if donor_col[nn] != c:
                             for s in range(n_scalars):
                                 phi_c = xc[2 + s]

@@ -257,6 +257,14 @@ HOT_CHAIN = {
     "thermo/api.c": ("thermo_state", "thermo_state_warm", "thermo_total_pressure"),
     "assembly/recover.c": ("recover_edge", "recover_all"),
     "assembly/closure.c": ("closure_solve",),
+    # The sweeps these sit in run per edge and per unknown, so a lookup inside one is
+    # paid a great many times over.  `jacobian_fill` is deliberately absent: it allocates
+    # the complex state it steps through, once per Jacobian rather than per column, and
+    # `assemble_residual` -- the per-edge sweep it drives, and where a slot index was
+    # being read from the dictionary for every edge of every scalar -- is held instead.
+    "assembly/assemble.c": ("assemble_residual",),
+    "elements/kernels.c": ("node_residual", "node_donor"),
+    "assembly/smooth.c": ("smooth_step", "smooth_min", "smooth_abs", "marker_gate"),
 }
 
 # What none of them may do.  Each is a crossing into Python: a name resolved through the

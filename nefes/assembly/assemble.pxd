@@ -27,7 +27,10 @@ from nefes.thermo.api cimport (EQ_FROZEN, EQ_KERNEL, EQ_MARKER, EQ_TABLE,
                                PERFECT_GAS)
 
 from nefes.assembly._prim cimport kzeros, prim_t
-from nefes.assembly.recover cimport recover_all, recover_edge
+# The edge-state slot indices, as C constants: they index the table inside the
+# per-edge loops below, and read from the module dictionary each one is a lookup
+# per edge per scalar.  `recover.pxd` declares them; this is where they are used.
+from nefes.assembly.recover cimport ES_MDOT, NS_EST, recover_all, recover_edge
 from nefes.assembly.smooth cimport smooth_step
 from nefes.elements.kernels cimport node_donor, node_residual
 

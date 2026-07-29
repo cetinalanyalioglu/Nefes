@@ -286,7 +286,8 @@ Reading the generated C for every kernel found three hundred and thirty-three su
 - the kinetic-energy root's control constants, fetched inside a bracket-and-bisect loop;
 - the gas-model ids, so that each per-edge dispatch boxed an integer and compared two objects, four times over to reach the last branch;
 - the scratch sizers, declared but never cimported, so each call boxed three integers and went out by name;
-- three layers of the kinetic-energy path left undeclared alongside the one dispatcher that needs to be.
+- three layers of the kinetic-energy path left undeclared alongside the one dispatcher that needs to be;
+- the edge-state slot indices, declared as C constants where they are defined and not where the residual sweep reads them, so `est[ES_MDOT, e]` was a dictionary lookup for every edge of every scalar.
 
 Two hundred and two remain, and each is either cold or structural: an error path, an allocation taken only when the caller supplies no space, the dtype dispatcher, or a vector handed back inside a tuple at a layer boundary.
 Both `.pxd` files record which is which beside the declarations.

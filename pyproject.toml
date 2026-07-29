@@ -14,9 +14,8 @@ authors = [
 version = "0.1.0"
 description = "NEtwork solver for Flow, Eigenmodes, and Stability"
 requires-python = ">=3.11"
-classifiers = [
-    "License :: OSI Approved :: BSD License",
-]
+license = "BSD-3-Clause"
+license-files = ["LICENSE"]
 
 dependencies = [
     "numpy>=1.26",
@@ -39,11 +38,28 @@ dev = ["nefes[test]", "flake8>=6.0", "black[jupyter]>=24.0", "isort>=5.13", "pre
 # The Quarto CLI itself is external and installed separately (https://quarto.org).
 docs = ["nefes[jupyter]", "quartodoc>=0.11", "griffe>=1.5,<2"]
 
+[tool.setuptools]
+# Everything a distribution carries is named, here or in MANIFEST.in.  Left on, setuptools
+# instead sweeps in whatever the last build left inside the package -- the copied sources and
+# generated C of an ahead-of-time build among them -- so what a wheel holds would depend on
+# what had been built in that tree before.
+include-package-data = false
+
 [tool.setuptools.packages.find]
 include = ["nefes*"]
+# nefes/_accel is written by the ahead-of-time build, not by hand, and it is left behind on
+# disk once anyone has run one.  Discovering it as a package would put that build's copied
+# sources and generated C into every wheel built from the same tree afterwards, so what an
+# unbuilt checkout and a built one produce would differ.  Excluded here and put back below
+# as data, which is the only part of it a compiled install actually reads.
+exclude = ["nefes._accel*"]
 
 [tool.setuptools.package-data]
 "nefes.thermo" = ["data/*.inp", "data/*.yaml"]
+# The two markers a compiled install needs beside its extension modules: the top one carries
+# the module list the import redirect reads, and the per-directory ones make each a package.
+# Neither pattern matches anything in a build that compiled nothing.
+"nefes" = ["_accel/__init__.py", "_accel/*/__init__.py"]
 
 [tool.black]
 line-length = 120

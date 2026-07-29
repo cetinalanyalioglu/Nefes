@@ -1,0 +1,16 @@
+# What a source distribution carries beyond the Python modules themselves.
+#
+# The declaration files are the reason this file exists.  ``NEFES_BUILD_ACCEL=1`` decides
+# which kernels to compile by looking for a ``.pxd`` beside each one, so a source
+# distribution without them compiles nothing at all -- and, since the kernels still run
+# under numba, does so without any sign that the opt-in did nothing.
+recursive-include nefes *.pxd
+
+# The vendored species data, also declared as package data so it reaches a wheel.
+recursive-include nefes/thermo/data *.inp *.yaml
+
+# nefes/_accel is written by the ahead-of-time build.  Whatever it holds is a product of
+# whichever tree the distribution was cut from, so none of it belongs in one.
+prune nefes/_accel
+
+exclude coverage.xml

@@ -142,6 +142,38 @@ def test_the_build_list_is_derived_from_the_inventory():
     assert "KERNEL_MODULES" in text
 
 
+@pytest.mark.slow
+def test_a_source_distribution_carries_the_declarations_the_build_reads(tmp_path):
+    """What decides whether a kernel compiles has to be in what a user installs from.
+
+    ``NEFES_BUILD_ACCEL=1`` builds exactly those kernels with a ``.pxd`` beside them, so a
+    distribution that dropped the declarations would compile nothing -- and the kernels
+    still run under numba, so the install would look like it had done as it was asked.
+    """
+    import tarfile
+
+    from setuptools import build_meta
+
+    cwd = os.getcwd()
+    os.chdir(ROOT)
+    try:
+        name = build_meta.build_sdist(str(tmp_path))
+    finally:
+        os.chdir(cwd)
+
+    with tarfile.open(tmp_path / name) as tar:
+        shipped = {n.split("/", 1)[1] for n in tar.getnames() if "/" in n}
+
+    for pxd in sorted((ROOT / "nefes").rglob("*.pxd")):
+        if "_accel" in pxd.parts:
+            continue
+        assert str(pxd.relative_to(ROOT)) in shipped, f"{pxd.name} is missing from the source distribution"
+
+    # And nothing of a previous ahead-of-time build travels with it: that tree is written by
+    # whichever machine last compiled, so what it holds is not a property of the release.
+    assert not [n for n in shipped if n.startswith("nefes/_accel")]
+
+
 # --------------------------------------------------------------------------- #
 # Coverage within a module, not merely of it
 # --------------------------------------------------------------------------- #

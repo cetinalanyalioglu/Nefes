@@ -109,6 +109,17 @@ def _accel_extensions():
 if os.environ.get("NEFES_BUILD_ACCEL", "").strip() not in ("", "0", "false", "no"):
     from Cython.Build import cythonize
 
+    # A build asked to compile and finding nothing to compile has to say so.  The list above
+    # is empty when no declaration file is beside any kernel, which is what a source tree
+    # missing its .pxd files looks like; the kernels would still run under numba, so an
+    # install that quietly ignored the request would look like it had honoured it.
+    if not ACCEL_MODULES:
+        raise SystemExit(
+            "NEFES_BUILD_ACCEL is set, but no kernel has a .pxd declaration file beside it, "
+            "so there is nothing to compile.  A source distribution that dropped them will "
+            "do this; install from a checkout, or unset NEFES_BUILD_ACCEL to use numba."
+        )
+
     setup(
         ext_modules=cythonize(
             _accel_extensions(),

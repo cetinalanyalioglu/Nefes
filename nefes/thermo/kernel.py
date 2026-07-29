@@ -797,20 +797,24 @@ def equilibrate_tp(coeffs, Tint, Af, b0, T, p, p_ref, ng, nj):
     Nc = Ns - ng
     dim = Ne + 1 + Nc
 
-    cpR = np.empty(Ns)
-    hRT = np.empty(Ns)
-    gRT = np.empty(Ns)
-    fj = np.empty(Ns)
-    dln_nj = np.empty(Ns)
-
-    M = np.zeros((dim, dim))
-    rhs = np.zeros(dim)
+    # One buffer, read at the widths this wants, as the HP solve above does: naming numpy
+    # here is a lookup and a call out of the module before any memory is reached, eleven
+    # times over.
+    need = 5 * Ns + 3 * dim + 2 * dim * dim + (((Nc + Ne + Ns) + 7) // 8)
+    scr = kzeros(need, 0.0)
+    cpR = scr[0:Ns]
+    hRT = scr[Ns : 2 * Ns]
+    gRT = scr[2 * Ns : 3 * Ns]
+    fj = scr[3 * Ns : 4 * Ns]
+    dln_nj = scr[4 * Ns : 5 * Ns]
+    rhs = scr[5 * Ns : 5 * Ns + dim]
+    x = scr[5 * Ns + dim : 5 * Ns + 2 * dim]
+    M = kview2(scr, 5 * Ns + 2 * dim, dim, dim)
     # scratch for the per-iteration reduced solve, which leaves M itself intact
-    Mlu = np.empty((dim, dim))
-    piv = np.zeros(dim, dtype=np.int64)
-    x = np.empty(dim)
+    Mlu = kview2(scr, 5 * Ns + 2 * dim + dim * dim, dim, dim)
+    piv = kviewi(scr, 5 * Ns + 2 * dim + 2 * dim * dim, dim)
 
-    flags = np.zeros(Nc + Ne + Ns, dtype=np.bool_)
+    flags = kviewb(scr, 5 * Ns + 3 * dim + 2 * dim * dim, Nc + Ne + Ns)
     included = flags[0:Nc]  # must start clear: no condensed phase is present yet
     active_el = flags[Nc : Nc + Ne]  # both written in full by the compaction below
     active_sp = flags[Nc + Ne : Nc + Ne + Ns]

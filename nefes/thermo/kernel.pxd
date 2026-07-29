@@ -108,7 +108,8 @@ cpdef void equilibrate_hp(double[:, :, ::1] coeffs, double[:, ::1] Tint, double[
                dln_n=double, admitted=bint, conv=double, lam=double, bi=double, rj=double,
                b_cond=double, r=Py_ssize_t, acc=double, w=double, xj=double, s=double,
                aij_nj=double, drive=double, a_ic=double, seed=double)
-@cython.locals(M=double[:, ::1], Mlu=double[:, ::1], piv=i64[::1])
+@cython.locals(M=double[:, ::1], Mlu=double[:, ::1], piv=i64[::1],
+               scr=double[::1], need=Py_ssize_t)
 cpdef tuple equilibrate_tp(double[:, :, ::1] coeffs, double[:, ::1] Tint, double[:, ::1] Af,
                            double[::1] b0, double T, double p, double p_ref,
                            long long ng, double[::1] nj)

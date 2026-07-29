@@ -212,7 +212,7 @@ def _cs_scratch_len(Ns, Ne, ng):
     dim = Ne + 2 + (Ns - ng)
     # The two tails are the splice's: ``Ne`` for the elemental seed it reads off ``b0``,
     # then the state it writes back, sized for the complex case at two floats a value.
-    return Ns + Ne + dim * dim + _hp_scratch_len(Ns, Ne, ng) + _sens_scratch_len(Ns, Ne, ng) + Ne + 2 * Ns + 4
+    return Ns + Ne + dim * dim + _hp_scratch_len(Ns, Ne, ng) + _sens_scratch_len(Ns, Ne, ng) + Ne + Ns + 2 + 2 * Ns + 8
 
 
 def _sound_scratch_len(Ns, Ne):
@@ -282,8 +282,8 @@ def _cea_lambda(nj, ntot, dln_nj, dln_n, dln_T):
     return lam
 
 
-def equilibrate_hp(coeffs, Tint, Af, b0, h_target, p, p_ref, T_init, ng, nj, Mout, scr_in):
-    """Solve HP equilibrium in place (gas + condensed); return ``(T, ntot, flag, nit)``.
+def equilibrate_hp(coeffs, Tint, Af, b0, h_target, p, p_ref, T_init, ng, nj, Mout, scr_in, out):
+    """Solve HP equilibrium in place (gas + condensed); write ``(T, ntot, flag, nit)`` to ``out``.
 
     Species ``0..ng-1`` are gaseous; ``ng..Ns-1`` are pure condensed phases at unit activity
     (``mu_c/RT = g_c/RT``, no mole-fraction or pressure term), whose moles are direct Newton
@@ -573,14 +573,20 @@ def equilibrate_hp(coeffs, Tint, Af, b0, h_target, p, p_ref, T_init, ng, nj, Mou
     ntot = 0.0
     for j in range(ng):
         ntot += nj[j]
-    return T, ntot, flag, nit
+    out[0] = T
+    out[1] = ntot
+    out[2] = flag
+    out[3] = nit
 
 
 # ---------------------------------------------------------------------------
 # Complex-step seed via the implicit function theorem
 # ---------------------------------------------------------------------------
-def _equil_sens(T_r, nj_r, ntot_r, M, Af, coeffs, Tint, b0_imag, h_imag, p_r, p_imag, ng, scr_in):
-    """Imaginary parts ``(dT, dnj[Ns], dntot)`` of the converged equilibrium state.
+def _equil_sens(T_r, nj_r, ntot_r, M, Af, coeffs, Tint, b0_imag, h_imag, p_r, p_imag, ng, scr_in, out):
+    """Imaginary parts of the converged equilibrium state, into ``out``.
+
+    ``out[0]`` takes ``dT``, ``out[1]`` ``dntot``, and ``out[2:2 + Ns]`` the per-species
+    ``dnj``; it must be at least ``Ns + 2`` long.
 
     ``M`` is the augmented ``(Ne+2+Nc)`` reduced matrix; the pressure terms involve gas
     species only (a condensed phase carries no ``ln p`` in its potential), and the condensed
@@ -627,9 +633,9 @@ def _equil_sens(T_r, nj_r, ntot_r, M, Af, coeffs, Tint, b0_imag, h_imag, p_r, p_
         raise np.linalg.LinAlgError("equilibrium sensitivity matrix is singular")
 
     dlnp = p_imag / p_r
-    dT = T_r * dy[Ne + 1]
-    dntot = ntot_r * dy[Ne]
-    dnj = scr[3 * Ns + 2 * dim + dim * dim : 4 * Ns + 2 * dim + dim * dim]
+    out[0] = T_r * dy[Ne + 1]
+    out[1] = ntot_r * dy[Ne]
+    dnj = out[2 : 2 + Ns]
     for j in range(ng):
         dln = dy[Ne] + hRT[j] * dy[Ne + 1] - dlnp
         for i in range(Ne):
@@ -637,7 +643,6 @@ def _equil_sens(T_r, nj_r, ntot_r, M, Af, coeffs, Tint, b0_imag, h_imag, p_r, p_
         dnj[j] = nj_r[j] * dln
     for cc in range(Nc):
         dnj[ng + cc] = dy[Ne + 2 + cc]
-    return dT, dnj, dntot
 
 
 def _attach_equil_imag(T_r, nj_r, ntot_r, M, Af, coeffs, Tint, b0, h, p, ng, scr_in, nj_out, out):
@@ -671,22 +676,22 @@ def _attach_equil_imag(T_r, nj_r, ntot_r, M, Af, coeffs, Tint, b0, h, p, ng, scr
     # compiled build has no array here to take the imaginary half of, and an interpreted
     # one is copying Ne floats.
     need = _sens_scratch_len(Ns, Ne, ng)
-    if scr_in.shape[0] >= need + Ne:
+    if scr_in.shape[0] >= need + Ne + Ns + 2:
         b0_imag = scr_in[need : need + Ne]
         sens_scr = scr_in[0:need]
-    else:
+        sens_out = scr_in[need + Ne : need + Ne + Ns + 2]
+    else:  # too short to divide; the sensitivity solve allocates its own as it always did
         b0_imag = kzeros(Ne, 0.0)
         sens_scr = scr_in[0:0]
+        sens_out = kzeros(Ns + 2, 0.0)
     for i in range(Ne):
         b0_imag[i] = kimag(b0[i])
 
-    dT, dnj, dntot = _equil_sens(
-        T_r, nj_r, ntot_r, M, Af, coeffs, Tint, b0_imag, kimag(h), kreal(p), kimag(p), ng, sens_scr
-    )
-    out[0] = kcomplex(T_r, dT, h)
-    out[1] = kcomplex(ntot_r, dntot, h)
+    _equil_sens(T_r, nj_r, ntot_r, M, Af, coeffs, Tint, b0_imag, kimag(h), kreal(p), kimag(p), ng, sens_scr, sens_out)
+    out[0] = kcomplex(T_r, sens_out[0], h)
+    out[1] = kcomplex(ntot_r, sens_out[1], h)
     for j in range(Ns):
-        nj_out[j] = kcomplex(nj_r[j], dnj[j], h)
+        nj_out[j] = kcomplex(nj_r[j], sens_out[2 + j], h)
 
 
 def equilibrate_hp_cs(coeffs, Tint, Af, b0, h, p, p_ref, T_init, ng, nj_init, scr_in):
@@ -723,10 +728,15 @@ def equilibrate_hp_cs(coeffs, Tint, Af, b0, h, p, p_ref, T_init, ng, nj_init, sc
     # hundred floats and removes the question.
     hp_at = own
     sens_at = own + _hp_scratch_len(Ns, Ne, ng)
-    out_at = sens_at + _sens_scratch_len(Ns, Ne, ng) + Ne
-    T_r, ntot_r, flag, nit = equilibrate_hp(
-        coeffs, Tint, Af, b0r, kreal(h), kreal(p), p_ref, float(T_init), ng, nj, M, scr[hp_at:sens_at]
+    out_at = sens_at + _sens_scratch_len(Ns, Ne, ng) + Ne + Ns + 2
+    hp_out = scr[out_at + 2 * Ns + 4 : out_at + 2 * Ns + 8]
+    equilibrate_hp(
+        coeffs, Tint, Af, b0r, kreal(h), kreal(p), p_ref, float(T_init), ng, nj, M, scr[hp_at:sens_at], hp_out
     )
+    T_r = hp_out[0]
+    ntot_r = hp_out[1]
+    flag = int(hp_out[2])
+    nit = int(hp_out[3])
     # The splice writes into the tail of the same buffer, read at the state's dtype: a
     # complex value is two floats, which is what the sizing above already allows for.
     njc = kscratch(scr, out_at, Ns, h)

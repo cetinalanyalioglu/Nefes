@@ -92,10 +92,10 @@ cpdef double _cea_lambda(double[::1] nj, double ntot, double[::1] dln_nj,
                jc=Py_ssize_t, s=double, aij_nj=double, drive=double, a_ic=double, seed=double)
 @cython.locals(M=double[:, ::1], Mlu=double[:, ::1], piv=i64[::1], scr=double[::1],
                need=Py_ssize_t)
-cpdef tuple equilibrate_hp(double[:, :, ::1] coeffs, double[:, ::1] Tint, double[:, ::1] Af,
-                           double[::1] b0, double h_target, double p, double p_ref,
-                           double T_init, long long ng, double[::1] nj, double[:, ::1] Mout,
-                           double[::1] scr_in)
+cpdef void equilibrate_hp(double[:, :, ::1] coeffs, double[:, ::1] Tint, double[:, ::1] Af,
+                          double[::1] b0, double h_target, double p, double p_ref,
+                          double T_init, long long ng, double[::1] nj, double[:, ::1] Mout,
+                          double[::1] scr_in, double[::1] out)
 
 @cython.locals(i=Py_ssize_t, j=Py_ssize_t, c=Py_ssize_t, it=Py_ssize_t, Ne=Py_ssize_t,
                Ns=Py_ssize_t, Nc=Py_ssize_t, dim=Py_ssize_t, cpR=double[::1], hRT=double[::1],
@@ -122,10 +122,10 @@ cpdef tuple equilibrate_tp(double[:, :, ::1] coeffs, double[:, ::1] Tint, double
                r=Py_ssize_t)
 # ``b0_imag`` arrives as the imaginary half of a complex array, so its entries are two
 # doubles apart and it must be declared strided.
-cpdef tuple _equil_sens(double T_r, double[:] nj_r, double ntot_r, double[:, ::1] M,
-                        double[:, ::1] Af, double[:, :, ::1] coeffs, double[:, ::1] Tint,
-                        double[:] b0_imag, double h_imag, double p_r, double p_imag,
-                        long long ng, double[::1] scr_in)
+cpdef void _equil_sens(double T_r, double[:] nj_r, double ntot_r, double[:, ::1] M,
+                       double[:, ::1] Af, double[:, :, ::1] coeffs, double[:, ::1] Tint,
+                       double[:] b0_imag, double h_imag, double p_r, double p_imag,
+                       long long ng, double[::1] scr_in, double[::1] out)
 
 # What the compiled kernels here still do besides arithmetic, and why each is left:
 #
@@ -148,8 +148,8 @@ cpdef tuple _equil_sens(double T_r, double[:] nj_r, double ntot_r, double[:, ::1
 # the compiler answers, so every argument below can carry a C type and the call is a C
 # call.  Results go into space the caller owns rather than back as a tuple.
 @cython.locals(Ne=Py_ssize_t, Ns=Py_ssize_t, i=Py_ssize_t, j=Py_ssize_t, need=Py_ssize_t,
-               b0_imag=double[::1], sens_scr=double[::1],
-               dT=double, dntot=double, dnj=double[::1])
+               b0_imag=double[::1], sens_scr=double[::1], sens_out=double[::1],
+               dnj=double[::1])
 cpdef void _attach_equil_imag(double T_r, double[::1] nj_r, double ntot_r, double[:, ::1] M,
                               double[:, ::1] Af, double[:, :, ::1] coeffs, double[:, ::1] Tint,
                               prim_t[:] b0, prim_t h, prim_t p, long long ng,
@@ -162,6 +162,7 @@ cpdef void _attach_equil_imag(double T_r, double[::1] nj_r, double ntot_r, doubl
                nj=double[::1], b0r=double[::1], M=double[:, ::1], scr=double[::1],
                T_r=double, ntot_r=double, own=Py_ssize_t, need=Py_ssize_t,
                hp_at=Py_ssize_t, sens_at=Py_ssize_t, out_at=Py_ssize_t,
+               hp_out=double[::1], T_r=double, ntot_r=double,
                njc=prim_t[::1], outv=prim_t[::1],
                flag=Py_ssize_t, nit=Py_ssize_t)
 cpdef tuple equilibrate_hp_cs(double[:, :, ::1] coeffs, double[:, ::1] Tint, double[:, ::1] Af,

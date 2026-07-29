@@ -13,7 +13,8 @@ X'(t) = \Re\{\widehat{X}\,e^{\mathrm{i}\omega t}\},
 $$
 
 that is, the $e^{+\mathrm{i}\omega t}$ sign, not $e^{-\mathrm{i}\omega t}$.
-This choice is load-bearing, because it fixes the sign that reads growth from a complex mode frequency $\omega = \omega_r + \mathrm{i}\omega_i$: with $e^{+\mathrm{i}\omega t}$ the amplitude carries a factor $e^{-\omega_i t}$, so a mode *grows* when $\Im(\omega) < 0$.
+Everything else depends on that choice, because it fixes the sign that reads growth from a complex mode frequency $\omega = \omega_r + \mathrm{i}\omega_i$.
+Under $e^{+\mathrm{i}\omega t}$ the amplitude carries a factor $e^{-\omega_i t}$, so a mode *grows* when $\Im(\omega) < 0$.
 The modal growth rate is therefore $\sigma = -\omega_i = -\Im(\omega)$, and a mode is unstable when $\sigma > 0$ (see [analyses](theory/analyses.qmd#sec-analyses-sign-convention)).
 The opposite convention $e^{-\mathrm{i}\omega t}$, common in parts of the acoustics literature, flips the sign of every imaginary part; a result stated under it is converted to ours by complex-conjugating each amplitude and reflection coefficient.
 
@@ -26,7 +27,8 @@ The angular frequency $\omega = 2\pi f$ is used only inside derivations, and the
 
 The symbol $\mathrm{i}$ is reserved for the imaginary unit.
 The same unit carries the complex-step derivative, in which one unknown is perturbed by a small imaginary step $x \leftarrow x + \mathrm{i}\,h_{\text{cs}}$ and the derivative is read from the imaginary part of a single evaluation, free of subtractive cancellation (see [complex-step](design/complex-step.qmd#sec-cs-formula)).
-For this to hold, all residual math is kept smooth and complex-analytic: no `abs`, `min`, `max`, or branch on the flow state, so that the Jacobian the acoustics need is the exact complex-step linearization of the same residuals the mean flow solves (see [smoothness contract](design/smoothness-contract.md#sec-smooth-contract)).
+For this to hold, all residual math is kept smooth and complex-analytic, with no `abs`, `min`, `max`, or branch on the flow state.
+The Jacobian the acoustics need is then the exact complex-step linearization of the same residuals the mean flow solves (see [smoothness contract](design/smoothness-contract.md#sec-smooth-contract)).
 
 ## Mean state, fluctuation, and amplitude
 

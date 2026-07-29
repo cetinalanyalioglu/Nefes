@@ -4,13 +4,17 @@ Nefes exchanges cases with its graphical companion Nemo through a single YAML do
 The format is deliberately generic: Nemo colours the network from whatever the file declares, without needing to know how those numbers were produced.
 
 The document is also what crosses when there is no file between them.
-Where Nefes runs beside the canvas rather than behind it — a browser session driving the solver from the same page the network was drawn on — the case is handed over as a mapping in memory: `case_from_dict` reads it, `case_to_dict` writes it, and everything below describes that mapping just as well as the file.
+Nefes may run beside the canvas rather than behind it, in a browser session driving the solver from the same page the network was drawn on.
+The case is then handed over as a mapping in memory: `case_from_dict` reads it and `case_to_dict` writes it.
+Everything below describes that mapping just as well as the file.
 
 ## Connectivity: edges bind to ports by handle
 
 Each flow edge names the two ports it plugs into as `sourceHandle` and `targetHandle`, written `"<node>-port-<ordinal>"`.
-The node prefix of an edge's `sourceHandle` must be that edge's own `source`, and of its `targetHandle` its own `target`; a handle that names any other node leaves the edge attached to nothing, so Nemo drops it from the drawing without warning.
-The loader therefore rejects such a file on read rather than admit an edge whose endpoint does not exist, and the writer never emits one: when a loaded case is edited so its live topology no longer matches the layout it was opened with, the stored handles are discarded and a fresh, self-consistent layout is synthesized in their place.
+The node prefix of an edge's `sourceHandle` must be that edge's own `source`, and of its `targetHandle` its own `target`.
+A handle that names any other node leaves the edge attached to nothing, so Nemo drops it from the drawing without warning.
+The loader therefore rejects such a file on read, rather than admit an edge whose endpoint does not exist, and the writer never emits one.
+When a loaded case is edited so its live topology no longer matches the layout it was opened with, the stored handles are discarded and a fresh, self-consistent layout replaces them.
 
 ## Binding data to the network
 
@@ -30,7 +34,8 @@ Every series under `data` therefore covers the drawn elements and stops there, m
 The internal edges append after the drawn ones, so an element keeps the same index whether or not the case holds a composite.
 
 That leaves the rest of the solver state, which is what lets a saved case be reloaded without solving again.
-It travels in a top-level `solverState` section that Nemo neither reads nor preserves: one entry per saved mean-flow set, carrying the value of every solved unknown on every edge, with the rows named (`mdot`, `p`, `h_t`, `xi:<stream>`, `burnt`) rather than numbered so a reload matches them to the network it is rebuilding.
+It travels in a top-level `solverState` section that Nemo neither reads nor preserves, one entry per saved mean-flow set, carrying the value of every solved unknown on every edge.
+The rows are named (`mdot`, `p`, `h_t`, `xi:<stream>`, `burnt`) rather than numbered, so a reload matches them to the network it is rebuilding.
 
 A case that has been through a UI save comes back without that section, since Nemo writes only what it knows about.
 Reloading such a case says so and stops, rather than returning a state whose internal edges are quietly absent; the drawn results in it are still readable, and a fresh solve restores the rest.

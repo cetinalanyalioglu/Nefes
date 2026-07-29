@@ -141,4 +141,5 @@ The object-valued fields are reachable by the same generic `set`, but not all of
 The network-level references `p_ref` and `T_ref` (and the advanced `mdot_ref` / `h_ref` seeds) are addressable: they are value knobs that preserve the state-vector dimension, so they are warm-start-safe.
 
 The **gas model is not**: `thermoModel`, the gas constants, the species slate, the reducer and the mechanism file determine the species set and the number of transported scalars.
-Changing any of them reshapes the problem (`n_solve` changes) and invalidates every warm start, so it is a re-specification of the model rather than a parameter change, and it stays behind the explicit construction path (`Network(gas=...)`, the UI Model pane) that forces a cold solve.
+Changing any of them reshapes the problem, since `n_solve` changes, and invalidates every warm start.
+It is therefore a re-specification of the model rather than a parameter change, and it stays behind the explicit construction path, `Network(gas=...)` or the UI Model pane, which forces a cold solve.

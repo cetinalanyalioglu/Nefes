@@ -58,7 +58,7 @@ SERIES_MIN_WORDS = 5
 OPENING_RUN = 3
 
 # Rule 7: openings that count as interchangeable, because they carry no subject of their own.
-BARE_OPENINGS = frozenset({"the", "a", "an", "this", "that", "these", "those", "it", "its", "there", "they", "their"})
+BARE_OPENINGS = frozenset({"the", "a", "an", "this", "that", "these", "those"})
 
 # Rule 6: the connectives that carry an argument, counted per hundred words.
 CONNECTIVES = (
@@ -315,6 +315,7 @@ PASSIVE_EXEMPT = frozenset(
         "absent",
         "consistent",
         "sufficient",
+        "convenient",
         "convergent",
         "divergent",
         "equivalent",
@@ -569,6 +570,9 @@ def classify_markdown(path: str, source: str, scope: str = "body") -> list[Line]
     in_fence = False
     in_math = False
     in_frontmatter = False
+    # The kind of the most recent line that was neither blank nor markup, so that a gloss can be
+    # recognised across the blank line that usually follows a display equation.
+    last_solid = ""
     lines = source.split("\n")
     for i, raw in enumerate(lines, start=1):
         if i == 1 and raw.strip() == "---":
@@ -592,9 +596,11 @@ def classify_markdown(path: str, source: str, scope: str = "body") -> list[Line]
             if raw.strip().count("$$") < 2:
                 in_math = not in_math
             out.append(Line(path, i, raw, "math", "", scope))
+            last_solid = "math"
             continue
         if in_math:
             out.append(Line(path, i, raw, "math", "", scope))
+            last_solid = "math"
             continue
         if not raw.strip():
             out.append(Line(path, i, raw, "blank", "", scope))
@@ -617,9 +623,11 @@ def classify_markdown(path: str, source: str, scope: str = "body") -> list[Line]
         text = normalise(body)
         if not text:
             kind = "other"
-        elif kind == "prose" and _GLOSS.match(text) and out and out[-1].kind == "math":
+        elif kind == "prose" and _GLOSS.match(text) and last_solid == "math":
             kind = "gloss"
         out.append(Line(path, i, raw, kind, text, scope))
+        if kind in {"prose", "list", "gloss", "heading", "table"}:
+            last_solid = kind
     return out
 
 
@@ -700,9 +708,24 @@ def _count_chain_marks(sentence: str) -> int:
     return marks
 
 
+# Rule 5: words that open a subordinate clause, whose trailing comma does not begin a series.
+SUBORDINATORS = (
+    "in|when|if|for|since|because|although|though|while|after|before|given|with|under|once|where|"
+    "as|by|to|on|at|from|unless|whereas|whether|having|taken|written|seen|instead|rather|beyond|"
+    "throughout|within|without|despite|absent|should|were|had|hence|therefore|thus|then|so"
+)
+_LEADING_CLAUSE = re.compile(rf"^({SUBORDINATORS})\b[^,]{{0,90}},\s+", re.IGNORECASE)
+
+# Rule 5: a roadmap sentence stays in prose, so it is not a candidate for a vertical list.
+_ROADMAP = re.compile(r"^(this|the) (document|section|page|chapter|notebook|module|guide)\b", re.IGNORECASE)
+
+
 def _series_items(sentence: str) -> list[str]:
     """Split a sentence on the marks a series uses, so its items can be measured."""
+    if _ROADMAP.match(sentence):
+        return []
     core = re.split(r":\s", sentence, maxsplit=1)[-1]
+    core = _LEADING_CLAUSE.sub("", core)
     if ";" in core:
         return [p.strip() for p in core.split(";") if p.strip()]
     if re.search(r",\s+(and|or)\s+", core):

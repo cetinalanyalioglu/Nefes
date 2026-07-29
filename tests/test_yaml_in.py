@@ -554,14 +554,15 @@ def test_load_solution_deserialize_returns_stored_state(tmp_path):
     assert np.array_equal(restored.x, sol.x)  # exact, not merely close
 
 
-def test_load_solution_with_composite_saves_internal_edges(tmp_path):
-    """A composite reload is exact only if the composite *internal* edges were saved too.
+def test_load_solution_with_composite_reads_the_state_beside_the_drawn_series(tmp_path):
+    """A composite's two views of the same solve, and that the reload takes the whole one.
 
-    A composite expands into extra internal edges that the solver state carries but no UI edge
-    maps to; the saved datasets must span the compiled edges, not just the user edges, or the
-    reload cannot fill the internal-edge state and the warm verify would need a Newton step.
-    This solves a composite-bearing reacting case and asserts the warm reload still lands at
-    iteration 0 (proof the full state, internals included, round-tripped)."""
+    A composite expands into internal edges the solver state carries but no drawn element maps
+    to.  The series under ``data`` stop at the drawn ones, because that is what the UI binds
+    them to; the state over every edge travels in ``solverState`` beside them.  A warm reload
+    landing at iteration 0 is what says the second was read: a state missing its internal edges
+    would need a Newton step.
+    """
     import numpy as np
 
     from nefes.io import load_solution
@@ -571,12 +572,32 @@ def test_load_solution_with_composite_saves_internal_edges(tmp_path):
     assert prob.n_edges > len(net._edges)  # the taper added internal edges
 
     doc = yaml.safe_load(open(out))
-    chem = next(ds for ds in doc["data"]["datasets"] if ds["name"].endswith("chemistry"))
-    assert all(len(it["values"]) == prob.n_edges for it in chem["items"])  # spans the internal edges
+    for ds in doc["data"]["datasets"]:
+        for item in ds["items"]:
+            if item["target"] == "edge":
+                assert len(item["values"]) == len(net._edges), f"{ds['name']} / {item['name']}"
+
+    state = doc["solverState"]["states"][0]
+    assert state["edges"] == prob.n_edges
+    assert len(state["values"]) == prob.n_solve
 
     restored = load_solution(out)
     assert restored.converged and restored.iterations == 0
     np.testing.assert_allclose(restored.x, sol.x, rtol=0, atol=1e-12)
+
+
+def test_a_composite_case_stripped_of_its_solver_state_says_so(tmp_path):
+    """What a UI re-save leaves behind, and that reloading it does not pretend otherwise."""
+    from nefes.io import load_solution
+
+    _net, _sol, out = _save_solved(tmp_path, _series_reacting_taper(tmp_path, name="strip.yaml"), "strip_solved.yaml")
+    doc = yaml.safe_load(open(out))
+    doc.pop("solverState")  # exactly what a case round-tripped through the UI comes back as
+    with open(out, "w") as fh:
+        yaml.safe_dump(doc, fh)
+
+    with pytest.raises(ValueError, match="no 'solverState' section"):
+        load_solution(out)
 
 
 def test_load_solution_perfect_gas_no_chemistry(tmp_path):

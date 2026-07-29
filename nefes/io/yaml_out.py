@@ -97,6 +97,10 @@ from .yaml_in import EDGE_CLOSURE, MODEL_ID
 SAVE_FILE_VERSION = "2.0.0"
 DEFAULT_TITLE = "Nefes case"
 
+# The `solverState` section, which is the writer's own and no part of what the UI reads or
+# preserves.  Versioned separately from the save file for that reason.
+SOLVER_STATE_VERSION = 1
+
 # Per-edge thermo-model id -> UI edge closure token (the inverse of the reader's map).
 _EDGE_CLOSURE_TOKEN = {v: k for k, v in EDGE_CLOSURE.items()}
 
@@ -310,7 +314,6 @@ def case_to_dict(
     extra_datasets=None,
     include_in_save=True,
     mean_flow_name="Mean flow",
-    internal_edges=True,
 ) -> dict:
     """Build a network (and optional results) as a UI-readable case mapping.
 
@@ -382,22 +385,20 @@ def case_to_dict(
     mean_flow_name : str, optional
         Name for the mean-flow dataset built from ``solution`` (default ``"Mean flow"``); the
         companion chemistry dataset, if any, is named ``"<mean_flow_name> chemistry"``.
-    internal_edges : bool, optional
-        Whether the mean-flow and chemistry series cover a composite element's *internal*
-        edges as well as the drawn ones (default ``True``).
-
-        A composite is one element on the canvas and several after expansion, so the two
-        counts differ whenever a network holds one.  Keeping the internals is what lets
-        :func:`~nefes.io.load_solution` rebuild the whole solver state from the file, and
-        it is why this defaults to ``True``.  It also means the series are longer than the
-        drawn network, which the UI binds to element by position and will refuse -- so pass
-        ``False`` when the document is for display rather than for reloading.  Every other
-        result the writer emits already covers the drawn edges only.
 
     Returns
     -------
     dict
         The case document, in the same shape the UI saves and loads.
+
+    Notes
+    -----
+    Every series under ``data`` covers the *drawn* elements, which is what the UI binds them
+    to by position.  A composite element is one node on the canvas and several once expanded,
+    so on a network holding one those series are shorter than the solver state.  The full
+    state then travels separately, under a top-level ``solverState`` the UI does not read and
+    :func:`~nefes.io.load_solution` restores from; a file that has been through a UI re-save
+    has lost it, and reloading says so rather than returning a partial state unremarked.
 
     See Also
     --------
@@ -421,11 +422,14 @@ def case_to_dict(
         nyquist,
         include_in_save,
         mean_flow_name,
-        internal_edges,
     )
     if extra_datasets:
         datasets = list(datasets) + list(extra_datasets)
-    return build_payload(network, datasets, title)
+    doc = build_payload(network, datasets, title)
+    state = _solver_state(solution, mean_flow_name)
+    if state is not None:
+        doc["solverState"] = state
+    return doc
 
 
 def dump_case(network, **kwargs) -> str:
@@ -550,11 +554,10 @@ def _build_datasets(
     nyquist,
     include_in_save,
     mean_flow_name="Mean flow",
-    internal_edges=True,
 ):
     datasets = []
     if solution is not None:
-        edges = _edge_ids(solution, internal_edges)
+        edges = _drawn_edge_ids(solution)
         items = []
         for name in _select_fields(fields):
             label, unit = _FIELD_META[name]
@@ -594,18 +597,55 @@ def _build_datasets(
     return datasets
 
 
-def _edge_ids(solution, internal_edges):
-    """Which edges the mean-flow and chemistry series run over.
+def _drawn_edge_ids(solution):
+    """Which edges the mean-flow and chemistry series run over: the drawn ones.
 
-    Every edge of the compiled network, or -- when the internals are not wanted -- only
-    those a drawn element maps to.  A composite's internal edges append at the tail, so
-    the drawn ones keep their ids either way and a series binds to the same elements.
+    A composite's internal edges append at the tail, so the drawn ones keep their ids and a
+    series binds to the same elements whether or not the network holds a composite.
     """
     n_edges = int(solution.problem.n_edges)
     cmap = getattr(solution.problem, "composite_map", None)
-    if internal_edges or cmap is None or not cmap.internal_edges:
+    if cmap is None or not cmap.internal_edges:
         return list(range(n_edges))
     return [e for e in range(n_edges) if e not in cmap.internal_edges]
+
+
+def _solver_state(solution, dataset_name):
+    """The solved state over *every* edge, for the part of the document the UI does not read.
+
+    Returned only where the drawn network and the solved one differ, which is exactly when a
+    composite element is present: elsewhere the series under ``data`` already are the whole
+    state, and repeating them would double the document for nothing.
+
+    Rows are named rather than numbered so a reload matches them to the problem it is rebuilding
+    -- the same rule the mixture fractions already follow -- and an edited network is told what
+    it no longer has instead of silently taking the row that happens to sit in that position.
+    """
+    if solution is None:
+        return None
+    prob = solution.problem
+    cmap = getattr(prob, "composite_map", None)
+    if cmap is None or not cmap.internal_edges:
+        return None
+
+    rows = ["mdot", "p", "h_t"] + [f"xi:{name}" for name in prob.scalar_names]
+    marker_row = int(getattr(prob, "marker_row", -1))
+    if marker_row >= 0:
+        rows.insert(marker_row, "burnt")
+
+    x = np.asarray(solution.result.x, dtype=float).reshape(int(prob.n_solve), int(prob.n_edges))
+    return {
+        "version": SOLVER_STATE_VERSION,
+        "states": [
+            {
+                "dataset": dataset_name,
+                "edges": int(prob.n_edges),
+                "converged": bool(solution.converged),
+                "rows": rows,
+                "values": [[float(v) for v in row] for row in x],
+            }
+        ],
+    }
 
 
 def _chemistry_items(network, solution, edges):

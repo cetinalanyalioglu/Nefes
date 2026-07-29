@@ -157,27 +157,16 @@ def test_composite_provenance_roundtrip(tmp_path):
     assert float(sol3.composite("orf").throat_state["M"]) > 0.5
 
 
-def test_a_composite_makes_the_result_series_longer_than_the_drawing():
-    """The default keeps the internal edges, which is what a reload rebuilds the state from."""
-    net = _inline_net(cat.orifice(1.2e-3, name="orf"))
-    sol = net.solve()
-    doc = case_to_dict(net, solution=sol)
-    n_drawn = len(doc["model"]["edges"])
-    values = doc["data"]["datasets"][0]["items"][0]["values"]
-    assert len(values) == int(sol.problem.n_edges)
-    assert len(values) > n_drawn  # the orifice expands
-
-
-def test_a_display_document_carries_one_value_per_drawn_element():
+def test_every_series_carries_one_value_per_drawn_element():
     """What the UI binds by position has to be as long as what it binds to.
 
-    A composite is one element on the canvas and several once expanded, so a document
-    written for display has to stop at the drawn ones -- every series in it, mean flow
-    and chemistry alike, since they are read as one set.
+    A composite is one element on the canvas and several once expanded, so every series
+    under ``data`` -- mean flow and chemistry alike, since they are read as one set --
+    stops at the drawn ones.
     """
     net = _inline_net(cat.orifice(1.2e-3, name="orf"))
     sol = net.solve()
-    doc = case_to_dict(net, solution=sol, internal_edges=False)
+    doc = case_to_dict(net, solution=sol)
 
     n_drawn = len(doc["model"]["edges"])
     n_nodes = len(doc["model"]["nodes"])
@@ -188,13 +177,36 @@ def test_a_display_document_carries_one_value_per_drawn_element():
             assert len(item["values"]) == want, f"{dataset['name']} / {item['name']}"
 
 
-def test_display_and_full_documents_agree_on_the_drawn_edges():
-    """Dropping the internals must not shift what is left; the drawn edges keep their ids."""
+def test_the_expanded_state_travels_beside_the_drawn_series():
+    """The part of the document the UI does not read, and that it says what it holds.
+
+    The drawn series above cannot carry a composite's internals, so the whole state goes in
+    a section of its own.  Its rows are named, so a reload matches them to the problem it is
+    rebuilding rather than trusting their order.
+    """
     net = _inline_net(cat.orifice(1.2e-3, name="orf"))
     sol = net.solve()
-    full = case_to_dict(net, solution=sol)["data"]["datasets"][0]["items"][0]["values"]
-    drawn = case_to_dict(net, solution=sol, internal_edges=False)["data"]["datasets"][0]["items"][0]["values"]
-    assert drawn == full[: len(drawn)]
+    doc = case_to_dict(net, solution=sol)
+
+    state = doc["solverState"]["states"][0]
+    assert state["dataset"] == "Mean flow"
+    assert state["edges"] == int(sol.problem.n_edges)
+    assert state["rows"][:3] == ["mdot", "p", "h_t"]
+    assert len(state["values"]) == int(sol.problem.n_solve)
+    assert all(len(row) == int(sol.problem.n_edges) for row in state["values"])
+
+    # The drawn series are the same numbers, just fewer of them: an element keeps its index.
+    drawn = doc["data"]["datasets"][0]["items"][0]["values"]
+    assert drawn == state["values"][0][: len(drawn)]
+
+
+def test_a_network_without_composites_carries_no_separate_state():
+    """There the drawn series already are the whole state, so repeating it would be waste."""
+    net = _inline_net(cat.loss(2.0, name="k"))
+    sol = net.solve()
+    doc = case_to_dict(net, solution=sol)
+    assert "solverState" not in doc
+    assert len(doc["data"]["datasets"][0]["items"][0]["values"]) == int(sol.problem.n_edges)
 
 
 def test_lumped_fanno_pipe_serializes_as_pipe(tmp_path):

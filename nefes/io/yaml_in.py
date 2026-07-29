@@ -761,15 +761,64 @@ def _dataset_meta(doc: dict, name: str, key: str):
     return None
 
 
-def _saved_state(doc: dict, prob, dataset: str):
-    """Rebuild the solver state ``x`` from a saved mean-flow dataset.
+def _expanded_state(doc: dict, prob, dataset: str):
+    """The solver state from the document's ``solverState`` section, if it holds one.
 
-    The solved unknowns per edge are ``[mdot, p, h_t, xi_0 .. xi_{n_elem-1}, marker]``; every one
-    is stored by :func:`nefes.io.yaml_out.save_case` as an edge series -- ``mdot``/``p``/``h_t``
-    in the ``dataset`` (default ``"Mean flow"``) and the transported mixture fractions
-    (``xi:<stream>``) and burnt marker (``burnt``) in its ``"<dataset> chemistry"`` sibling.  The
-    mixture fractions are matched to their rows by *name* (``prob.scalar_names``), so a reload is
-    robust to any reordering.
+    That section is where a network with a composite element keeps the state over *every* edge:
+    the series under ``data`` cover the drawn elements alone, since that is what the UI binds
+    them to.  Rows are matched by name, so a network whose composition scalars were reordered
+    still reloads, and one that no longer carries a row is told which.
+
+    Returns ``None`` when the document has no such section, which is both the ordinary case for
+    a network without composites and what a file that has been through a UI re-save looks like.
+    """
+    import numpy as np
+
+    section = doc.get("solverState")
+    if not isinstance(section, dict):
+        return None
+    for entry in section.get("states") or []:
+        if entry.get("dataset") != dataset:
+            continue
+        rows = list(entry.get("rows") or [])
+        values = entry.get("values") or []
+        wanted = ["mdot", "p", "h_t"] + [f"xi:{name}" for name in prob.scalar_names]
+        marker_row = int(getattr(prob, "marker_row", -1))
+        if marker_row >= 0:
+            wanted.insert(marker_row, "burnt")
+
+        E = int(prob.n_edges)
+        if int(entry.get("edges", -1)) != E:
+            raise ValueError(
+                f"the saved solver state covers {entry.get('edges')} edge(s) but the network has "
+                f"{E}; the file was saved for a different network"
+            )
+        x = np.zeros((int(prob.n_solve), E))
+        for r, name in enumerate(wanted):
+            if name not in rows:
+                raise ValueError(
+                    f"the saved solver state has no {name!r} row (it carries {rows}); "
+                    "cannot rebuild the state for this network"
+                )
+            x[r] = np.asarray(values[rows.index(name)], dtype=np.float64)
+        return x, bool(entry.get("converged", False))
+    return None
+
+
+def _saved_state(doc: dict, prob, dataset: str):
+    """Rebuild the solver state ``x`` from a saved case.
+
+    The solved unknowns per edge are ``[mdot, p, h_t, xi_0 .. xi_{n_elem-1}, marker]``.  Where the
+    drawn network and the solved one are the same, every one of them is an edge series under
+    ``data`` -- ``mdot``/``p``/``h_t`` in the ``dataset`` (default ``"Mean flow"``) and the
+    transported mixture fractions (``xi:<stream>``) and burnt marker (``burnt``) in its
+    ``"<dataset> chemistry"`` sibling.  The mixture fractions are matched to their rows by *name*
+    (``prob.scalar_names``), so a reload is robust to any reordering.
+
+    A composite element makes the two differ: it is one node on the canvas and several once
+    expanded.  The series under ``data`` then cover the drawn elements alone, because that is
+    what the UI binds them to, and the state over every edge travels in a ``solverState`` section
+    the UI neither reads nor keeps.  This prefers that section when it is there.
 
     Parameters
     ----------
@@ -785,17 +834,32 @@ def _saved_state(doc: dict, prob, dataset: str):
     x : ndarray
         The reconstructed state, shape ``(n_solve, n_edges)``.
     converged : bool
-        The ``converged`` flag stored alongside the dataset (``False`` when not recorded).
+        The ``converged`` flag stored alongside the state (``False`` when not recorded).
 
     Raises
     ------
     ValueError
-        When the requested dataset is absent, a needed field is missing, or an edge series does
-        not match the network's edge count (the file was saved for a different network).
+        When the requested dataset is absent, a needed field is missing, an edge series does not
+        match the network's edge count (the file was saved for a different network), or the
+        network holds a composite and the document carries no solver state to rebuild from.
     """
     import numpy as np
 
     from .yaml_out import _FIELD_META
+
+    expanded = _expanded_state(doc, prob, dataset)
+    if expanded is not None:
+        return expanded
+
+    cmap = getattr(prob, "composite_map", None)
+    if cmap is not None and cmap.internal_edges:
+        raise ValueError(
+            "this network holds a composite element, so its solved edges outnumber its drawn "
+            "ones, and the document carries no 'solverState' section to rebuild the difference "
+            "from.  A case re-saved from the UI has that section dropped -- the drawn results "
+            "in it are still readable, but the solver state has to come from a fresh solve or "
+            "from a case written by Nefes."
+        )
 
     mean = _dataset_items(doc, dataset)
     if mean is None:

@@ -26,9 +26,14 @@ They can optionally be averaged onto the nodes for display; phase angles are nev
 An element that stands for several — an orifice, a nozzle, a segmented pipe — is one node on the canvas and several once expanded, joined by edges the drawing never shows.
 So the network's own edge count and the drawn one differ whenever a case holds one, and a series covering every solved edge is longer than the network it would be bound to.
 
-The mean-flow and chemistry series carry the expanded edges by default, because that is the whole solver state and is what lets a saved case be reloaded without solving again.
-A document written for display asks for the drawn edges instead (`internal_edges=False`), and every other result — forced response, eigenmodes — covers the drawn edges already.
-The internal edges append after the drawn ones, so an element keeps the same index either way.
+Every series under `data` therefore covers the drawn elements and stops there, mean flow and chemistry alike, because binding by position is the only coupling there is and a longer series has nothing to bind its tail to.
+The internal edges append after the drawn ones, so an element keeps the same index whether or not the case holds a composite.
+
+That leaves the rest of the solver state, which is what lets a saved case be reloaded without solving again.
+It travels in a top-level `solverState` section that Nemo neither reads nor preserves: one entry per saved mean-flow set, carrying the value of every solved unknown on every edge, with the rows named (`mdot`, `p`, `h_t`, `xi:<stream>`, `burnt`) rather than numbered so a reload matches them to the network it is rebuilding.
+
+A case that has been through a UI save comes back without that section, since Nemo writes only what it knows about.
+Reloading such a case says so and stops, rather than returning a state whose internal edges are quietly absent; the drawn results in it are still readable, and a fresh solve restores the rest.
 
 ## Metadata alongside the fields
 

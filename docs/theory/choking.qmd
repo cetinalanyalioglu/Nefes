@@ -12,9 +12,12 @@ As the back pressure is lowered, the flow in the narrowest section accelerates u
 This saturation is *choking*, the most consequential compressible-flow phenomenon in network analysis — the operating principle of orifice flow meters, control valves, and rocket nozzles alike.
 
 In this framework choking is not switched on by a regime flag; it is *emergent*.
-The either/or of "subsonic and lossless" versus "sonic and capped" is encoded once, as a complementarity condition inside the area-change and outlet rows already written in [elements](elements.md), and the network then discovers by itself which passage chokes and caps the mass flow there, with no regime declaration and no branching logic.
+The either/or of "subsonic and lossless" versus "sonic and capped" is encoded once, as a complementarity condition inside the area-change and outlet rows already written in [elements](elements.md).
+The network then discovers by itself which passage chokes, and caps the mass flow there, with no regime declaration and no branching logic.
 This document derives that mechanism and exhibits the operating map it produces, computed directly by the solver.
-It restricts itself, in keeping with the [overview](overview.qmd#sec-overview-assumptions-scope) scope, to subsonic operation up to a sonic throat; a normal shock inside a compact diverging element is nonetheless carried in *lumped* form, with a stated validity window (@sec-choking-internal), while the *resolved* supersonic and shock-bearing regimes are deferred, and the document states precisely which part of the physics that defers and why.
+In keeping with the [overview](overview.qmd#sec-overview-assumptions-scope) scope, it restricts itself to subsonic operation up to a sonic throat.
+A normal shock inside a compact diverging element is nonetheless carried in *lumped* form, with a stated validity window (@sec-choking-internal).
+The *resolved* supersonic and shock-bearing regimes are deferred, and the document states precisely which part of the physics that leaves out, and why.
 
 ## The choking limit {#sec-choking-limit}
 
@@ -30,19 +33,25 @@ $$
 $$
 
 where $\gamma$ is the ratio of specific heats, $R$ the specific gas constant, $A$ the passage area, and $p_t$ and $T_t$ the upstream total pressure and temperature.
-The second relation is the *critical pressure ratio*: while the ratio of back pressure to total pressure stays above it the passage is subsonic and the mass flow rises as the back pressure falls, and once it drops to the critical value the passage is sonic and the mass flow can rise no further.
+The second relation is the *critical pressure ratio*.
+While the ratio of back pressure to total pressure stays above it, the passage is subsonic and the mass flow rises as the back pressure falls.
+Once the ratio drops to the critical value, the passage is sonic and the mass flow can rise no further.
 
 ## The throat is always an edge {#sec-choking-throat-edge}
 
-A structural convention of the model makes the sonic state easy to place: **every (atomic) element is taken to be *internally monotone* in area**, interpolating between its port areas and hiding no interior extremum.
-The minimum area along any flow path is therefore an edge area, so any throat coincides with an edge, and the natural home of the sonic state is that edge — a state the recovery of [state and recovery](state-and-recovery.qmd#sec-state-recovery-closure) returns without any singularity, since the density root remains single and regular through $M = 1$.
-Consequently the choking constraint is attached to the existing elements adjacent to their small-port edges, rather than to a special nozzle element with hidden internal geometry; the physics is expressed on the geometry the network already carries.
+A structural convention of the model makes the sonic state easy to place: **every (atomic) element is taken to be *internally monotone* in area**.
+Each interpolates between its port areas, with no interior extremum of its own.
+The minimum area along any flow path is therefore an edge area, so any throat coincides with an edge, and the sonic state belongs on that edge.
+The recovery of [state and recovery](state-and-recovery.qmd#sec-state-recovery-closure) returns that state without any singularity, since the density root remains single and regular through $M = 1$.
+Consequently the choking constraint attaches to the existing elements at their small-port edges, rather than to a special nozzle element with interior geometry of its own.
+The physics is expressed on the geometry the network already carries.
 
 ## Emergent choking via complementarity {#sec-choking-complementarity}
 
 Two facts conspire to make choking invisible to the plain isentropic equation, and understanding them is what motivates the complementarity form.
 First, the choking inequality — that the dimensionless mass flux cannot exceed its sonic value — holds *identically* on the edge-state manifold, so it can never be violated and therefore cannot itself act as a limiter.
-Second, at the choked state the total-pressure coupling of the isentropic element becomes tangent to zero, a *fold*: a double root at which the Jacobian is singular, observed as a smallest singular value collapsing to $\sigma_{\min} \sim 5\times10^{-5}$ with over-driven cases stalling pinned at $M = 1$.
+Second, at the choked state the total-pressure coupling of the isentropic element becomes tangent to zero, forming a *fold*.
+A fold is a double root at which the Jacobian is singular: the smallest singular value falls to $\sigma_{\min} \sim 5\times10^{-5}$, and an over-driven case stalls pinned at $M = 1$.
 The missing ingredient is the explicit either/or, supplied as a complementarity between the subsonic margin and the total-pressure drop, given as:
 
 $$
@@ -52,10 +61,14 @@ $$
 $$
 
 where $M^{\text{in}}_{\text{small}}$ is the Mach number at the small port oriented into the element and the symbol $\perp$ requires that at least one of the two non-negative quantities vanish.
-The condition reads directly: *either* the small port is subsonic, $M < 1$, and the total-pressure drop is zero — the classical lossless element, valid in either flow direction — *or* the small port is exactly sonic, $M = 1$, and a total-pressure drop becomes admissible, the lumped normal shock standing in the diverging continuation.
+The condition reads directly.
+*Either* the small port is subsonic, $M < 1$, and the total-pressure drop is zero, which is the classical lossless element in either flow direction.
+*Or* the small port is exactly sonic, $M = 1$, and a total-pressure drop becomes admissible, the lumped normal shock standing in the diverging continuation.
 
-An important and easily missed point is that the distance from choking must be measured as $1 - M$, a regular zero that is linear in the approach to sonic, and **not** as the mass-flow deficit $\dot m^\ast - \dot m$ formed from the same edge.
-The latter vanishes *quadratically* at the sonic point — it is the fold in disguise — and using it would re-create the very singularity the complementarity is meant to remove; with the $1 - M$ measure the choked state is a regular equation and the smallest singular value at a choked solution improves by more than an order of magnitude (tests: `test_choked_nozzle_saturates_mass_flow`, `test_critical_pressure_ratio_is_the_knee`).
+One point is easily missed: the distance from choking must be measured as $1 - M$, a regular zero that is linear in the approach to sonic.
+It must **not** be measured as the mass-flow deficit $\dot m^\ast - \dot m$ formed from the same edge.
+That deficit vanishes *quadratically* at the sonic point, since it is the fold restated, so using it would re-create the very singularity the complementarity is meant to remove.
+With the $1 - M$ measure the choked state is a regular equation, and the smallest singular value at a choked solution improves by more than an order of magnitude (tests: `test_choked_nozzle_saturates_mass_flow`, `test_critical_pressure_ratio_is_the_knee`).
 
 The either/or is realized as a single smooth residual by the Fischer–Burmeister complementarity function, given as:
 
@@ -64,8 +77,11 @@ $$
 $$
 
 where $a$ and $b$ are the two non-negative quantities above and $\varepsilon$ is a small, fixed smoothing.
-On the smoothed root manifold $2ab = \varepsilon^2$, so the inactive branch is pinned to a quadratically small bias, and $\varepsilon$ must be kept small and fixed — the bias $\tfrac{1}{2}\varepsilon^2 p_t$ is a fictitious total-pressure loss that must stay far below the smallest driving pressure difference in the network, which is why $\varepsilon$ is *not* relaxed along the artificial-resistance continuation of [well-posedness](well-posedness.md#sec-wellposed-zero-flow).
-The same complementarity governs a converging pressure outlet, whose exit chokes at exactly $M = 1$ and whose static pressure then detaches *upward* from the specification — the underexpanded discharge of a choked orifice, whose expansion to the ambient occurs outside the network (test: `test_choked_nozzle_outlet_critical_mass_flux`).
+On the smoothed root manifold $2ab = \varepsilon^2$, so the inactive branch is pinned to a quadratically small bias.
+That bias $\tfrac{1}{2}\varepsilon^2 p_t$ is a fictitious total-pressure loss, and it must stay far below the smallest driving pressure difference in the network.
+Hence $\varepsilon$ is kept small and fixed, and is *not* relaxed along the artificial-resistance continuation of [well-posedness](well-posedness.md#sec-wellposed-zero-flow).
+The same complementarity governs a converging pressure outlet, whose exit chokes at exactly $M = 1$ and whose static pressure then detaches *upward* from the specification.
+That is the underexpanded discharge of a choked orifice, whose expansion to the ambient occurs outside the network (test: `test_choked_nozzle_outlet_critical_mass_flux`).
 
 ## The validated operating map {#sec-choking-operating-map}
 
@@ -130,23 +146,31 @@ fig
 The three regimes are all emergent from the one set of rows, and each matches the classical construction:
 
 1. **Above the critical ratio** — the passage runs as a subsonic venturi: lossless, with mass flow below the sonic value and the exit pressure equal to the back pressure (validated against the exact isentropic relation, `test_subsonic_nozzle_matches_isentropic`).
-2. **At and below the critical ratio** — the throat edge reaches $M = 1$, the mass flow saturates at $\dot m^\ast$ and is never exceeded, and the saturation is continuous and monotone through the knee (`test_choked_nozzle_saturates_mass_flow`, `test_critical_pressure_ratio_is_the_knee`).
+2. **At and below the critical ratio** — the throat edge reaches $M = 1$ and the mass flow saturates at $\dot m^\ast$, never exceeding it. The saturation is continuous and monotone through the knee (`test_choked_nozzle_saturates_mass_flow`, `test_critical_pressure_ratio_is_the_knee`).
 3. **Converging exit below critical** — the exit behaves as a choked orifice: sonic at $M = 1$, mass flow at $\dot m^\ast$, and the exit static pressure detached upward to $p^\ast$, independent of the specified back pressure (`test_choked_nozzle_outlet_critical_mass_flux`).
 
-Beyond these lies the *resolved*-shock regime — a supersonic patch carried on the network's own edges, with the shock's position an unknown of the solve — which requires supersonic edge states and is outside the present subsonic scope.
+Beyond these lies the *resolved*-shock regime, a supersonic patch carried on the network's own edges with the shock's position an unknown of the solve.
+It requires supersonic edge states, and so falls outside the present subsonic scope.
 What *is* in scope is the lumped form of the same physics: a normal shock standing inside a single compact diverging element, absorbed into that element's admissible total-pressure drop.
 That case — choking at a truly *internal* throat — is the subject of the next section.
 
 ## Internal choking: the lumped shock in the diverging element {#sec-choking-internal}
 
-The operating map above chokes at the network's exit; a throat in the interior — a converging element and a diverging element sharing the throat edge, with live network downstream — is the same mechanism seen from both sides, and it is worth stating plainly what the model then represents.
+The operating map above chokes at the network's exit.
+A throat in the interior is the same mechanism seen from both sides: a converging element and a diverging element share the throat edge, with further network downstream.
+What the model then represents is worth stating plainly.
 The converging element, whose flow leaves through its small port, never activates its complementarity ($M^{\text{in}}_{\text{small}} < 0$) and remains isentropic up to the throat.
-The diverging element, whose flow *enters* through its small port, is the one that chokes: at $M = 1$ its row admits a total-pressure drop, and that drop is the lumped normal shock standing somewhere inside it.
+The diverging element, whose flow *enters* through its small port, is the one that chokes.
+At $M = 1$ its row admits a total-pressure drop, and that drop is the lumped normal shock standing somewhere inside it.
 
 In simple words: **internal choking is represented faithfully exactly as long as a normal shock stands *inside* the diverging element.**
-The network converges the loss that matches the downstream pressure, which is what the physical shock does by choosing its position; the shock's strength and location are therefore outputs, recovered from the converged loss by inverting the Rankine–Hugoniot total-pressure ratio (a normal shock conserves mass and total enthalpy, so the loss determines it completely).
-The strongest shock the element can host stands at its exit plane, where the hypothetical supersonic branch reaches its largest Mach number; once the back pressure falls below what that shock can meet, the physical flow leaves the divergent supersonic — the out-of-scope regime — and the returned subsonic root is no longer physical.
-The solver says so: a post-solve check (`CHECK_LUMPED_SHOCK`, on by default) inverts the Rankine–Hugoniot ratio on every choked area change and warns when the implied shock exceeds the exit-plane Mach, naming both numbers (`Solution.unrealizable_lumped_shocks` returns the full inspection, including the realizable cases).
+The network converges the loss that matches the downstream pressure, which is what the physical shock does by choosing its position.
+The shock's strength and location are therefore outputs, recovered from the converged loss by inverting the Rankine–Hugoniot total-pressure ratio.
+Since a normal shock conserves mass and total enthalpy, the loss determines it completely.
+The strongest shock the element can hold stands at its exit plane, where the hypothetical supersonic branch reaches its largest Mach number.
+Once the back pressure falls below what that shock can meet, the physical flow leaves the divergent supersonic, which is the out-of-scope regime, and the returned subsonic root is no longer physical.
+The solver reports that: a post-solve check (`CHECK_LUMPED_SHOCK`, on by default) inverts the Rankine–Hugoniot ratio on every choked area change, and warns when the implied shock exceeds the exit-plane Mach number, naming both values.
+`Solution.unrealizable_lumped_shocks` returns the full inspection, including the realizable cases.
 
 ```{python}
 #|label: fig-internal-choke
@@ -204,17 +228,31 @@ fig.update_xaxes(autorange="reversed")
 fig
 ```
 
-Every claim in the figure is pinned by tests: the sonic throat and capped mass flow (`test_internal_choke_pins_throat_and_caps_mass_flow`), the isentropic converging side and the monotone, Rankine–Hugoniot-realizable loss across the window (`test_lumped_shock_is_realizable_through_the_shock_window`), the warning below it (`test_supersonic_exit_regime_warns`), and the silent subsonic venturi above first critical (`test_subsonic_venturi_reports_no_lumped_shock`).
+Tests pin every claim in the figure:
 
-A practical configuration that lives in exactly this window is the **critical-flow venturi** in a feed line: reservoir → converging–diverging venturi → injector → chamber.
-Metering venturis are run choked on purpose — the mass flow is then fixed by the upstream stagnation state alone, independent of whatever the chamber pressure does — and they operate with a weak shock in the diffuser and high pressure recovery, squarely inside the faithful window.
-The network reproduces both halves of the device's purpose at once: the mean solve caps and meters the flow through the sonic throat, and the perturbation operator, linearized at that state, inherits the acoustic decoupling — the choked throat acts as the feed line's upstream termination without any boundary condition being selected, the injector-side counterpart of the emergent choked-exit reflection.
+- the sonic throat and capped mass flow (`test_internal_choke_pins_throat_and_caps_mass_flow`);
+- the isentropic converging side, and the monotone Rankine–Hugoniot-realizable loss across the window (`test_lumped_shock_is_realizable_through_the_shock_window`);
+- the warning below that window (`test_supersonic_exit_regime_warns`);
+- the silent subsonic venturi above first critical (`test_subsonic_venturi_reports_no_lumped_shock`).
 
-One subtlety follows from the complementarity being written on the total-pressure loss rather than on the Mach number directly: the lossless branch is satisfied by the *supersonic* isentropic state ($M > 1$, no loss) as well as the subsonic one, so a purely isentropic supersonic branch is also a root of the steady rows.
-That branch is non-physical within the subsonic scope — a lossless duct cannot carry a supersonic edge into a subsonic one at equal total pressure — but a cold start can occasionally land on it, since the two branches share the same stagnation state.
-The solver therefore carries a subsonic-scope guard: after a converged solve it checks for a genuinely supersonic edge (beyond the sonic-throat band) and, if one is present, re-solves once from a near-stagnation seed that reliably reaches the physical subsonic branch, so a bare `solve()` returns the subsonic root without any hand-seeding.
-The guard is on by default and can be turned off with `nefes.config.enforce_subsonic = False` (or per solve, `solve(enforce_subsonic=False)`) for the deferred supersonic work; the choking mechanism itself is untouched — a real throat still pins at $M = 1$.
+One practical configuration falls squarely inside this window: the **critical-flow venturi** in a feed line, running reservoir → converging–diverging venturi → injector → chamber.
+Metering venturis are run choked on purpose, since the mass flow is then fixed by the upstream stagnation state alone, whatever the chamber pressure does.
+They operate with a weak shock in the diffuser and high pressure recovery, well within the faithful window.
+The network reproduces both halves of the device's purpose at once.
+Its mean solve caps and meters the flow through the sonic throat, while the perturbation operator, linearized at that state, inherits the acoustic decoupling.
+The choked throat then acts as the feed line's upstream termination with no boundary condition selected, which is the injector-side counterpart of the emergent choked-exit reflection.
 
-Within the subsonic scope, the choking mechanism of this document is complete: the network finds the choke point, caps the flow, and matches the classical operating map, all from the element rows written for the mean flow.
+One subtlety follows from writing the complementarity on the total-pressure loss rather than on the Mach number directly.
+The lossless branch is satisfied by the *supersonic* isentropic state, at $M > 1$ with no loss, as well as by the subsonic one, so a purely isentropic supersonic branch is also a root of the steady rows.
+Within the subsonic scope that branch is non-physical, since a lossless duct cannot carry a supersonic edge into a subsonic one at equal total pressure.
+A cold start can nonetheless land on it, because the two branches share the same stagnation state.
+The solver therefore carries a subsonic-scope guard.
+After a converged solve it checks for a genuinely supersonic edge, beyond the sonic-throat band, and re-solves once from a near-stagnation seed that reliably reaches the physical subsonic branch.
+A bare `solve()` therefore returns the subsonic root with no seeding by the user.
+The guard is on by default, and `nefes.config.enforce_subsonic = False`, or `solve(enforce_subsonic=False)` for one solve, turns it off for the deferred supersonic work.
+The choking mechanism itself is untouched, and a real throat still pins at $M = 1$.
+
+Within the subsonic scope the choking mechanism of this document is complete.
+The network finds the choke point, caps the flow, and matches the classical operating map, all from the element rows written for the mean flow.
 
 The same rows, linearized at the operating point, form the acoustic layer, where the compact choked nozzle contributes its Marble–Candel reflection, in [perturbation network](perturbation-network.md).

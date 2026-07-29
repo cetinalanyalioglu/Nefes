@@ -1,8 +1,10 @@
 # Compiled backends
 
 The kernels have always been compiled at run time by numba.
-That is a good fit for a desktop session and no fit at all for two other places the solver should run: a browser, where there is no compiler to invoke, and a cold start, where the just-in-time pass is paid before any answer appears.
-This document describes how one set of kernel sources came to serve three backends — compiled at run time, compiled ahead of time, and interpreted — and, because the obvious routes to the second are wrong in instructive ways, what was measured along the way.
+That suits a desktop session, and suits neither of two other places the solver should run.
+Browsers have no compiler to invoke, and a cold start pays the just-in-time pass before any answer appears.
+This document describes how one set of kernel sources came to serve three backends: compiled at run time, compiled ahead of time, and interpreted.
+Because the obvious routes to the second are wrong in instructive ways, it also records what was measured along the way.
 
 ## One source, three backends {#sec-backends-shape}
 
@@ -29,13 +31,16 @@ A kernel body is never written twice, and no kernel module is aware that more th
 ## Where a routine is written twice {#sec-backends-primitives}
 
 For one reason, and so far in one place: **numpy dispatches on the argument where C cannot**.
-`ksqrt`, `kexp` and `klog` exist because C has no generic elementary functions; `kreal` because the real part of a `double` is not spelled the same way as that of a `double complex`; `kzeros` because the dtype of a new buffer cannot be chosen at run time in C.
-`kview2` and `kview3` are there for a related reason: reading a block of the packed thermochemistry bundle at its own shape is a reshape on an array and is impossible on a typed buffer, which has no such method — compiled, the view is built from the block's address instead.
+Three of them, `ksqrt`, `kexp` and `klog`, exist because C has no generic elementary functions.
+`kreal` exists because the real part of a `double` is not spelled the same way as that of a `double complex`, and `kzeros` because the dtype of a new buffer cannot be chosen at run time in C.
+A related reason accounts for `kview2` and `kview3`.
+Reading a block of the packed thermochemistry bundle at its own shape is a reshape on an array, and is impossible on a typed buffer, which has no such method; compiled, the view is built from the block's address instead.
 `_prim.py` holds the interpreted forms and `_prim.pxd` the compiled ones, each resolved per specialization.
 That pair is the entire per-backend surface of the design.
 
 The dtype-dispatched complex-step splices looked like a third such place, and mostly are not.
-A splice that merely *adds* an imaginary response needs no test on its argument types at all: since $z - \Re(z)$ is $\mathrm{i}\,\Im(z)$ and is exactly zero for a real argument, one expression returns the bare real value on the residual path and the seeded value on the Jacobian path, at whatever dtype the arguments carry.
+A splice that merely *adds* an imaginary response needs no test on its argument types at all.
+Since $z - \Re(z)$ is $\mathrm{i}\,\Im(z)$, and is exactly zero for a real argument, one expression returns the bare real value on the residual path and the seeded value on the Jacobian path, at whatever dtype the arguments carry.
 Two of the four splices were rewritten this way and lost their numba specializations entirely.
 The two that remain do not yield to it: one returns an array whose dtype must follow the seed, and the other runs a different algorithm on the seeded path rather than adding a term to the same one.
 
@@ -52,7 +57,8 @@ Every compiled result below is bit-identical to numba, and a complex step taken 
 | plain Python | 233 ns | — |
 
 The third row is the instructive one.
-Writing the square root as `x ** 0.5` is the obvious way to stay generic without naming a C routine, and it costs a factor of ten: the compiler emits a call to `pow`, which it may not fold to the hardware square-root instruction because the two disagree on negative zero.
+Writing the square root as `x ** 0.5` is the obvious way to stay generic without naming a C routine, and it is ten times slower.
+The compiler emits a call to `pow`, which it may not fold to the hardware square-root instruction, because the two disagree on negative zero.
 Naming the C routine recovers all of it.
 The lesson generalizes — where a kernel is slower compiled than jitted, look first for an elementary function that has become a library call.
 
@@ -68,18 +74,23 @@ numba has its own allocator and reaches an array in tens of nanoseconds; the com
 | buffers supplied by the caller | 0.6 ns |
 
 For the smoothing and dense-solve kernels this does not arise -- they allocate nothing.
-For the element-potential equilibrium it decides the port: that solve takes about sixteen working arrays and converges in roughly two microseconds when warm, so allocation alone would come to more than the arithmetic and the compiled engine would land slower than the jitted one.
+For the element-potential equilibrium it decides the port.
+That solve takes about sixteen working arrays and converges in roughly two microseconds when warm, so allocation alone would exceed the arithmetic, and the compiled engine would end up slower than the jitted one.
 
 The remedy is the same on every backend and helps numba too: fewer, larger buffers, and eventually none at all.
 Consolidating the engine's working arrays took it from thirteen allocations per solve to four, which is what brought the compiled engine level with the jitted one and let it be compiled at all.
 
 The last four are gone as well, and by the third route: the caller owns the space.
 An assembly pass already allocates a per-edge cache to warm-start the equilibrium from, so the engine's working space is reserved on the end of the same row and the whole solve allocates nothing.
-`equil_scratch_len` says how wide that is; each routine takes the region it needs and passes the rest to the routine below, and every one of them still allocates its own when handed a buffer too small — which is what leaves the public `equilibrate_HP` and the tests calling them unchanged.
+`equil_scratch_len` says how wide that is.
+Each routine takes the region it needs and passes the rest to the routine below, and every one of them still allocates its own when handed a buffer too small.
+That is what leaves the public `equilibrate_HP`, and the tests calling it, unchanged.
 
 One buffer serves every dtype the solve wants.
-A pivot vector is whole numbers, a phase-present flag is a byte, and the sound speed works at the dtype of the state, so `kviewi`, `kviewb` and `kscratch` read those regions off the same floats; a complex value is two floats wide, so its region is reserved at twice the length and the real case uses half.
-Two places had to be cleared rather than merely written, and they are the two that read before writing: a condensed species is never given a correction of its own, so the damping factor reads zeros there, and the condensed rows of the sensitivity right-hand side are zero by construction.
+A pivot vector is whole numbers, a phase-present flag is a byte, and the sound speed works at the dtype of the state, so `kviewi`, `kviewb` and `kscratch` read those regions off the same floats.
+A complex value is two floats wide, so its region is reserved at twice the length, and the real case uses half.
+Two places had to be cleared rather than merely written, being the two that read before writing.
+A condensed species is never given a correction of its own, so the damping factor reads zeros there, and the condensed rows of the sensitivity right-hand side are zero by construction.
 Handed a used buffer, both would otherwise read the last solve's numbers.
 
 On the reacting 42-edge combustor this took the compiled build from 765 ms to 571 ms per solve, against 126 ms under numba.
@@ -88,7 +99,8 @@ On the reacting 42-edge combustor this took the compiled build from 765 ms to 57
 
 **Annotating the bodies instead of declaring them separately.**
 Types can equally be given as decorators and annotations in the Python source.
-That form is more expressive — it can name a calling convention and branch on the specialization inside a body — but the two mechanisms are mutually exclusive: a module cannot use both, and only the declaration file lets *other* compiled modules call in.
+That form is more expressive, since it can name a calling convention and branch on the specialization inside a body.
+The two mechanisms are nonetheless mutually exclusive: a module cannot use both, and only the declaration file lets *other* compiled modules call in.
 A kernel layer is a web of calls between modules, and a call that crosses back into Python costs 86 ns against 2.7 ns for the body, so the declaration file is the only viable choice.
 
 **Letting a specialization test reach the bodies.**
@@ -188,7 +200,8 @@ Every layer of the reacting path, measured on the same warm state, one Python cr
 | the whole warm closure | 1.38 µs | 7.21 µs | 5.2 |
 
 The ratio rising monotonically with how deep the call sits is the signature of a fixed cost per call rather than slow arithmetic: the closure is several layers deep and a reacting assembly evaluates it tens of thousands of times.
-Crossing into a kernel *from Python* costs 708 ns compiled against 268 ns jitted, because a buffer must be acquired for each array argument — which is why a small kernel timed from Python looks far worse than it is, and why the `cimport`s above mattered so much.
+Crossing into a kernel *from Python* costs 708 ns compiled against 268 ns jitted, because a buffer must be acquired for each array argument.
+That is why a small kernel timed from Python looks far worse than it is, and why the `cimport`s above mattered so much.
 
 **And it is partly the instruction set, which is worth naming because the two compilers do not choose it the same way.**
 numba compiles for the processor it finds -- `znver4` here, with AVX-512 and fused multiply-add.
@@ -209,13 +222,15 @@ Three routines doing identical arithmetic, called the same number of times from 
 | **not declared, so the call enters Python** | **583 ns** |
 
 A declared call is a C call and costs nothing worth naming.
-A tuple return costs forty times that, because a real Python tuple is built and every value in it boxed -- a float becomes an object, an array becomes a memoryview object.
-A call to a routine the `.pxd` does not cover costs two hundred and fifty times it: every argument is boxed on the way in, and an array argument is the expensive kind.
+Returning a tuple costs forty times that, because a real Python tuple is built and every value in it boxed: a float becomes an object, an array becomes a memoryview object.
+Calling a routine the `.pxd` does not cover costs two hundred and fifty times as much, since every argument is boxed on the way in, and an array argument is the expensive kind.
 
 **The inner loop is not where most of the gap lives, but it was not clean either.**
 Timed over its iteration cap, where per-call cost amortizes away, one Newton iteration of `equilibrate_hp` was **324 ns jitted against 500 ns compiled -- 1.54x**.
 That was first read as the floor, on the grounds that everything the loop calls is declared.
-Reading the disassembly rather than the timings said otherwise: the loop was fetching `RU`, `TOL`, `MAX_ITER`, `MOLE_FRAC_FLOOR` and `CONDENSED_INCLUDE_TOL` out of the module dictionary, boxing doubles to compare against them, and unboxing the answers -- nine `PyFloat_FromDouble`, five `PyObject_RichCompare`, five `PyObject_IsTrue` and thirty-one deallocations per call.
+Reading the disassembly rather than the timings said otherwise.
+The loop was fetching `RU`, `TOL`, `MAX_ITER`, `MOLE_FRAC_FLOOR` and `CONDENSED_INCLUDE_TOL` out of the module dictionary, boxing doubles to compare against them, and unboxing the answers.
+That came to nine `PyFloat_FromDouble`, five `PyObject_RichCompare`, five `PyObject_IsTrue` and thirty-one deallocations per call.
 `TRACE` and `LN_TRACE_CAP` were already C globals for exactly this reason; the rest had simply never been added.
 
 Declaring them took the loop to **365 ns against 326 jitted -- 1.12x**, and `equilibrate_hp` from 4,718 machine instructions to 4,004 with none of those Python calls left in it.
@@ -232,13 +247,16 @@ Named so far, per closure call:
 - The warm closure still allocates its elemental vector and its composition guess through `kzeros`, at roughly 180 ns each compiled against 14 ns jitted.
 
 So the direction is fewer and cheaper crossings rather than faster maths, and 1.54x is the floor those changes approach rather than parity.
-One crossing was claimed while measuring: the solve handed its moles back through `np.asarray`, which compiled is a module-global lookup, an attribute lookup and a call into numpy on the way out of every solve -- a tenth of the closure, moved to the one public caller that wants an array.
+One crossing was removed while measuring.
+The solve handed its moles back through `np.asarray`, which compiled is a module-global lookup, an attribute lookup and a call into numpy on the way out of every solve.
+That is a tenth of the closure, and it moved to the one public caller that wants an array.
 
 **How the splice was made declarable.**
 Its caller is fused on `prim_t`, and the branch it exists to make is a genuine one on dtype: the real path must skip the sensitivity solve, the complex path must run it.
 Expressing that without a runtime type test needs a compile-time fused branch (`if prim_t is double:`), which the shared body cannot carry -- the same source feeds numba and the interpreter, and neither knows what that means.
 
-The question moved into `_prim` instead, where the licence to write a routine twice already lives and exists for exactly this reason: `kiscomplex` asks which of the two solves this is, `kimag` reads a seed off a value, and `kcomplex` puts one back.
+The question moved into `_prim` instead, which is where the allowance to write a routine twice belongs, and it exists for exactly this reason.
+`kiscomplex` asks which of the two solves this is, `kimag` reads a seed off a value, and `kcomplex` puts one back.
 Each is three lines, each is answered by the compiler in a compiled build and by the value in an interpreted one, and between them the splice becomes an ordinary declared routine writing into space the caller owns.
 The kernels above it are unchanged, which is the property that mattered.
 
@@ -257,7 +275,8 @@ The real path barely moves, because what the call cost it got back it spends aga
 Eight percent end to end, against thirteen predicted for this item.
 
 Together with the constants above, a 15-element reacting solve went 27.6 -> 23.3 ms and the ratio 3.54 -> 3.07.
-What is left is the crossings between the closure and the solve: the tuple returns still in the chain, the bundle accessors handing back several memoryviews at once, and the memoryview reference counting that survives everywhere -- thirty-one clears and fourteen increments in `equilibrate_hp` alone.
+What is left is the crossings between the closure and the solve.
+Those are the tuple returns still in the chain, the bundle accessors handing back several memoryviews at once, and the memoryview reference counting that survives everywhere, at thirty-one clears and fourteen increments in `equilibrate_hp` alone.
 
 `auto` prefers numba where numba is installed, which is every desktop session; the compiled backend is what a browser build has instead of nothing.
 
@@ -291,7 +310,8 @@ Reading the generated C for every kernel found three hundred and thirty-three su
 - `for nd in (nt, nh)`, which builds a tuple of two boxed integers each time round, inside the Jacobian's column sweep.
 
 None remain.
-The last of them looked like a floor and was not: `equilibrate_tp` reported `(ntot, flag, nit)` to a caller in Python, and a compiled function that reports three values to Python does have to build a tuple -- but only if it is the one reporting.
+The last of them appeared to be a lower bound, and was not.
+`equilibrate_tp` reported `(ntot, flag, nit)` to a caller in Python, and a compiled function that reports three values to Python does have to build a tuple, though only if it is the one reporting.
 It writes into space the caller owns, and `nefes.thermo.equilibrate`, which is ordinary Python, makes the tuple there.
 The two bundle accessors went the same way, to `nefes.chem.chemistry`, where reshaping an array is free.
 
@@ -300,7 +320,9 @@ The boundary is real but it is not inside the kernel -- it is in the module that
 
 Everything else went, and most of it was structural rather than accidental.
 The producers of a state -- the equilibrium solve, the frozen leg, the kinetic-energy root and the closures over them -- all returned `(T, rho, c, W)` or similar as a tuple, once per edge per residual evaluation.
-They write into space their caller owns instead: the per-edge row carries three slots in its tail, one for the result, one for a blended leg and one for the inner evaluations of the root, each eight values wide -- four for the state, four for the routines below it, which hand theirs back the same way.
+They write into space their caller owns instead.
+The per-edge row carries three slots in its tail, one for the result, one for a blended leg, and one for the inner evaluations of the root.
+Each slot is eight values wide: four for the state, and four for the routines below it, which hand theirs back the same way.
 The dispatcher said to be irreducible was not: `kiscomplex` answers its question at compile time, once `kcomplex` and `kimag` replaced the complex literals that could not be written generically.
 
 What this is worth is smaller than the count suggests, and the reason is worth stating: **a count says what the compiler emitted, not what the processor runs**.
@@ -350,10 +372,12 @@ Nothing changes for any other install — the marker is true everywhere else —
 
 **A tree of kernel sources is not a build.**
 The build copies each kernel source into `nefes/_accel` and *then* compiles it, so the tree exists well before anything in it can run, and a wheel built without a compiler carries the copies and none of the results.
-What the backend looks for is therefore a built extension rather than the directory that holds one; otherwise such an install announces the compiled backend and runs every kernel as plain Python, which is the shortfall this design is otherwise careful to make loud.
+What the backend looks for is therefore a built extension rather than the directory that holds one.
+Otherwise such an install announces the compiled backend and runs every kernel as plain Python, which is the shortfall this design is otherwise careful to report.
 
 There is one trap that only a bare install springs.
-The redirect that points a kernel's import name at its compiled twin sits ahead of the ordinary import machinery, so it is consulted about every module the session loads — including any module it imports itself, which is then asked back through it.
+The redirect that points a kernel's import name at its compiled twin is placed ahead of the ordinary import path, so it is consulted about every module the session loads.
+That includes any module it imports itself, which is then asked back through it.
 `importlib.util` was imported inside it, and a desktop session never noticed, because numba imports that module long before.
 Where numba is absent nothing does, and the session ends in unbounded recursion rather than in an error that names the cause.
 The hook now imports nothing at all.

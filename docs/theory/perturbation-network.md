@@ -5,8 +5,9 @@ One operator serves both problems — the steady balance and the linear acoustic
 This document assembles that operator block by block and shows, for each block, whether it is *inherited* from the base Jacobian or *stamped* onto it.
 
 The acoustic model is posed under three standing assumptions, stated once and relied on throughout.
-The perturbations are *linear*, small departures about the converged mean state, so the operator is the Jacobian of the residuals at that state and nothing higher order.
-The fields are *time-harmonic*, with the convention $X'(t) = \Re\{\widehat{X}\,e^{\mathrm{i}\omega t}\}$; this sign choice is load-bearing for stability, because a mode then grows when $\Im(\omega) < 0$ (see [analyses](analyses.qmd#sec-analyses-sign-convention)).
+First, the perturbations are *linear*, small departures about the converged mean state, so the operator is the Jacobian of the residuals at that state and nothing higher order.
+Second, the fields are *time-harmonic*, with the convention $X'(t) = \Re\{\widehat{X}\,e^{\mathrm{i}\omega t}\}$.
+That sign choice decides the stability convention, because a mode then grows when $\Im(\omega) < 0$ (see [analyses](analyses.qmd#sec-analyses-sign-convention)).
 The disturbances on each edge are *plane waves*, the one-dimensional acoustics of a duct [@dokumaci_2021], so that the wave amplitudes of [characteristics](characteristics.md) are the natural per-edge coordinates.
 This implicitly assumes that the frequencies of interest are below the cut-on frequency of the ducts in the network.
 Nefes offers tools to report the network wide cut-on frequencies to verify this.
@@ -14,7 +15,8 @@ Nefes offers tools to report the network wide cut-on frequencies to verify this.
 ## The one operator {#sec-perturb-one-operator}
 
 The base of the acoustic operator is the mean-flow Jacobian itself.
-At the converged operating point the solver holds $\overline{\mathbf{J}}$, the exact complex-step Newton Jacobian of the residuals — the *algebraic block*, which the implementation names `J_alg` — and the per-edge characteristic maps of [characteristics](characteristics.md#sec-char-network-maps) turn its rows into the zero-frequency acoustic jump conditions without any re-derivation.
+At the converged operating point the solver holds $\overline{\mathbf{J}}$, the exact complex-step Newton Jacobian of the residuals, which the implementation names `J_alg` and this document calls the *algebraic block*.
+The per-edge characteristic maps of [characteristics](characteristics.md#sec-char-network-maps) turn its rows into the zero-frequency acoustic jump conditions, with no re-derivation.
 The full perturbation operator $\mathbf{A}(\omega)$ adds to this base the unsteady physics that a steady solve discards, and is given as:
 
 $$
@@ -33,7 +35,9 @@ $$
 $$
 
 which the assembly satisfies to the last bit (test: `test_zero_frequency_operator_equals_jacobian`).
-An important qualification is that this identity holds for the *passive* network: an active flame contributes a nonzero direct-current gain $\mathbf{S}(0) \neq 0$ — the flame still responds to a steady perturbation — so with a source present $\mathbf{A}(0) = \overline{\mathbf{J}} + \mathbf{S}(0)$, and it is only the passive blocks that reduce to the bare Jacobian at $\omega = 0$.
+One qualification applies: the identity holds for the *passive* network.
+An active flame contributes a nonzero gain at zero frequency, $\mathbf{S}(0) \neq 0$, since the flame still responds to a steady perturbation.
+With a source present, therefore, $\mathbf{A}(0) = \overline{\mathbf{J}} + \mathbf{S}(0)$, and only the passive blocks reduce to the bare Jacobian at $\omega = 0$.
 
 ## The storage block {#sec-perturb-storage-block}
 
@@ -50,12 +54,15 @@ C \;=\; \frac{V}{\overline{\varrho}\,\overline{c}^{\,2}},
 $$
 
 where $V$ is the cavity volume, $\overline{\varrho}$ and $\overline{c}$ the mean density and sound speed, and $C$ the acoustic compliance.
-A length-bearing inline element contributes two kinds of stamp — a compliance $\ell A/\overline{c}^{\,2}$ per port, distributed over its up- and downstream lengths, and a series *inertance* $L_{\text{eff}}/A_{\text{ref}}$ on its pressure-drop row, referenced to the throat area — while a manifold chamber contributes the compliance $V/\overline{c}^{\,2}$ of its common volume.
-The effective length $L_{\text{eff}} = \ell_{\text{up}} + \ell_{\text{down}} + \delta_{\text{end}}$ carries any end correction, so that the geometric length sets the propagation phase (below) while the end correction lives here, in the inertance (tests: `test_cavity_storage_is_the_compliance`, `test_inline_compliance_and_inertance_entries`, `test_side_branch_helmholtz_resonance_frequency`).
+A length-bearing inline element contributes two kinds of stamp.
+The first is a compliance $\ell A/\overline{c}^{\,2}$ per port, distributed over its up- and downstream lengths; the second a series *inertance* $L_{\text{eff}}/A_{\text{ref}}$ on its pressure-drop row, referenced to the throat area.
+A manifold chamber contributes instead the compliance $V/\overline{c}^{\,2}$ of its common volume.
+Any end correction is carried by the effective length $L_{\text{eff}} = \ell_{\text{up}} + \ell_{\text{down}} + \delta_{\text{end}}$, so that the geometric length sets the propagation phase discussed below while the end correction enters here, in the inertance (tests: `test_cavity_storage_is_the_compliance`, `test_inline_compliance_and_inertance_entries`, `test_side_branch_helmholtz_resonance_frequency`).
 
 ## The propagation block {#sec-perturb-propagation-block}
 
-A duct is transparent to the mean flow — it merely carries the total pressure continuously from one end to the other — but it is *not* compact to the acoustics: a wave takes a finite time to traverse it, and that transit imprints a phase.
+To the mean flow a duct is transparent, carrying the total pressure continuously from one end to the other.
+To the acoustics it is *not* compact: a wave takes a finite time to traverse it, and that transit imprints a phase.
 The propagation block therefore *overwrites* the duct's continuity rows with the phase relations of its three characteristic waves.
 The transit times of the downstream-acoustic, upstream-acoustic, and convected paths are given as:
 
@@ -87,7 +94,8 @@ At a quiescent mean state the entropy path is stationary and its phase decouples
 The source block carries the one piece of physics that is genuinely *prescribed* rather than inherited: an element's unsteady feedback, of which a flame's heat-release response is the archetype.
 Unlike the propagation and boundary blocks, it *adds* onto the rows the base Jacobian already populates rather than overwriting them, so it modifies — but does not replace — the element's mean-flow relation.
 For a flame it lands on the downstream edge's total-enthalpy row with a factor $-\delta$, where $\delta = \overline{Q}/\dot m$ is the mean specific enthalpy rise, scaling the flame transfer function $\mathcal{F}(\omega)$ that maps a reference fluctuation to the heat-release response.
-Because the transfer function not necessarily zero at $\omega = 0$, so is the source block's direct-current value, which is the qualification noted above; the full form of $\mathcal{F}$, its $n$–$\tau$ and tabulated instances, and the reference it responds to are the subject of [dynamic sources](dynamic-sources.qmd).
+Because the transfer function need not vanish at $\omega = 0$, neither does the source block there, which is the qualification noted above.
+The full form of $\mathcal{F}$, its $n$–$\tau$ and tabulated instances, and the reference it responds to are the subject of [dynamic sources](dynamic-sources.qmd).
 
 ## The boundary closure {#sec-perturb-boundary-closure}
 
@@ -107,15 +115,18 @@ The coefficient depends on the termination and, through the mean Mach number $M$
 4. **Impedance $Z$**: $R = (Z - \overline{\varrho}\,\overline{c})/(Z + \overline{\varrho}\,\overline{c})$.
 5. **Choked-nozzle outlet**: the compact Marble–Candel reflection [@marble_candel_1977], $R = (2 - (\gamma-1)M)/(2 + (\gamma-1)M)$.
 
-The choked-nozzle termination is the one that also carries an entropy coupling, given as $R_s = (\overline{c}/\overline{\varrho})\,M/(2 + (\gamma-1)M)$, which converts an arriving entropy spot into a reflected acoustic wave — the compact-nozzle mechanism of indirect combustion noise, and the reason a reacting analysis cannot in general set $\widehat{h} = 0$ (see [identification](identification.md)).
+The choked-nozzle termination is the one that also carries an entropy coupling, given as $R_s = (\overline{c}/\overline{\varrho})\,M/(2 + (\gamma-1)M)$.
+It converts an arriving entropy spot into a reflected acoustic wave, which is the compact-nozzle mechanism of indirect combustion noise, and the reason a reacting analysis cannot in general set $\widehat{h} = 0$ (see [identification](identification.md)).
 In the limit $M \to 0$ the choked nozzle reduces to a hard wall, $R \to +1$ and $R_s \to 0$, as it must (tests: `test_terminated_duct_reflection`, `test_mean_flow_open_end`, `test_choked_nozzle_outlet_marble_candel`).
 
 ### Driving a composition wave at a feed
 
 A transported composition scalar is its own characteristic, convecting with the entropy wave at $\tau_u$, so at a genuine inflow it may be *driven* just as the acoustic and entropy waves are.
 Driving the mixture fraction of one declared stream imposes the physical **equivalence-ratio wave**: the driven stream's fraction is raised and the other streams present in the feed are lowered in proportion, so the perturbations sum to zero, $\sum_k \widehat{\xi}_k = 0$.
-This trades one stream for another at constant total mass, so the wave carries no mass-flow and no pressure fluctuation — it is acoustically **silent** as it convects along a uniform duct — and turns into sound only where the flow is accelerated, above all at a compact nozzle (the compositional-noise mechanism of [identification](identification.md)).
-The sum-to-zero direction is essential: raising a single stream's fraction alone would instead be a spurious mass-loading mode, all species scaled together with the mixture unchanged, so a premixed feed of at least two streams is required to carry the wave (tests: `test_equivalence_ratio_wave_is_silent`, `test_lone_stream_drive_is_rejected_as_loading_mode`).
+This trades one stream for another at constant total mass, so the wave carries no mass-flow and no pressure fluctuation.
+Acoustically it is **silent** as it convects along a uniform duct, and it turns into sound only where the flow is accelerated, above all at a compact nozzle (the compositional-noise mechanism of [identification](identification.md)).
+The sum-to-zero direction is essential.
+Raising a single stream's fraction alone would instead be a spurious mass-loading mode, with all species scaled together and the mixture unchanged, so a premixed feed of at least two streams is needed to carry the wave (tests: `test_equivalence_ratio_wave_is_silent`, `test_lone_stream_drive_is_rejected_as_loading_mode`).
 
 ## What is inherited and what is overwritten {#sec-perturb-inherited-overwritten}
 
@@ -123,23 +134,29 @@ The economy of the method is best seen as a ledger of which rows the base Jacobi
 
 - **Inherited verbatim**: every element jump, conservation, and edge-advection row of $\overline{\mathbf{J}}$, reused unchanged as the algebraic content of the acoustics.
 - **Added onto**: the storage block $\mathrm{i}\omega\mathbf{M}$ accumulates onto the conservation rows, and the source block $\mathbf{S}(\omega)$ onto the flame's energy row — neither disturbs the inherited entries.
-- **Overwritten**: a duct's continuity rows become the propagation phases $\mathbf{P}(\omega)$; a terminal row becomes its reflection closure; a transfer-matrix element's rows become its prescribed two-port relation (see [elements](elements.md#sec-elements-transfer-matrix)); and under an isentropic reduction the entropy-transport rows are replaced by the pin $\widehat{h}_e = 0$.
+- **Overwritten**: a duct's continuity rows become the propagation phases $\mathbf{P}(\omega)$, and a terminal row becomes its reflection closure. A transfer-matrix element's rows become its prescribed two-port relation (see [elements](elements.md#sec-elements-transfer-matrix)). Under an isentropic reduction the pin $\widehat{h}_e = 0$ replaces the entropy-transport rows.
 
 The isentropic reduction deserves a remark, because it is the default for a purely acoustic study.
-Pinning the entropy amplitude to zero on every edge, $\widehat{\varrho}' = \widehat{p}'/\overline{c}^{\,2}$, removes the convected wave and leaves a two-amplitude $(f, g)$ acoustics; this is *exact* for the acoustic spectrum of a flow with no entropy sources, and it is what one wants when comparing against classical duct-acoustic results.
+Pinning the entropy amplitude to zero on every edge, $\widehat{\varrho}' = \widehat{p}'/\overline{c}^{\,2}$, removes the convected wave and leaves a two-amplitude $(f, g)$ acoustics.
+That is *exact* for the acoustic spectrum of a flow with no entropy sources, and it is what one wants when comparing against classical duct-acoustic results.
 One class of edges is exempt from the pin: the energy rows immediately downstream of heat addition, active or steady.
-A heat-adding interface converts a mass-flow fluctuation into a temperature spot whose amplitude scales as $\widehat{u}/\overline{u}$, so the spot's convective flux survives the zero-Mach limit; pinning that row would silently replace the zero-Mach jump (continuous $\widehat{p}$ and $\widehat{u}$, plus the heat-release source) with mass-flux continuity, where $\widehat{u}$ jumps by the density ratio, and detune every resonance the temperature discontinuity participates in.
-Keeping the heat-addition energy rows physical while dropping the convected wave everywhere else is the standard "acoustic network with a compact flame" model; such elements are detected at build time by their mean total-enthalpy jump, which every adiabatic element conserves exactly (test: `test_passive_temperature_jump_keeps_the_zero_mach_velocity_continuity`).
+A heat-adding element converts a mass-flow fluctuation into a temperature spot whose amplitude scales as $\widehat{u}/\overline{u}$, so the spot's convective flux survives the zero-Mach limit.
+Pinning that row would silently replace the zero-Mach jump, with continuous $\widehat{p}$ and $\widehat{u}$ plus the heat-release source, by mass-flux continuity in which $\widehat{u}$ jumps by the density ratio.
+Every resonance the temperature discontinuity takes part in would then be detuned.
+Keeping the heat-addition energy rows physical while dropping the convected wave everywhere else is the standard acoustic network with a compact flame.
+The build detects such elements by their mean total-enthalpy jump, which every adiabatic element conserves exactly (test: `test_passive_temperature_jump_keeps_the_zero_mach_velocity_continuity`).
 It should be noted, however, that the reduction discards the entropy wave altogether, so it misses the indirect combustion noise that an entropy spot generates on reaching a compact nozzle — a distinction taken up quantitatively in [identification](identification.md) and [analyses](analyses.qmd).
 
 ## Transfer and scattering matrices {#sec-perturb-transfer-scattering}
 
 Between any two stations the operator induces a two-port relation, and two equivalent forms of it are used.
 The *transfer matrix* $\mathbf{T}(f)$ relates the flow variables at the two stations along their arrows, $\mathbf{v}_{\text{down}} = \mathbf{T}\,\mathbf{v}_{\text{up}}$, while the *scattering matrix* $\boldsymbol{\mathcal{S}}(f)$ relates the incoming waves to the outgoing ones, $\mathbf{w}_{\text{out}} = \boldsymbol{\mathcal{S}}\,\mathbf{w}_{\text{in}}$; the two are inter-convertible closed-form rearrangements of the same information.
-Both may be expressed in any of several *flavors* — the characteristic amplitudes $(f, g, h)$, the velocity-normalized primitives, the network variables $(\widehat{\dot m}, \widehat{p}, \widehat{h}_t)$, or the Riemann normalization — which are non-singular rescalings of the wave amplitudes, so a matrix converts between flavors by a similarity built from the per-edge basis blocks.
+Both may be expressed in any of several *bases*: the characteristic amplitudes $(f, g, h)$, the velocity-normalized primitives, the network variables $(\widehat{\dot m}, \widehat{p}, \widehat{h}_t)$, or the Riemann normalization.
+Each is a non-singular rescaling of the wave amplitudes, so a matrix converts between bases by a similarity built from the per-edge basis blocks.
 
 Because the row and column order of either matrix is an arbitrary choice, this project fixes it once and reports every matrix in that order.
-The transfer matrix uses, by default, the characteristic amplitudes of [characteristics](characteristics.md) as its variables, ordered downstream acoustic wave $\widehat{f}$, upstream acoustic wave $\widehat{g}$, then entropy/convected wave $\widehat{h}$, and relates the upstream station $a$ to the downstream station $b$ along their arrows:
+By default the transfer matrix uses the characteristic amplitudes of [characteristics](characteristics.md) as its variables, ordered downstream acoustic wave $\widehat{f}$, upstream acoustic wave $\widehat{g}$, then entropy or convected wave $\widehat{h}$.
+It relates the upstream station $a$ to the downstream station $b$ along their orientations:
 
 $$
 \begin{bmatrix} \widehat{f} \\ \widehat{g} \\ \widehat{h} \end{bmatrix}_{b}

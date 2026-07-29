@@ -290,8 +290,9 @@ Reading the generated C for every kernel found three hundred and thirty-three su
 - the edge-state slot indices, declared as C constants where they are defined and not where the residual sweep reads them, so `est[ES_MDOT, e]` was a dictionary lookup for every edge of every scalar;
 - `for nd in (nt, nh)`, which builds a tuple of two boxed integers each time round, inside the Jacobian's column sweep.
 
-Thirteen remain, in three routines, and all three are Python's own boundary: the two bundle accessors a post-processing pass reads whole, and the fixed-temperature entry point a user calls once.
-A function callable from Python that reports four values must build a tuple; that is the floor, and it is where the count stopped.
+Four remain, in one routine, and it is Python's own boundary: `equilibrate_tp` reports `(ntot, flag, nit)` to a caller in Python, and a function callable from Python that reports three values has to build a tuple to do it.
+That is the floor rather than an omission.
+The two bundle accessors that read the whole packed bundle went to `nefes.chem.chemistry` instead -- ordinary Python, where reshaping an array is free and no object is made that was not going to Python anyway.
 
 Everything else went, and most of it was structural rather than accidental.
 The producers of a state -- the equilibrium solve, the frozen leg, the kinetic-energy root and the closures over them -- all returned `(T, rho, c, W)` or similar as a tuple, once per edge per residual evaluation.

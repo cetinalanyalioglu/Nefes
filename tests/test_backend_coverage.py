@@ -255,10 +255,11 @@ HOT_CHAIN = {
         "_attach_ke_state",
         "_ke_solve",
         "_xi_to_Z",
-        # The offsets the closures build their bundle views from.  `_product_blocks` and
-        # `_feed_blocks`, which hand the views back in a tuple, are left to the cold
-        # callers that want them whole.
+        # The offsets the closures build their bundle views from.  Reading the views
+        # whole, which makes an object of each, is done in `nefes.chem.chemistry` --
+        # ordinary Python, where reshaping an array is free.
         "_product_base",
+        "_feed_base",
         "_weights_at",
     ),
     "thermo/api.c": ("thermo_state", "thermo_state_warm", "thermo_total_pressure"),

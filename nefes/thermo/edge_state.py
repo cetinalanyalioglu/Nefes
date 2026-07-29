@@ -166,33 +166,6 @@ def pack_equilibrium(lib, stream_Y, T_init=3000.0, T_init_frozen=300.0):
     return np.ascontiguousarray(tf), np.ascontiguousarray(ti)
 
 
-def _product_blocks(tf, ti):
-    """Slice the product subset ``(prod_coeffs, prod_Tint, prod_A, ew)`` from a bundle.
-
-    The burnt HP-equilibrium kernel solves over these ``Np`` product species (gaseous first,
-    then condensed products; ``ti[7] = Ng`` is the gas count), not the full species_set -- so a
-    condensed *feed* species never enters the product set.
-    """
-    Ne = ti[0]
-    Ns = ti[1]
-    MI = ti[2]
-    MIm1 = ti[3]
-    Nf = ti[4]
-    K = ti[5]
-    Np = ti[6]
-    # element weights sit right after the full A block (used to map Z -> gram-atoms b0)
-    o_ew = _OFF_BLOCKS + Ns * MI * 9 + Ns * MIm1 + Ne * Ns
-    ew = tf[o_ew : o_ew + Ne]
-    # product blocks are appended after Zfeed, Nfeed, feed_coeffs, feed_Tint
-    o = o_ew + Ne + K * Ne + K * Nf + Nf * MI * 9 + Nf * MIm1
-    prod_A = kview2(tf, o, Ne, Np)
-    o += Ne * Np
-    prod_coeffs = kview3(tf, o, Np, MI, 9)
-    o += Np * MI * 9
-    prod_Tint = kview2(tf, o, Np, MIm1)
-    return prod_coeffs, prod_Tint, prod_A, ew
-
-
 def _feed_base(ti):
     """Where the feed blocks start: ``Nfeed``, then its coefficients, then its breakpoints.
 
@@ -229,30 +202,6 @@ def _weights_at(ti):
     MI = ti[2]
     MIm1 = ti[3]
     return _OFF_BLOCKS + Ns * MI * 9 + Ns * MIm1 + Ne * Ns
-
-
-def _feed_blocks(tf, ti):
-    """Slice the feed subset ``(Nfeed, feed_coeffs, feed_Tint)`` from a bundle.
-
-    ``Nfeed`` is ``(K, Nf)``: the species moles per kg of each of the ``K`` feed
-    streams over the ``Nf`` feed-species union.  The unburnt composition of a frozen
-    edge is the forward blend ``n_feed = xi @ Nfeed`` of its transported mixture
-    fractions -- the reconstruction :func:`eq_frozen_state` runs.
-    """
-    Ne = ti[0]
-    Ns = ti[1]
-    MI = ti[2]
-    MIm1 = ti[3]
-    Nf = ti[4]
-    K = ti[5]
-    # feed blocks sit after the full coeffs/Tint/A/element-weight/Zfeed blocks
-    o = _OFF_BLOCKS + Ns * MI * 9 + Ns * MIm1 + Ne * Ns + Ne + K * Ne
-    Nfeed = kview2(tf, o, K, Nf)
-    o += K * Nf
-    feed_coeffs = kview3(tf, o, Nf, MI, 9)
-    o += Nf * MI * 9
-    feed_Tint = kview2(tf, o, Nf, MIm1)
-    return Nfeed, feed_coeffs, feed_Tint
 
 
 def eq_kernel_state_from_Z(tf, ti, Z_el, h, p, st):
@@ -768,11 +717,9 @@ def eq_marker_state_ke_warm(tf, ti, xi, marker, mdot, p, ht, area, cache, st):
 jit_kernels(
     __name__,
     (
-        "_product_blocks",
         "_product_base",
         "_feed_base",
         "_weights_at",
-        "_feed_blocks",
         "eq_kernel_state_from_Z",
         "eq_kernel_state_from_Z_warm",
         "eq_kernel_state_warm",

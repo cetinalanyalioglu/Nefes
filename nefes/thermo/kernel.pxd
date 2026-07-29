@@ -132,22 +132,13 @@ cpdef void _equil_sens(double T_r, double[:] nj_r, double ntot_r, double[:, ::1]
                        double[:] b0_imag, double h_imag, double p_r, double p_imag,
                        long long ng, double[::1] scr_in, double[::1] out)
 
-# What the compiled kernels here still do besides arithmetic, and why each is left:
+# One routine here still builds a Python object, and it is the only one left in the
+# package: `equilibrate_tp` reports `(ntot, flag, nit)` to a caller in Python, and a
+# function callable from Python that reports three values has to build a tuple to do it.
+# That is the floor rather than an omission -- it is the boundary itself.
 #
-#   `_equil_sens` and `equilibrate_hp_cs` each turn one buffer into an object, because
-#   they hand a vector back inside a tuple.  One per solve, at a layer boundary that
-#   exists for the reader; out-parameters would move the cost rather than remove it, as
-#   the splice below showed -- what it saved on the call it spent on the views.
-#
-#   `equilibrium_sound_speed` reads `np` three times: twice to allocate when the caller's
-#   working space is too narrow, once to name the error raised on a singular matrix.
-#   Neither is reached on a solve that hands over space, which every assembly pass does.
-#
-#   `equilibrate_tp` allocates its own arrays through numpy.  It is the fixed-temperature
-#   entry point, called once by a user rather than per edge, and has no caller wanting to
-#   own its space.
-#
-# `tests/test_backend_coverage.py` holds the routines that may do none of this.
+# `tests/test_backend_coverage.py` holds every routine on a solve path to doing none of
+# it: no dictionary lookup, no undeclared call, no memoryview object, no tuple, no boxing.
 
 # The splice, declared: which of the two solves it is on comes from ``kiscomplex``, which
 # the compiler answers, so every argument below can carry a C type and the call is a C

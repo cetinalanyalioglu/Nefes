@@ -69,16 +69,6 @@ cpdef Py_ssize_t _weights_at(i64[::1] ti) noexcept nogil
 @cython.locals(Ne=Py_ssize_t, Ns=Py_ssize_t, MI=Py_ssize_t, MIm1=Py_ssize_t, K=Py_ssize_t)
 cpdef Py_ssize_t _feed_base(i64[::1] ti) noexcept nogil
 
-@cython.locals(Ne=Py_ssize_t, Ns=Py_ssize_t, MI=Py_ssize_t, MIm1=Py_ssize_t,
-               Nf=Py_ssize_t, K=Py_ssize_t, Np=Py_ssize_t, o=Py_ssize_t,
-               o_ew=Py_ssize_t, ew=double[::1], prod_A=double[:, ::1],
-               prod_coeffs=double[:, :, ::1], prod_Tint=double[:, ::1])
-cpdef tuple _product_blocks(double[::1] tf, i64[::1] ti)
-
-@cython.locals(Ne=Py_ssize_t, Ns=Py_ssize_t, MI=Py_ssize_t, MIm1=Py_ssize_t, Nf=Py_ssize_t,
-               K=Py_ssize_t, o=Py_ssize_t)
-cpdef tuple _feed_blocks(double[::1] tf, i64[::1] ti)
-
 @cython.locals(i=Py_ssize_t, Ne=Py_ssize_t, Ns=Py_ssize_t, MI=Py_ssize_t, MIm1=Py_ssize_t,
                K=Py_ssize_t, o=Py_ssize_t, Z=prim_t[::1], k=Py_ssize_t, acc=prim_t)
 cpdef prim_t[::1] _xi_to_Z(double[::1] tf, i64[::1] ti, prim_t[::1] xi)
@@ -187,11 +177,6 @@ cpdef void _attach_ke_state(int frozen, double[::1] tf, i64[::1] ti, prim_t[::1]
                             double[::1] cache, double h_s, prim_t[::1] st)
 
 # What is left crossing into Python here, and why:
-#
-#   `_product_blocks` and `_feed_blocks` return their views in a tuple, which makes an
-#   object of each.  Four and three per closure respectively, against a closure of some
-#   thousands of nanoseconds; splitting each into one function per view would remove them
-#   and cost more in repetition than it saves.
 
 # The layers above the dispatcher, declared.  They are on the per-edge path -- a recovery
 # runs for every edge of every residual evaluation -- and left undeclared each call boxed

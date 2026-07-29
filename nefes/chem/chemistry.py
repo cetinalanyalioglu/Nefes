@@ -26,7 +26,7 @@ from ..elements.composite import is_composite
 from ..elements.ids import STREAM_INTRODUCING
 from ..solver.report import states_table
 from ..thermo.api import EQ_KERNEL, EQ_MARKER, PERFECT_GAS
-from ..thermo.edge_state import _feed_blocks, _product_blocks
+from ..thermo.edge_state import _feed_base, _product_base, _weights_at
 from ..thermo.kernel import RU, _mix_cp_h
 from .composition import build_streams
 
@@ -198,6 +198,37 @@ def stream_mass_fractions_for(prob, x, species_set):  # pragma: no cover - conve
     raise ValueError("frozen-edge species need the network's stream compositions; query via Solution.species")
 
 
+def _product_views(tf, ti):
+    """The product blocks of a packed bundle as arrays: ``(coeffs, Tint, A, weights)``.
+
+    Read here rather than in the kernel.  This module is ordinary Python and reshaping an
+    array is free; a compiled routine handing the four views back in a tuple would make a
+    Python object of each, on a path the kernels themselves no longer take.
+    """
+    Ne, MI, MIm1, Np = int(ti[0]), int(ti[2]), int(ti[3]), int(ti[6])
+    o_w = int(_weights_at(ti))
+    ew = tf[o_w : o_w + Ne]
+    o = int(_product_base(ti))
+    prod_A = tf[o : o + Ne * Np].reshape((Ne, Np))
+    o += Ne * Np
+    coeffs = tf[o : o + Np * MI * 9].reshape((Np, MI, 9))
+    o += Np * MI * 9
+    Tint = tf[o : o + Np * MIm1].reshape((Np, MIm1))
+    return coeffs, Tint, prod_A, ew
+
+
+def _feed_views(tf, ti):
+    """The feed blocks of a packed bundle as arrays: ``(Nfeed, coeffs, Tint)``."""
+    MI, MIm1, Nf, K = int(ti[2]), int(ti[3]), int(ti[4]), int(ti[5])
+    o = int(_feed_base(ti))
+    Nfeed = tf[o : o + K * Nf].reshape((K, Nf))
+    o += K * Nf
+    coeffs = tf[o : o + Nf * MI * 9].reshape((Nf, MI, 9))
+    o += Nf * MI * 9
+    Tint = tf[o : o + Nf * MIm1].reshape((Nf, MIm1))
+    return Nfeed, coeffs, Tint
+
+
 def edge_formation_enthalpy(prob, x, e, *, moles=None):
     """Mixture formation enthalpy [J/kg] of edge ``e`` at the 298.15 K reference.
 
@@ -239,12 +270,12 @@ def edge_formation_enthalpy(prob, x, e, *, moles=None):
         burnt = marker_row >= 0 and float(x[marker_row, e]) >= 0.5
     if burnt:
         nj = (product_moles(prob, x) if moles is None else moles)[e]
-        coeffs, Tint, prod_A, ew = _product_blocks(prob.tf, prob.ti)
+        coeffs, Tint, prod_A, ew = _product_views(prob.tf, prob.ti)
         # molar masses from the element matrix; the converged moles carry the equilibrium
         # solve's small mass-closure residual, so normalize to exactly one kg of mixture
         mass = float(nj @ (np.asarray(prod_A).T @ np.asarray(ew)))
     else:
-        Nfeed, coeffs, Tint = _feed_blocks(prob.tf, prob.ti)
+        Nfeed, coeffs, Tint = _feed_views(prob.tf, prob.ti)
         xi = np.ascontiguousarray(x[3 : 3 + int(prob.n_elem), e], dtype=np.float64)
         nj = xi @ Nfeed  # feed-species moles per kg, the frozen forward blend
         # each packed stream is exactly one kg of mixture, so the blend's mass is sum(xi)

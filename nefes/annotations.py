@@ -1,0 +1,72 @@
+"""Shared type aliases, so the same idea is written the same way everywhere.
+
+A network's public surface keeps saying the same few things: a composition, which units it
+is given in, an axial profile that may be a table or a function, a quantity that may be a
+number or a frequency-dependent response.  Naming each once here keeps the annotations on
+:mod:`nefes.elements.catalog`, :mod:`nefes.shell` and :mod:`nefes.perturbation` agreeing
+with each other, and gives a reader one place to look up what a parameter will accept.
+
+Exports the aliases below; nothing here runs at solve time.
+
+Notes
+-----
+Kernels are deliberately absent.  They are generic over real and complex arguments -- the
+Jacobian comes from a complex step, so a routine annotated ``float`` would be wrong on
+exactly the pass that matters -- and their types are declared in the ``.pxd`` files the
+ahead-of-time build reads, not in Python.
+"""
+
+from typing import Callable, Literal, Mapping, Sequence, Tuple, Union
+
+import numpy as np
+from numpy.typing import ArrayLike, NDArray
+
+__all__ = [
+    "Array",
+    "ArrayLike",
+    "AreaProfile",
+    "Basis",
+    "ComplexArray",
+    "Composition",
+    "EdgeArea",
+    "Frequencies",
+    "PipeFormulation",
+    "Response",
+    "Scalar",
+]
+
+#: A real number a user may give as an int; everything numeric is stored as a float.
+Scalar = float
+
+#: A real array the package returns: always ``float64``, never a nested list.
+Array = NDArray[np.float64]
+
+#: A complex array the package returns, as the perturbation layer works in.
+ComplexArray = NDArray[np.complex128]
+
+#: Frequencies in Hz, in the order a sweep visits them.
+Frequencies = ArrayLike
+
+#: Which units a composition is stated in.  Mole and mass fractions of the same mixture are
+#: different numbers, so nothing infers this: every routine taking a composition takes it too.
+Basis = Literal["mole", "mass"]
+
+#: A mixture, either named by species (``{"CH4": 1.0, "O2": 2.0}``, normalized on read) or
+#: given as a bare vector over the network's species set, in the order that set declares.
+Composition = Union[Mapping[str, float], ArrayLike]
+
+#: A duct's area along its axis: ``(x, A)`` pairs in metres and square metres, or a callable
+#: ``A(x)`` sampled at the stations the discretization chooses.
+AreaProfile = Union[Sequence[Tuple[float, float]], Callable[[float], float]]
+
+#: An internal edge's area inside a composite element.  A number fixes it; a callable
+#: ``f(a_up, a_down)`` sizes it from the areas of the edges the composite is wired between,
+#: which is what lets a recipe be written once and used at any scale.
+EdgeArea = Union[float, Callable[[float, float], float]]
+
+#: Which momentum closure a discretized pipe uses.
+PipeFormulation = Literal["darcy-weisbach", "momentum"]
+
+#: A frequency response: a constant, or a function of angular frequency continued off the
+#: real axis (an eigenvalue search evaluates it at complex ``omega``).
+Response = Union[complex, Callable[[complex], complex]]

@@ -10,8 +10,9 @@ import math
 import sys
 from dataclasses import dataclass, field
 from functools import lru_cache, wraps
-from typing import List, Optional
+from typing import TYPE_CHECKING, Any, Callable, Collection, FrozenSet, List, Optional, Sequence, Tuple, Union, cast
 
+from ..annotations import AreaProfile, Basis, Composition, PipeFormulation
 from .composite import CompositeElementSpec
 from .ids import (
     CAVITY,
@@ -30,11 +31,16 @@ from .ids import (
     WALL,
 )
 
+if TYPE_CHECKING:  # the perturbation layer imports this module, so the arrow cannot run both ways
+    from ..perturbation.matrix import TransferMatrix
+    from ..perturbation.operator.boundary_bc import PerturbationBC
+    from .dynamic_source import DynamicSource
+
 # Relative tolerance for the equal-area check on constant-area elements.
 _AREA_RTOL = 1e-9
 
 
-def _storage_block(name, l_up, l_down, end_correction):
+def _storage_block(name: str, l_up: float, l_down: float, end_correction: float) -> List[float]:
     """Validate + pack the optional storage lengths ``[l_up, l_down, end_correction]``.
 
     The per-port half-lengths ``l_up``/``l_down`` (port 0 / port 1) set the element's
@@ -92,7 +98,7 @@ class ElementSpec:
     ui_type: Optional[str] = field(default=None, compare=False)
 
 
-def _validate_marker(marker, name):
+def _validate_marker(marker: float, name: str) -> float:
     """Validate a boundary burnt-marker value (in ``[0, 1]``); return it as a float.
 
     ``0.0`` is fresh reactant, ``1.0`` fully-burnt; the marker gate is calibrated on
@@ -104,7 +110,15 @@ def _validate_marker(marker, name):
     return m
 
 
-def mass_flow_inlet(mdot, Tt, composition=None, basis="mole", name="inlet", perturbation_bc=None, marker=0.0):
+def mass_flow_inlet(
+    mdot: float,
+    Tt: float,
+    composition: Optional[Composition] = None,
+    basis: Basis = "mole",
+    name: str = "inlet",
+    perturbation_bc: Optional["PerturbationBC"] = None,
+    marker: float = 0.0,
+) -> ElementSpec:
     """Prescribed mass-flow inlet feeding a stream of the given ``composition``.
 
     ``Tt`` is the **total** (stagnation) temperature.  The transported total enthalpy
@@ -168,7 +182,15 @@ def mass_flow_inlet(mdot, Tt, composition=None, basis="mole", name="inlet", pert
     )
 
 
-def total_pressure_inlet(pt, Tt, composition=None, basis="mole", name="pt-inlet", perturbation_bc=None, marker=0.0):
+def total_pressure_inlet(
+    pt: float,
+    Tt: float,
+    composition: Optional[Composition] = None,
+    basis: Basis = "mole",
+    name: str = "pt-inlet",
+    perturbation_bc: Optional["PerturbationBC"] = None,
+    marker: float = 0.0,
+) -> ElementSpec:
     """Prescribed total-pressure inlet feeding a stream of the given ``composition``.
 
     ``marker`` injects the burnt-marker value (``0.0`` fresh, default; ``1.0`` burnt --
@@ -208,8 +230,14 @@ def total_pressure_inlet(pt, Tt, composition=None, basis="mole", name="pt-inlet"
 
 
 def pressure_outlet(
-    p, Tt_backflow=300.0, composition=None, basis="mole", name="outlet", perturbation_bc=None, marker=0.0
-):
+    p: float,
+    Tt_backflow: float = 300.0,
+    composition: Optional[Composition] = None,
+    basis: Basis = "mole",
+    name: str = "outlet",
+    perturbation_bc: Optional["PerturbationBC"] = None,
+    marker: float = 0.0,
+) -> ElementSpec:
     """Static-pressure outlet; becomes a total-pressure inlet on backflow, feeding ``composition`` at ``Tt_backflow``
     and a total pressure of ``pt_backflow = p``.
 
@@ -249,7 +277,9 @@ def pressure_outlet(
     )
 
 
-def mass_flow_outlet(mdot, name="outlet", perturbation_bc=None):
+def mass_flow_outlet(
+    mdot: float, name: str = "outlet", perturbation_bc: Optional["PerturbationBC"] = None
+) -> ElementSpec:
     """Prescribed-mass-flow outlet: the outflow rate is pinned to ``mdot``.
 
     The static pressure floats (it is whatever the interior produces); useful for a
@@ -276,7 +306,12 @@ def mass_flow_outlet(mdot, name="outlet", perturbation_bc=None):
     return ElementSpec(MASS_FLOW_OUTLET, [float(mdot)], name, perturbation_bc=perturbation_bc)
 
 
-def choked_nozzle_outlet(throat_area, back_pressure=None, name="outlet", perturbation_bc=None):
+def choked_nozzle_outlet(
+    throat_area: float,
+    back_pressure: Optional[float] = None,
+    name: str = "outlet",
+    perturbation_bc: Optional["PerturbationBC"] = None,
+) -> ElementSpec:
     """Compact choked-nozzle outlet of throat area ``throat_area`` lumped downstream.
 
     Models a sonic (M=1) throat just beyond the outlet plane: the outflow is the
@@ -328,7 +363,7 @@ def choked_nozzle_outlet(throat_area, back_pressure=None, name="outlet", perturb
     )
 
 
-def wall(name="wall", perturbation_bc=None):
+def wall(name: str = "wall", perturbation_bc: Optional["PerturbationBC"] = None) -> ElementSpec:
     """An impermeable single-port termination: ``mdot = 0`` on its incident edge.
 
     The wall blocks mean flow, so the leg behind it is stagnant (``M = 0``); its
@@ -354,7 +389,7 @@ def wall(name="wall", perturbation_bc=None):
     return ElementSpec(WALL, [], name, perturbation_bc=bc)
 
 
-def cavity(volume, name="cavity"):
+def cavity(volume: float, name: str = "cavity") -> ElementSpec:
     """A lumped finite-volume cavity: a wall to the mean flow, a compliance to acoustics.
 
     Mean-flow-wise the cavity is impermeable -- its single port carries ``mdot = 0``,
@@ -393,7 +428,9 @@ def cavity(volume, name="cavity"):
     return ElementSpec(CAVITY, [V], name, acoustic_stamp=STAMP_VOLUME)
 
 
-def isentropic_area_change(name="iac", l_up=0.0, l_down=0.0, end_correction=0.0):
+def isentropic_area_change(
+    name: str = "iac", l_up: float = 0.0, l_down: float = 0.0, end_correction: float = 0.0
+) -> ElementSpec:
     """A smooth (lossless) contraction or diffuser; optionally length-bearing to model
     acoustic inertance and compliance (**not** propagation).
 
@@ -419,7 +456,7 @@ def isentropic_area_change(name="iac", l_up=0.0, l_down=0.0, end_correction=0.0)
     return ElementSpec(ISEN_AREA_CHANGE, _storage_block("isentropic_area_change", l_up, l_down, end_correction), name)
 
 
-def transfer_matrix_element(tm=None, name="tm"):
+def transfer_matrix_element(tm: Optional["TransferMatrix"] = None, name: str = "tm") -> ElementSpec:
     """A 2-port whose acoustic response is a **user-supplied transfer matrix**.
 
     In the mean flow this element is an :func:`isentropic_area_change` -- it conserves
@@ -457,7 +494,14 @@ def transfer_matrix_element(tm=None, name="tm"):
     return ElementSpec(TRANSFER_MATRIX, [], name, transfer_matrix=tm)
 
 
-def sudden_area_change(name="sac", cc=1.0, eps=None, l_up=0.0, l_down=0.0, end_correction=0.0):
+def sudden_area_change(
+    name: str = "sac",
+    cc: float = 1.0,
+    eps: Optional[float] = None,
+    l_up: float = 0.0,
+    l_down: float = 0.0,
+    end_correction: float = 0.0,
+) -> ElementSpec:
     """Sudden area change: Borda-Carnot expansion, vena-contracta contraction.
 
     Forward flow (small -> large) follows the Borda-Carnot momentum balance
@@ -502,7 +546,15 @@ def sudden_area_change(name="sac", cc=1.0, eps=None, l_up=0.0, l_down=0.0, end_c
     return ElementSpec(SUDDEN_AREA_CHANGE, [cc] + block, name, eps=eps)
 
 
-def loss(K, name="loss", ref_port=0, eps=None, l_up=0.0, l_down=0.0, end_correction=0.0):
+def loss(
+    K: float,
+    name: str = "loss",
+    ref_port: int = 0,
+    eps: Optional[float] = None,
+    l_up: float = 0.0,
+    l_down: float = 0.0,
+    end_correction: float = 0.0,
+) -> ElementSpec:
     """A concentrated total-pressure loss ``Pt_in - Pt_out = K * (1/2 rho u^2)``.
 
     The element conserves mass and drops total pressure by ``K`` dynamic heads,
@@ -542,7 +594,9 @@ def loss(K, name="loss", ref_port=0, eps=None, l_up=0.0, l_down=0.0, end_correct
     return ElementSpec(LOSS, [float(K), float(rp)] + block, name, eps=eps)
 
 
-def linear_resistance(R, name="resistance", l_up=0.0, l_down=0.0, end_correction=0.0):
+def linear_resistance(
+    R: float, name: str = "resistance", l_up: float = 0.0, l_down: float = 0.0, end_correction: float = 0.0
+) -> ElementSpec:
     """A linear flow resistance ``Pt_in - Pt_out = R * mdot`` (a quiescent acoustic resistance).
 
     Drops total pressure in **linear** proportion to the through-flow mass rate, with the drop
@@ -579,7 +633,9 @@ def linear_resistance(R, name="resistance", l_up=0.0, l_down=0.0, end_correction
     return ElementSpec(LINEAR_RESISTANCE, [R] + block, name)
 
 
-def heat_release_flame(Qdot, name="flame", dynamic_source=None):
+def heat_release_flame(
+    Qdot: float, name: str = "flame", dynamic_source: Optional["DynamicSource"] = None
+) -> ElementSpec:
     """A compact constant-area flame that adds heat power ``Qdot`` [W] to the flow.
 
     The perfect-gas counterpart of the reacting (equilibrium) flame: it conserves
@@ -611,7 +667,7 @@ def heat_release_flame(Qdot, name="flame", dynamic_source=None):
     return ElementSpec(FLAME_HEAT_RELEASE, [float(Qdot)], name, dynamic_source=dynamic_source)
 
 
-def equilibrium_flame(name="flame", dynamic_source=None):
+def equilibrium_flame(name: str = "flame", dynamic_source: Optional["DynamicSource"] = None) -> ElementSpec:
     """A compact reacting flame: frozen unburnt inflow -> equilibrium products.
 
     The reacting (headline) flame and counterpart of :func:`heat_release_flame`.
@@ -641,7 +697,16 @@ def equilibrium_flame(name="flame", dynamic_source=None):
     return ElementSpec(FLAME_EQUILIBRIUM, [], name, dynamic_source=dynamic_source)
 
 
-def mass_source(mdot, T, composition=None, u_inj=0.0, basis="mole", name="source", dynamic_source=None, marker=0.0):
+def mass_source(
+    mdot: float,
+    T: float,
+    composition: Optional[Composition] = None,
+    u_inj: float = 0.0,
+    basis: Basis = "mole",
+    name: str = "source",
+    dynamic_source: Optional["DynamicSource"] = None,
+    marker: float = 0.0,
+) -> ElementSpec:
     """A 2-port inline mass-injection element (e.g. a fuel injector).
 
     Injects a stream of mass-flow ``mdot`` [kg/s], total temperature ``T`` [K] and
@@ -704,7 +769,7 @@ _STATIC_P_MARKER = -1.0
 _RECOVERY_VECTOR_MARKER = -3.0
 
 
-def _check_recovery(name, sigma, given):
+def _check_recovery(name: str, sigma: float, given: object) -> float:
     """Return ``sigma`` as a float, rejecting anything outside ``[0, 1]``."""
     s = float(sigma)
     if not (0.0 <= s <= 1.0):
@@ -715,7 +780,13 @@ def _check_recovery(name, sigma, given):
     return s
 
 
-def _manifold_block(name, recovery, K, volume, static_pressure):
+def _manifold_block(
+    name: str,
+    recovery: Union[float, Sequence[float]],
+    K: Union[float, Sequence[float], None],
+    volume: float,
+    static_pressure: bool,
+) -> List[float]:
     """Validate + pack a manifold's parameters into its float params.
 
     Packs ``fparams = [volume, recovery, *tail]``, whose length and the value of the recovery slot
@@ -737,7 +808,7 @@ def _manifold_block(name, recovery, K, volume, static_pressure):
         raise ValueError(f"{name}: volume must be non-negative (a chamber volume in m^3); got {volume}")
     per_branch_recovery = hasattr(recovery, "__len__")
     if static_pressure:
-        if K is not None or per_branch_recovery or float(recovery) != 1.0:
+        if K is not None or per_branch_recovery or float(cast(float, recovery)) != 1.0:
             raise ValueError(
                 f"{name}: static_pressure ties a common static pressure and is mutually exclusive with "
                 f"recovery and K; leave both at their defaults"
@@ -749,33 +820,40 @@ def _manifold_block(name, recovery, K, volume, static_pressure):
                 f"{name}: recovery and K set the branch loss two different ways and are mutually "
                 f"exclusive; give one of them"
             )
-        sigmas = [_check_recovery(name, s, list(recovery)) for s in recovery]
+        branch = cast(Sequence[float], recovery)
+        sigmas = [_check_recovery(name, s, list(branch)) for s in branch]
         if len(sigmas) < 2:
             raise ValueError(
                 f"{name}: a per-branch recovery list needs one entry per port (>= 2); got "
                 f"{len(sigmas)}. Pass a single float to broadcast one factor to every branch"
             )
         return [V, _RECOVERY_VECTOR_MARKER, *sigmas]
-    sigma = _check_recovery(name, recovery, recovery)
+    sigma = _check_recovery(name, cast(float, recovery), recovery)
     if K is None:
         return [V, sigma]
     if hasattr(K, "__len__"):
-        ks = [float(k) for k in K]
+        ks = [float(k) for k in cast(Sequence[float], K)]
         if len(ks) < 2:
             raise ValueError(
                 f"{name}: a per-branch loss-coefficient list needs one entry per port (>= 2); got "
                 f"{len(ks)}. Pass a single float to broadcast one coefficient to every branch"
             )
         if any(k < 0.0 for k in ks):
-            raise ValueError(f"{name}: every loss coefficient K must be non-negative; got {list(K)}")
+            raise ValueError(f"{name}: every loss coefficient K must be non-negative; got {ks}")
         return [V, sigma, *ks]
-    k = float(K)
+    k = float(cast(float, K))
     if k < 0.0:
         raise ValueError(f"{name}: loss coefficient K must be non-negative; got {K}")
     return [V, sigma, k]
 
 
-def junction(recovery=1.0, K=None, volume=0.0, static_pressure=False, name="junction"):
+def junction(
+    recovery: Union[float, Sequence[float]] = 1.0,
+    K: Union[float, Sequence[float], None] = None,
+    volume: float = 0.0,
+    static_pressure: bool = False,
+    name: str = "junction",
+) -> ElementSpec:
     """A variable-port manifold that merges and distributes while respecting the second law.
 
     The manifold ties every port to a common *effective* total pressure: each branch gives up a
@@ -868,7 +946,7 @@ def junction(recovery=1.0, K=None, volume=0.0, static_pressure=False, name="junc
     return ElementSpec(JUNCTION, _manifold_block("junction", recovery, K, volume, static_pressure), name)
 
 
-def lossless_splitter(volume=0.0, name="splitter"):
+def lossless_splitter(volume: float = 0.0, name: str = "splitter") -> ElementSpec:
     """A distribution plenum that splits its feed at constant total pressure: a loss-free node.
 
     The :func:`junction` at ``K = 0``, under the name of what that setting does: every branch
@@ -905,7 +983,7 @@ def lossless_splitter(volume=0.0, name="splitter"):
     return spec
 
 
-def ideal_mixer(volume=0.0, name="mixer"):
+def ideal_mixer(volume: float = 0.0, name: str = "mixer") -> ElementSpec:
     """A merge that mixes its feeds with the least entropy the second law allows.
 
     The :func:`junction` at ``recovery = 1``, under the name of what that setting does: each
@@ -942,7 +1020,7 @@ def ideal_mixer(volume=0.0, name="mixer"):
     return spec
 
 
-def forced_splitter(fractions, name="splitter"):
+def forced_splitter(fractions: Sequence[float], name: str = "splitter") -> ElementSpec:
     """A flow divider: one inflow split into N outflows at prescribed mass fractions.
 
     This is a :func:`junction` whose branch flows are *controlled* rather than set
@@ -1003,7 +1081,7 @@ def forced_splitter(fractions, name="splitter"):
     return ElementSpec(FORCED_SPLITTER, betas, name)
 
 
-def duct(length=0.0, name="duct"):
+def duct(length: float = 0.0, name: str = "duct") -> ElementSpec:
     """A length-bearing, lossless, constant-area duct.
 
     The mean residual is equal-area continuity (length-independent); ``length`` is inert in the
@@ -1026,7 +1104,13 @@ def duct(length=0.0, name="duct"):
     return ElementSpec(DUCT, [float(length)], name, acoustic_stamp=STAMP_DUCT)
 
 
-def pipe(length, diameter, friction_factor, name="pipe", formulation="darcy-weisbach") -> ElementSpec:
+def pipe(
+    length: float,
+    diameter: float,
+    friction_factor: float,
+    name: str = "pipe",
+    formulation: PipeFormulation = "darcy-weisbach",
+) -> ElementSpec:
     """A length-bearing friction pipe with a selectable mean-flow closure.
 
     The default ``"darcy-weisbach"`` closure is the ``DUCT (+) LOSS`` unification of
@@ -1061,8 +1145,7 @@ def pipe(length, diameter, friction_factor, name="pipe", formulation="darcy-weis
     L, D, f = float(length), float(diameter), float(friction_factor)
     if not L > 0.0 or not D > 0.0 or not f >= 0.0:
         raise ValueError(f"pipe {name!r}: length and diameter must be positive and friction_factor >= 0")
-    formulation = str(formulation)
-    if formulation not in PIPE_FORMULATION_CODES:
+    if str(formulation) not in PIPE_FORMULATION_CODES:
         raise ValueError(
             f"pipe {name!r}: formulation must be one of {sorted(PIPE_FORMULATION_CODES)}; got {formulation!r}"
         )
@@ -1078,7 +1161,7 @@ def pipe(length, diameter, friction_factor, name="pipe", formulation="darcy-weis
 # ---------------------------------------------------------------------------
 
 
-def orifice(throat_area, name="orifice", eps=None) -> CompositeElementSpec:
+def orifice(throat_area: float, name: str = "orifice", eps: Optional[float] = None) -> CompositeElementSpec:
     """Orifice plate: an isentropic contraction to the throat, then a Borda-Carnot loss.
 
     The De Domenico (2019) assembly at maximum loss -- an
@@ -1118,7 +1201,9 @@ def orifice(throat_area, name="orifice", eps=None) -> CompositeElementSpec:
     )
 
 
-def lossy_nozzle(throat_area, beta, name="nozzle", eps=None) -> CompositeElementSpec:
+def lossy_nozzle(
+    throat_area: float, beta: float, name: str = "nozzle", eps: Optional[float] = None
+) -> CompositeElementSpec:
     """General lossy nozzle (De Domenico): ``A1 ->isen-> AT ->isen-> Aj ->Borda-> A2``.
 
     A converging nozzle to the throat, a second isentropic change to the jet plane
@@ -1153,7 +1238,7 @@ def lossy_nozzle(throat_area, beta, name="nozzle", eps=None) -> CompositeElement
     if not 0.0 < b <= 1.0 + 1e-12:
         raise ValueError(f"lossy_nozzle {name!r}: beta must lie in [AT/A2, 1] (1 -> lossless); got {beta}")
 
-    def _jet_area(a_up, a_down):
+    def _jet_area(a_up: float, a_down: float) -> float:
         lo = AT / a_down
         if not lo - 1e-12 <= b:
             raise ValueError(
@@ -1175,7 +1260,9 @@ def lossy_nozzle(throat_area, beta, name="nozzle", eps=None) -> CompositeElement
     )
 
 
-def sudden_contraction(*, cc=0.62, name="contraction", eps=None) -> CompositeElementSpec:
+def sudden_contraction(
+    *, cc: float = 0.62, name: str = "contraction", eps: Optional[float] = None
+) -> CompositeElementSpec:
     """Sudden contraction that resolves the vena-contracta state (composite).
 
     A flow contracting into a smaller pipe necks to a **vena contracta** of area
@@ -1223,7 +1310,7 @@ def sudden_contraction(*, cc=0.62, name="contraction", eps=None) -> CompositeEle
     )
 
 
-def helmholtz_resonator(volume, neck_length, neck_area, name="hr") -> CompositeElementSpec:
+def helmholtz_resonator(volume: float, neck_length: float, neck_area: float, name: str = "hr") -> CompositeElementSpec:
     """Side-branch Helmholtz resonator: a tee, a neck duct, and a backing cavity.
 
     The "first user" of the composite mechanism (TODO item 3): a single element wrapping
@@ -1276,7 +1363,7 @@ def helmholtz_resonator(volume, neck_length, neck_area, name="hr") -> CompositeE
 # ---------------------------------------------------------------------------
 
 
-def segments_for_frequency(length, sound_speed, f_max, points_per_wavelength=12):
+def segments_for_frequency(length: float, sound_speed: float, f_max: float, points_per_wavelength: int = 12) -> int:
     """Smallest segment count ``N`` that keeps each segment acoustically compact at ``f_max``.
 
     A discretization composite resolves waves only where each segment is short against the
@@ -1307,13 +1394,13 @@ def segments_for_frequency(length, sound_speed, f_max, points_per_wavelength=12)
 
 
 def fanno_pipe(
-    length,
-    diameter,
-    friction_factor,
-    n_segments,
-    name="pipe",
-    formulation="momentum",
-) -> CompositeElementSpec:
+    length: float,
+    diameter: float,
+    friction_factor: float,
+    n_segments: int,
+    name: str = "pipe",
+    formulation: PipeFormulation = "momentum",
+) -> Union[ElementSpec, CompositeElementSpec]:
     """Distributed (Fanno) pipe: an ``n_segments`` chain of :func:`pipe` atoms.
 
     A long or fast pipe is **Fanno flow** -- wall friction drives the subsonic flow toward
@@ -1348,8 +1435,7 @@ def fanno_pipe(
         raise ValueError(f"fanno_pipe {name!r}: length and diameter must be positive, friction_factor >= 0")
     if N < 1:
         raise ValueError(f"fanno_pipe {name!r}: n_segments must be >= 1; got {n_segments}")
-    formulation = str(formulation)
-    if formulation not in PIPE_FORMULATION_CODES:
+    if str(formulation) not in PIPE_FORMULATION_CODES:
         raise ValueError(
             f"fanno_pipe {name!r}: formulation must be one of {sorted(PIPE_FORMULATION_CODES)}; got {formulation!r}"
         )
@@ -1373,7 +1459,9 @@ def fanno_pipe(
     )
 
 
-def _taper_stations(area, length, n_segments):
+def _taper_stations(
+    area: AreaProfile, length: Optional[float], n_segments: Optional[int]
+) -> Tuple[List[float], List[float]]:
     """Resolve a taper's station areas ``[A0 .. AN]`` and axial coordinates ``[x0 .. xN]``.
 
     Two input forms:
@@ -1427,7 +1515,12 @@ def _taper_stations(area, length, n_segments):
     return areas, xs
 
 
-def tapered_duct(area, length=None, n_segments=None, name="taper") -> CompositeElementSpec:
+def tapered_duct(
+    area: AreaProfile,
+    length: Optional[float] = None,
+    n_segments: Optional[int] = None,
+    name: str = "taper",
+) -> CompositeElementSpec:
     """Tapered duct / horn / con-di nozzle resolved from an ``(x, A)`` profile.
 
     Discretizes a continuously area-varying acoustic passage into ``N`` segments, each a
@@ -1507,7 +1600,7 @@ def ensure_unique_names(elements: List[ElementSpec]) -> None:
     elements : list of ElementSpec
         The network elements, in node order.  Mutated in place.
     """
-    seen = set()
+    seen: set = set()
     for el in elements:
         base = el.name or ""
         # A factory default always starts numbered ("inlet" -> "inlet-1"); a name the caller chose
@@ -1519,7 +1612,7 @@ def ensure_unique_names(elements: List[ElementSpec]) -> None:
         seen.add(el.name)
 
 
-def unique_name(name: str, taken, always_number: bool = False) -> str:
+def unique_name(name: str, taken: Collection[str], always_number: bool = False) -> str:
     """Return a copy of ``name`` not already in ``taken``.
 
     If ``name`` is free it is returned unchanged, unless ``always_number`` is set, in which case the
@@ -1550,7 +1643,7 @@ def unique_name(name: str, taken, always_number: bool = False) -> str:
 
 
 @lru_cache(maxsize=1)
-def default_name_bases() -> frozenset:
+def default_name_bases() -> FrozenSet[str]:
     """The set of factory-default element names, read from the catalog factory signatures.
 
     Every public factory here declares its default label as a ``name=`` keyword (``duct`` for
@@ -1569,7 +1662,7 @@ def default_name_bases() -> frozenset:
     return frozenset(bases)
 
 
-def _track_default_name(factory):
+def _track_default_name(factory: Callable[..., Any]) -> Callable[..., Any]:
     """Wrap a catalog factory so its returned spec records whether ``name`` was defaulted.
 
     When the caller does not pass ``name``, the returned spec's ``name_auto`` is set ``True``, so the
@@ -1580,7 +1673,7 @@ def _track_default_name(factory):
     sig = inspect.signature(factory)
 
     @wraps(factory)
-    def wrapper(*args, **kwargs):
+    def wrapper(*args: Any, **kwargs: Any) -> Any:
         spec = factory(*args, **kwargs)
         try:
             explicit = "name" in sig.bind(*args, **kwargs).arguments

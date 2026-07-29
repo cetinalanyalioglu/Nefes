@@ -23,11 +23,15 @@ solve time; a bandwidth reduction is not attempted therefore).
 """
 
 from dataclasses import dataclass, field
-from typing import Dict, FrozenSet, List, Optional, Tuple
+from typing import TYPE_CHECKING, Dict, FrozenSet, List, Optional, Sequence, Tuple
 
 import numpy as np
 
+from ..annotations import EdgeArea
 from .ids import ELEMENT_TYPE_NAMES, FIXED_NPORTS
+
+if TYPE_CHECKING:  # catalog imports this module, so the arrow cannot run both ways at import time
+    from .catalog import ElementSpec
 
 
 @dataclass
@@ -64,8 +68,11 @@ class CompositeElementSpec:
     """
 
     name: str
-    sub_elements: List[object]
-    internal_edges: List[Tuple[int, int, float]]
+    # Both are read, never edited: a composite is rebuilt from its factory when a parameter
+    # changes, rather than patched in place, so the sequence types say so.
+    sub_elements: Sequence["ElementSpec"]
+    # an area may be a callable sized from the composite's external edges (see EdgeArea)
+    internal_edges: Sequence[Tuple[int, int, EdgeArea]]
     upstream_sub: int = 0
     downstream_sub: int = -1
     kind: str = ""

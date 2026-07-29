@@ -28,7 +28,8 @@ $$
 $$
 
 where $\varepsilon_{\text{mach}} \approx 2.2\times10^{-16}$ is the machine epsilon and $C_1, C_2$ depend on the function's derivatives.
-The best attainable relative accuracy is around $10^{-10}$ to $10^{-8}$, worse for an automated solver, and the optimal $h$ depends on the unknown magnitude of the higher derivatives, so no fixed step is safe across the whole state space.
+The best attainable relative accuracy is around $10^{-10}$ to $10^{-8}$, and worse for an automated solver.
+The optimal $h$ depends on the unknown magnitude of the higher derivatives, so no fixed step is safe across the whole state space.
 
 ## The complex-step formula {#sec-cs-formula}
 
@@ -99,7 +100,8 @@ fig
 
 ## The analyticity requirement {#sec-cs-analyticity}
 
-The formula's power comes with a precise condition: the Taylor expansion into the imaginary direction is valid only where $R$ is *complex-analytic*, so the residual must be built from operations that remain analytic in a neighbourhood of the real axis.
+The formula carries a precise condition.
+Its Taylor expansion into the imaginary direction is valid only where $R$ is *complex-analytic*, so the residual must be built from operations that remain analytic in a neighbourhood of the real axis.
 Any construct that branches on the flow state destroys analyticity: an absolute value, a sign, a minimum or maximum, or an `if` on a solution variable.
 Each takes its decision on the real part and discards or corrupts the imaginary seed travelling alongside, returning a derivative that is silently wrong.
 That is exactly why every residual kernel in the framework is assembled from the regularized primitives of [the smoothness contract](smoothness-contract.md#sec-smooth-primitives) rather than from raw branching.

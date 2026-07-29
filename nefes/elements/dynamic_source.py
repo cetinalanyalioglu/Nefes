@@ -42,12 +42,21 @@ from __future__ import annotations
 
 import re
 from dataclasses import dataclass, field, replace
-from typing import List, Optional
+from typing import TYPE_CHECKING, Any, Callable, List, Optional, Sequence, Tuple, Union
 
 import numpy as np
+from numpy.typing import ArrayLike
 
+from ..annotations import Quantity, Response
 from .parameters import ParamDescriptor
 from .parametric import AttributeParams, is_parametric
+
+if TYPE_CHECKING:  # imported inside plot(), which no solve path reaches
+    import plotly.graph_objects as go
+
+# What a transfer function may be given as before `as_transfer` normalizes it: one already,
+# an (n, tau) pair, a plain number, or a bare function of frequency.
+TransferLike = Union["TransferFunction", Tuple[float, float], Response]
 
 # multi-term knob addresses: "terms[<k>].<name>"
 _TERM_ADDRESS = re.compile(r"^terms\[(\d+)\]\.(.+)$")
@@ -80,10 +89,21 @@ class TransferFunction:
     analytic: bool = True
     max_delay: float = 0.0
 
-    def __call__(self, f):  # pragma: no cover - abstract
+    def __call__(self, f: Quantity) -> Quantity:  # pragma: no cover - abstract
         raise NotImplementedError
 
-    def plot(self, freqs, **kwargs):
+    # The scalar parameters a response exposes to the addressing machinery.  A response with
+    # none says so by returning an empty tuple, which is what the base does.
+    def param_descriptors(self) -> Tuple[ParamDescriptor, ...]:
+        return ()
+
+    def get(self, name: str) -> float:  # pragma: no cover - only reached through a subclass
+        raise KeyError(f"{type(self).__name__} exposes no scalar parameter {name!r}")
+
+    def with_value(self, name: str, value: float) -> "TransferFunction":  # pragma: no cover
+        raise KeyError(f"{type(self).__name__} exposes no scalar parameter {name!r}")
+
+    def plot(self, freqs: Sequence[float], **kwargs: Any) -> "go.Figure":
         """Plot magnitude and phase versus frequency (see :func:`nefes.plotting.plot_transfer_function`)."""
         from ..plotting import plot_transfer_function
 
@@ -95,13 +115,13 @@ class Constant(TransferFunction):
 
     analytic = True
 
-    def __init__(self, value):
+    def __init__(self, value: complex) -> None:
         self.value = complex(value)
 
-    def __call__(self, f):
+    def __call__(self, f: Quantity) -> Quantity:
         return self.value * np.ones_like(np.asarray(f, dtype=np.complex128))
 
-    def __repr__(self):
+    def __repr__(self) -> str:
         return f"Constant({self.value!r})"
 
 
@@ -128,16 +148,16 @@ class NTau(AttributeParams, TransferFunction):
         ParamDescriptor("tau", unit="s", lo=0.0, doc="time lag"),
     )
 
-    def __init__(self, n, tau):
+    def __init__(self, n: float, tau: float) -> None:
         self.n = complex(n)
         self.tau = float(tau)
         self.max_delay = abs(float(tau))
 
-    def __call__(self, f):
+    def __call__(self, f: Quantity) -> Quantity:
         f = np.asarray(f, dtype=np.complex128)
         return self.n * np.exp(-2j * np.pi * f * self.tau)
 
-    def __repr__(self):
+    def __repr__(self) -> str:
         return f"NTau(n={self.n!r}, tau={self.tau!r})"
 
 
@@ -173,7 +193,7 @@ class NTauLowpass(AttributeParams, TransferFunction):
         ParamDescriptor("fc", unit="Hz", lo=0.0, lo_open=True, doc="gain roll-off cutoff frequency"),
     )
 
-    def __init__(self, n, tau, fc):
+    def __init__(self, n: float, tau: float, fc: float) -> None:
         self.n = complex(n)
         self.tau = float(tau)
         self.fc = float(fc)
@@ -181,11 +201,11 @@ class NTauLowpass(AttributeParams, TransferFunction):
             raise ValueError(f"roll-off cutoff fc must be positive; got {fc}")
         self.max_delay = abs(float(tau))
 
-    def __call__(self, f):
+    def __call__(self, f: Quantity) -> Quantity:
         f = np.asarray(f, dtype=np.complex128)
         return self.n * np.exp(-2j * np.pi * f * self.tau) / (1.0 + 1j * f / self.fc)
 
-    def __repr__(self):
+    def __repr__(self) -> str:
         return f"NTauLowpass(n={self.n!r}, tau={self.tau!r}, fc={self.fc!r})"
 
 
@@ -236,7 +256,7 @@ class NTauLowpass2(AttributeParams, TransferFunction):
         ParamDescriptor("zeta", lo=0.0, lo_open=True, doc="roll-off damping ratio"),
     )
 
-    def __init__(self, n, tau, fc, zeta):
+    def __init__(self, n: float, tau: float, fc: float, zeta: float) -> None:
         self.n = complex(n)
         self.tau = float(tau)
         self.fc = float(fc)
@@ -247,12 +267,12 @@ class NTauLowpass2(AttributeParams, TransferFunction):
             raise ValueError(f"damping ratio zeta must be positive; got {zeta}")
         self.max_delay = abs(float(tau))
 
-    def __call__(self, f):
+    def __call__(self, f: Quantity) -> Quantity:
         f = np.asarray(f, dtype=np.complex128)
         x = f / self.fc  # frequency scaled by the cutoff
         return self.n * np.exp(-2j * np.pi * f * self.tau) / (1.0 - x * x + 2j * self.zeta * x)
 
-    def __repr__(self):
+    def __repr__(self) -> str:
         return f"NTauLowpass2(n={self.n!r}, tau={self.tau!r}, fc={self.fc!r}, zeta={self.zeta!r})"
 
 
@@ -312,7 +332,14 @@ class FiniteImpulseResponse(AttributeParams, TransferFunction):
         ParamDescriptor("delay", unit="s", lo=0.0, doc="bulk time shift added to every lag"),
     )
 
-    def __init__(self, h, dt, *, gain=1.0, delay=0.0):
+    # Set by fit_impulse_response on the response it returns, and read by the plot overlays:
+    # how far the fit sits from the samples it was fitted to, and those samples.
+    rms_misfit: Optional[float] = None
+    max_misfit: Optional[float] = None
+    freqs: Optional[np.ndarray] = None
+    values: Optional[np.ndarray] = None
+
+    def __init__(self, h: ArrayLike, dt: float, *, gain: float = 1.0, delay: float = 0.0) -> None:
         self.h = np.asarray(h, dtype=float).ravel()
         self.dt = float(dt)
         if self.h.size == 0:
@@ -326,7 +353,7 @@ class FiniteImpulseResponse(AttributeParams, TransferFunction):
         self.lags = np.arange(self.h.size) * self.dt + self.delay
         self.max_delay = float(self.lags[-1])
 
-    def with_value(self, name, value):
+    def with_value(self, name: str, value: float) -> Any:
         d = self._descriptor(name)
         v = d.validate(value, where=type(self).__name__)
         kw = {"gain": self.gain, "delay": self.delay, name: v}
@@ -337,12 +364,12 @@ class FiniteImpulseResponse(AttributeParams, TransferFunction):
         """Highest frequency [Hz] the sampled response resolves, ``1 / (2 dt)``."""
         return 0.5 / self.dt
 
-    def __call__(self, f):
+    def __call__(self, f: Quantity) -> Quantity:
         f = np.asarray(f, dtype=np.complex128)
         phase = np.multiply.outer(f, self.lags)  # (..., J+1)
         return self.gain * (self.h * np.exp(-2j * np.pi * phase)).sum(axis=-1)
 
-    def __repr__(self):
+    def __repr__(self) -> str:
         extra = "".join(
             [f", gain={self.gain:g}" if self.gain != 1.0 else "", f", delay={self.delay:g} s" if self.delay else ""]
         )
@@ -387,7 +414,14 @@ class Tabulated(TransferFunction):
 
     analytic = False
 
-    def __init__(self, freqs, values, *, kind="cubic", extrapolate="hold"):
+    def __init__(
+        self,
+        freqs: Sequence[float],
+        values: Sequence[complex],
+        *,
+        kind: str = "cubic",
+        extrapolate: str = "hold",
+    ) -> None:
         f = np.asarray(freqs, dtype=float)
         v = np.asarray(values, dtype=np.complex128)
         if f.ndim != 1 or v.shape != f.shape:
@@ -403,7 +437,7 @@ class Tabulated(TransferFunction):
         self._phase = np.unwrap(np.angle(v))
         self._kind = kind if (kind == "linear" or f.size >= 4) else "linear"
 
-    def _interp1(self, curve, f):
+    def _interp1(self, curve: np.ndarray, f: np.ndarray) -> np.ndarray:
         if self._kind == "cubic":
             from scipy.interpolate import CubicSpline
 
@@ -413,7 +447,7 @@ class Tabulated(TransferFunction):
             out = np.interp(f, self.freqs, curve, left=np.nan, right=np.nan)
         return out
 
-    def __call__(self, f):
+    def __call__(self, f: Quantity) -> Quantity:
         f = np.asarray(f)
         if np.iscomplexobj(f) and np.any(np.abs(f.imag) > 1e-12 * (np.abs(f.real) + 1.0)):
             raise ValueError(
@@ -436,26 +470,26 @@ class Tabulated(TransferFunction):
                 out = np.where(outside, held, out)
         return out
 
-    def __repr__(self):
+    def __repr__(self) -> str:
         return f"Tabulated(n={self.freqs.size} points, {self.freqs[0]:.4g}-{self.freqs[-1]:.4g} Hz)"
 
 
 class _CallableTF(TransferFunction):
     """Wrap a bare ``omega_hz -> complex`` callable as a :class:`TransferFunction`."""
 
-    def __init__(self, fn, *, analytic=False, max_delay=0.0):
+    def __init__(self, fn: Callable[..., Quantity], *, analytic: bool = False, max_delay: float = 0.0) -> None:
         self._fn = fn
         self.analytic = bool(analytic)
         self.max_delay = float(max_delay)
 
-    def __call__(self, f):
+    def __call__(self, f: Quantity) -> Quantity:
         return np.asarray(self._fn(f), dtype=np.complex128)
 
 
 # -- builders --------------------------------------------------------------
 
 
-def n_tau(n, tau) -> NTau:
+def n_tau(n: float, tau: float) -> NTau:
     """The ``n-tau`` flame model ``F(f) = n * exp(-i 2 pi f tau)`` (see :class:`NTau`).
 
     Parameters
@@ -472,7 +506,7 @@ def n_tau(n, tau) -> NTau:
     return NTau(n, tau)
 
 
-def n_tau_lowpass(n, tau, fc) -> NTauLowpass:
+def n_tau_lowpass(n: float, tau: float, fc: float) -> NTauLowpass:
     """The ``n-tau`` flame with a first-order gain roll-off (see :class:`NTauLowpass`).
 
     Parameters
@@ -491,7 +525,7 @@ def n_tau_lowpass(n, tau, fc) -> NTauLowpass:
     return NTauLowpass(n, tau, fc)
 
 
-def n_tau_lowpass2(n, tau, fc, zeta) -> NTauLowpass2:
+def n_tau_lowpass2(n: float, tau: float, fc: float, zeta: float) -> NTauLowpass2:
     """The ``n-tau`` flame with a second-order gain roll-off (see :class:`NTauLowpass2`).
 
     Parameters
@@ -512,7 +546,7 @@ def n_tau_lowpass2(n, tau, fc, zeta) -> NTauLowpass2:
     return NTauLowpass2(n, tau, fc, zeta)
 
 
-def constant(value) -> Constant:
+def constant(value: complex) -> Constant:
     """A frequency-independent (generally complex) response (see :class:`Constant`).
 
     Parameters
@@ -527,7 +561,7 @@ def constant(value) -> Constant:
     return Constant(value)
 
 
-def finite_impulse_response(h, dt) -> FiniteImpulseResponse:
+def finite_impulse_response(h: ArrayLike, dt: float) -> FiniteImpulseResponse:
     """A response given by its sampled impulse response (see :class:`FiniteImpulseResponse`).
 
     Parameters
@@ -549,7 +583,14 @@ def finite_impulse_response(h, dt) -> FiniteImpulseResponse:
     return FiniteImpulseResponse(h, dt)
 
 
-def fit_impulse_response(freqs, values, *, duration, dt=None, smoothing=1.0e-4) -> FiniteImpulseResponse:
+def fit_impulse_response(
+    freqs: Sequence[float],
+    values: Sequence[complex],
+    *,
+    duration: float,
+    dt: Optional[float] = None,
+    smoothing: float = 1.0e-4,
+) -> FiniteImpulseResponse:
     """Fit tabulated frequency-response samples with a finite impulse response.
 
     This is the recommended bridge from measured (or digitized) frequency-response data
@@ -673,7 +714,7 @@ def fit_impulse_response(freqs, values, *, duration, dt=None, smoothing=1.0e-4) 
     return fitted
 
 
-def tabulated(freqs, values, **kwargs) -> Tabulated:
+def tabulated(freqs: Sequence[float], values: Sequence[complex], **kwargs: Any) -> Tabulated:
     """A measured transfer function from a table (see :class:`Tabulated`).
 
     Parameters
@@ -692,7 +733,7 @@ def tabulated(freqs, values, **kwargs) -> Tabulated:
     return Tabulated(freqs, values, **kwargs)
 
 
-def as_transfer(obj) -> TransferFunction:
+def as_transfer(obj: TransferLike) -> TransferFunction:
     """Coerce ``obj`` into a :class:`TransferFunction`.
 
     Parameters
@@ -712,7 +753,7 @@ def as_transfer(obj) -> TransferFunction:
     if isinstance(obj, (tuple, list)) and len(obj) == 2 and all(np.isscalar(v) for v in obj):
         return NTau(obj[0], obj[1])
     if np.isscalar(obj):
-        return Constant(obj)
+        return Constant(complex(obj))  # type: ignore[arg-type]
     if callable(obj):
         return _CallableTF(obj)
     raise TypeError(
@@ -745,12 +786,12 @@ class DynamicResponseTerm:
         ``transfer``, not here: a gain is the magnitude ``abs(F)`` of a response.
     """
 
-    transfer: object
+    transfer: TransferFunction
     ref_edge: int
     quantity: str = "u"
     gain: float = 1.0
 
-    def __post_init__(self):
+    def __post_init__(self) -> None:
         self.transfer = as_transfer(self.transfer)
         self.ref_edge = int(self.ref_edge)
         q = self.quantity
@@ -766,14 +807,14 @@ class DynamicResponseTerm:
 
     _GAIN_DESC = ParamDescriptor("gain", doc="real multiplier on this response term")
 
-    def param_descriptors(self):
+    def param_descriptors(self) -> Tuple[ParamDescriptor, ...]:
         """This term's ``gain`` plus the transfer's own knobs (the term's name wins a clash)."""
         descs = [self._GAIN_DESC]
         if is_parametric(self.transfer):
             descs += [d for d in self.transfer.param_descriptors() if d.name != "gain"]
         return tuple(descs)
 
-    def get(self, name):
+    def get(self, name: str) -> float:
         """Current value of one knob (own ``gain``, else delegated to the transfer)."""
         if name == "gain":
             return self.gain
@@ -781,7 +822,7 @@ class DynamicResponseTerm:
             return self.transfer.get(name)
         raise KeyError(f"this term's transfer exposes no parameter {name!r}")
 
-    def with_value(self, name, value):
+    def with_value(self, name: str, value: float) -> Any:
         """A copy with one knob set (own ``gain``, else rebuilt around the modified transfer)."""
         if name == "gain":
             return replace(self, gain=self._GAIN_DESC.validate(value, where="DynamicResponseTerm"))
@@ -824,7 +865,7 @@ class DynamicSource:
     target: str = "Qdot"
     q_mean: Optional[float] = None
 
-    def __post_init__(self):
+    def __post_init__(self) -> None:
         if self.target not in _TARGETS:
             raise ValueError(f"target must be one of {_TARGETS}; got {self.target!r}")
         self.terms = [t if isinstance(t, DynamicResponseTerm) else DynamicResponseTerm(**t) for t in self.terms]
@@ -848,11 +889,11 @@ class DynamicSource:
     # multi-term source prefixes them with the term index ("terms[0].gain").
 
     @staticmethod
-    def _split_term(name):
+    def _split_term(name: str) -> tuple:
         m = _TERM_ADDRESS.match(name)
         return (int(m.group(1)), m.group(2)) if m else (None, name)
 
-    def param_descriptors(self):
+    def param_descriptors(self) -> Tuple[ParamDescriptor, ...]:
         """The terms' knobs: promoted names for a single term, ``terms[k].`` prefixes otherwise."""
         if len(self.terms) == 1:
             return self.terms[0].param_descriptors()
@@ -862,7 +903,7 @@ class DynamicSource:
                 descs.append(replace(d, name=f"terms[{k}].{d.name}"))
         return tuple(descs)
 
-    def get(self, name):
+    def get(self, name: str) -> float:
         """Current value of one knob (promoted or ``terms[k].``-prefixed)."""
         k, leaf = self._split_term(name)
         if k is None:
@@ -873,7 +914,7 @@ class DynamicSource:
             raise KeyError(f"term index {k} out of range; this source has {len(self.terms)} terms")
         return self.terms[k].get(leaf)
 
-    def with_value(self, name, value):
+    def with_value(self, name: str, value: float) -> Any:
         """A copy with one knob set on the addressed term."""
         k, leaf = self._split_term(name)
         if k is None:
@@ -890,7 +931,14 @@ class DynamicSource:
 # -- convenience constructors ----------------------------------------------
 
 
-def heat_release_response(transfer, ref_edge, *, quantity="u", gain=1.0, q_mean=None) -> DynamicSource:
+def heat_release_response(
+    transfer: TransferLike,
+    ref_edge: int,
+    *,
+    quantity: str = "u",
+    gain: float = 1.0,
+    q_mean: Optional[float] = None,
+) -> DynamicSource:
     """A single-term heat-release response (the common velocity-FTF flame).
 
     Equivalent to ``DynamicSource([DynamicResponseTerm(transfer, ref_edge, quantity,
@@ -914,10 +962,16 @@ def heat_release_response(transfer, ref_edge, *, quantity="u", gain=1.0, q_mean=
     -------
     DynamicSource
     """
-    return DynamicSource(terms=[DynamicResponseTerm(transfer, ref_edge, quantity, gain)], target="Qdot", q_mean=q_mean)
+    return DynamicSource(
+        terms=[DynamicResponseTerm(as_transfer(transfer), ref_edge, quantity, gain)],
+        target="Qdot",
+        q_mean=q_mean,
+    )
 
 
-def n_tau_flame(n, tau, ref_edge, *, quantity="u", q_mean=None) -> DynamicSource:
+def n_tau_flame(
+    n: float, tau: float, ref_edge: int, *, quantity: str = "u", q_mean: Optional[float] = None
+) -> DynamicSource:
     """The headline ``n-tau`` flame: heat release ``= q_mean * n e^{-i omega tau} * (phi'_ref/phi_bar)``.
 
     Parameters
@@ -936,7 +990,14 @@ def n_tau_flame(n, tau, ref_edge, *, quantity="u", q_mean=None) -> DynamicSource
     return heat_release_response(NTau(n, tau), ref_edge, quantity=quantity, q_mean=q_mean)
 
 
-def mass_flow_response(transfer, ref_edge, *, quantity="u", gain=1.0, mdot_mean=None) -> DynamicSource:
+def mass_flow_response(
+    transfer: TransferLike,
+    ref_edge: int,
+    *,
+    quantity: str = "u",
+    gain: float = 1.0,
+    mdot_mean: Optional[float] = None,
+) -> DynamicSource:
     """A single-term injected-mass-flow response (e.g. a velocity-modulated fuel feed).
 
     Equivalent to ``DynamicSource([...], target="mdot", q_mean=mdot_mean)``.
@@ -959,5 +1020,5 @@ def mass_flow_response(transfer, ref_edge, *, quantity="u", gain=1.0, mdot_mean=
     DynamicSource
     """
     return DynamicSource(
-        terms=[DynamicResponseTerm(transfer, ref_edge, quantity, gain)], target="mdot", q_mean=mdot_mean
+        terms=[DynamicResponseTerm(as_transfer(transfer), ref_edge, quantity, gain)], target="mdot", q_mean=mdot_mean
     )

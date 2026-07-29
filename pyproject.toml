@@ -98,6 +98,7 @@ ignore_errors = true
 module = [
     "nefes.annotations",
     "nefes.elements.catalog",
+    "nefes.elements.dynamic_source",
     "nefes.shell.network",
     "nefes.perturbation.operator.boundary_bc",
     "nefes.perturbation.response.response",

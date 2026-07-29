@@ -8,7 +8,12 @@ execute:
 # Stability and response analyses
 
 With the operator $\mathbf{A}(\omega)$ of the [perturbation network](perturbation-network.md) assembled, every acoustic question becomes a statement about that one matrix.
-Four analyses read different things from it: its resonances and their growth rates, an open-loop stability count taken on the real-frequency axis, the flux of acoustic energy and what it reveals about passivity, and the field forced by a prescribed excitation.
+Four analyses read different things from it:
+
+- its resonances and their growth rates;
+- a stability count taken on the real-frequency axis;
+- the flux of acoustic energy, and what it reveals about passivity;
+- the field forced by a prescribed excitation.
 
 ## The sign convention {#sec-analyses-sign-convention}
 
@@ -22,7 +27,9 @@ $$
 $$
 
 where $\omega_r/(2\pi)$ is the modal frequency in hertz and $\sigma$ the growth rate in inverse seconds.
-It should be emphasized that this convention — growth as the *negative* imaginary part — is the authoritative one throughout the implementation, fixed by a lossy-duct test that pins a passive decaying mode to $\Im(\omega) > 0$; it is stated here once and used without further comment below.
+This convention, growth as the *negative* imaginary part, is the authoritative one throughout the implementation.
+A lossy-duct test fixes it by pinning a passive decaying mode to $\Im(\omega) > 0$.
+It is stated here once and used without further comment below.
 
 ## Modal stability {#sec-analyses-modal-stability}
 
@@ -48,7 +55,8 @@ where $\widehat{\mathbf{V}}$ is a random probe block and the contour is an ellip
 The rank of the zeroth moment $\mathbf{A}_0$ is the number of enclosed modes, and a small dense eigenproblem built from the two moments returns the eigenvalues and eigenvectors — the method never forms $\det\mathbf{A}$ itself, which would overflow.
 
 That rank cannot be read off $\mathbf{A}_0$ alone.
-When the contour encloses no eigenvalue the integrand is analytic, $\mathbf{A}_0$ vanishes identically, and its computed singular values are nothing but quadrature error; a threshold placed relative to the largest of them then reports the full probe width where the true rank is zero, and the search returns as many modes as it was given probes.
+When the contour encloses no eigenvalue the integrand is analytic, so $\mathbf{A}_0$ vanishes identically and its computed singular values are nothing but quadrature error.
+A threshold placed relative to the largest of them then reports the full probe width where the true rank is zero, and the search returns as many modes as it was given probes.
 Nor is there an absolute threshold that separates the two cases, because the floor is set by the truncation error from poles lying just *outside* the contour rather than by round-off.
 
 The rank is therefore supplied from outside the method.
@@ -60,8 +68,8 @@ $$
 
 where the phase of $\det\mathbf{A}$ is accumulated from the triangular factors of an LU decomposition so that its magnitude is never formed.
 The search region is covered by overlapping elliptical sub-contours; on each, $N$ is evaluated first and handed to Beyn as the rank of its moment matrix, so a sub-contour enclosing nothing is skipped rather than mined for noise.
-The same count over the region as a whole then certifies the mode set as *complete* rather than merely "some modes found", and the driver re-tiles and re-searches until the two agree.
-The sub-contours must genuinely cover the region they certify: ellipses laid side by side pinch at their seams, and a strongly damped mode sitting in such a gap would be counted yet never found.
+Taken over the region as a whole, the same count then certifies the mode set as *complete* rather than merely "some modes found", and the search re-tiles and repeats until the two agree.
+Those sub-contours must genuinely cover the region they certify: ellipses laid side by side leave gaps at their seams, and a strongly damped mode in such a gap would be counted yet never found.
 
 A repeated eigenvalue must be kept with its multiplicity, and this is where a rotationally symmetric network departs from a generic one.
 A ring of identical sectors carries an exactly double eigenvalue for every azimuthal family of nonzero order, one member per direction of travel around the ring.
@@ -71,10 +79,13 @@ A numerical repeat projects into that span at the level of its own residual, whe
 Within such a pair the individual eigenvectors carry no meaning of their own, since any basis of the eigenspace is as valid; read the pair as the space it spans rather than as two distinguishable mode shapes (test: `test_symmetric_ring_resolves_its_degenerate_azimuthal_pair`).
 
 The winding is trustworthy only where the counting contour resolves it: the phase is accumulated increment by increment, and each per-step rotation of $\arg\det\mathbf{A}$ must remain below $\pi$ for it to unwrap onto the correct branch.
-A spectrum denser than the contour can resolve folds the phase by more than $\pi$ between neighbouring nodes, and the winding then aliases onto a spurious integer cleanly enough that its distance to the nearest integer betrays nothing; only the largest per-step rotation, as it approaches $\pi$, reveals the aliasing.
-This is the regime of a low-Mach flowing network, whose convected entropy and composition modes are spaced by the long transit time $\tau_u = L/\overline{u}$ rather than the acoustic $\tau_\pm = L/(\overline{c}\pm\overline{u})$, and so crowd the region far more densely than the acoustic count that sizes the contour anticipates.
+A spectrum denser than the contour can resolve folds the phase by more than $\pi$ between neighbouring nodes.
+Aliasing onto a spurious integer then happens cleanly enough that the distance to the nearest integer reveals nothing, and only the largest per-step rotation, as it approaches $\pi$, exposes it.
+Such is the regime of a low-Mach flowing network, whose convected entropy and composition modes are spaced by the long transit time $\tau_u = L/\overline{u}$ rather than by the acoustic $\tau_\pm = L/(\overline{c}\pm\overline{u})$.
+They therefore crowd the region far more densely than the acoustic count that sizes the contour anticipates.
 There the completeness certificate is withheld rather than asserted from an aliased count, and the acoustic spectrum is recovered instead under the isentropic reduction, which pins the convected wave to zero (tests: `test_low_mach_dense_spectrum_is_not_falsely_certified`, `test_low_mach_choked_nozzle_warns_not_crashes`).
-The two convected families the reduction removes — the entropy wave and the composition (mixture-ratio) wave — are also removable one at a time (`convected="entropy"` / `"composition"` / `"none"`), so the contribution of each carrier to a mode's damping or drive can be isolated on an unchanged mean state (tests: `test_nonreacting_spectral_invariants`, `test_controls_touch_exactly_their_own_rows`).
+The reduction removes two convected families, the entropy wave and the composition (mixture-ratio) wave, and either may also be removed on its own (`convected="entropy"`, `"composition"`, or `"none"`).
+The contribution of each carrier to a mode's damping or drive can therefore be isolated on an unchanged mean state (tests: `test_nonreacting_spectral_invariants`, `test_controls_touch_exactly_their_own_rows`).
 
 Membership must also be decided on a scale-invariant footing.
 A network operator assembles rows in incompatible units — pressure, velocity, mass flow — so $\operatorname{cond}\mathbf{A}$ routinely reaches $10^{12}$ at *every* frequency, and a residual normalised by $\max|\mathbf{A}|$ is satisfied by a near-null vector wherever one cares to look.
@@ -165,18 +176,28 @@ $$
 where the left eigenvector comes from the already-factorized operator at the eigenvalue (a transpose-conjugate solve), so every mode needs one extra triangular solve and nothing else.
 
 The parameter enters the operator along two routes, and both must be in $\mathrm{d}\mathbf{A}/\mathrm{d}p$: directly (a duct length in the phase term $e^{-\mathrm{i}\omega\tau}$, a volume in the storage block) and through the mean flow the parameter reshapes.
-The mean route needs no re-solve: the converged mean state obeys $\mathbf{R}(\overline{\mathbf{x}}; p) = \mathbf{0}$, so its shift is $\mathrm{d}\overline{\mathbf{x}}/\mathrm{d}p = -\overline{\mathbf{J}}^{-1}\,\partial\mathbf{R}/\partial p$ — one back-substitution against the mean Jacobian that the complex-step machinery already provides exactly.
-The operator derivative is then a finite difference of the re-assembled operator along the combined path $(p, \overline{\mathbf{x}}(p))$; every quantity along that path is smooth by the smoothness contract, so a small step sits at the difference-roundoff floor rather than on a kink.
-Probing a parameter therefore costs one operator re-assembly (plus one residual evaluation for its mean shift), and the full parameter inventory of a network is differentiated for a fraction of the cost of the eigenvalue search itself — against roughly one mean re-solve *and* re-search per parameter for the brute-force alternative.
-A parameter that enters only the perturbation operator — a storage volume, an inertance length, a flame-response gain or lag, a boundary reflection — leaves the mean state invariant by construction, so its chain term vanishes identically and its probe skips the residual evaluation altogether; the parameter inventory records this distinction as a per-parameter layer tag (tests: `test_perturbation_layer_rows_leave_the_mean_residual_invariant`, `test_sensitivities_over_source_knobs_match_brute_force`).
+No re-solve is needed along the mean route.
+The converged mean state obeys $\mathbf{R}(\overline{\mathbf{x}}; p) = \mathbf{0}$, so its shift is $\mathrm{d}\overline{\mathbf{x}}/\mathrm{d}p = -\overline{\mathbf{J}}^{-1}\,\partial\mathbf{R}/\partial p$, one back-substitution against the mean Jacobian that complex-step differentiation already supplies exactly.
+The operator derivative is then a finite difference of the re-assembled operator along the combined path $(p, \overline{\mathbf{x}}(p))$.
+Every quantity along that path is smooth by the smoothness contract, so a small step sits at the difference-roundoff floor rather than at a corner.
+Probing a parameter therefore costs one operator re-assembly, plus one residual evaluation for its mean shift.
+A network's full parameter inventory is differentiated for a fraction of the cost of the eigenvalue search itself, against roughly one mean re-solve *and* one re-search per parameter for the direct alternative.
+Some parameters enter only the perturbation operator: a storage volume, an inertance length, a flame-response gain or lag, a boundary reflection.
+Each leaves the mean state invariant by construction, so its chain term vanishes identically and its probe skips the residual evaluation altogether.
+The parameter inventory records that distinction as a per-parameter layer tag (tests: `test_perturbation_layer_rows_leave_the_mean_residual_invariant`, `test_sensitivities_over_source_knobs_match_brute_force`).
 
 Two caveats bound the method's reach.
 The expression is the first term of a perturbation series: it ranks levers and gives local slopes, and a finite design change should be confirmed by continuation (`eigenvalue_trajectory`) along the chosen parameter.
-And a nearly repeated eigenvalue — a symmetric pair, an accidental degeneracy — makes the normalization $\mathbf{y}^{\mathrm{H}}(\partial\mathbf{A}/\partial\omega)\,\mathbf{x}$ small: such a pair responds to a parameter by splitting, not by moving independently, and the implementation warns rather than reporting the ill-conditioned individual slopes (tests: `test_matches_brute_force_and_analytic_laws`, `test_mean_flow_route_is_the_chain_term`, `test_zero_valued_parameter_is_probed_one_sided`).
+A nearly repeated eigenvalue, whether a symmetric pair or an accidental degeneracy, makes the normalization $\mathbf{y}^{\mathrm{H}}(\partial\mathbf{A}/\partial\omega)\,\mathbf{x}$ small.
+Such a pair responds to a parameter by splitting rather than by moving independently, so the implementation warns instead of reporting the ill-conditioned individual slopes (tests: `test_matches_brute_force_and_analytic_laws`, `test_mean_flow_route_is_the_chain_term`, `test_zero_valued_parameter_is_probed_one_sided`).
 
 ## Open-loop stability on the real axis {#sec-analyses-open-loop-stability}
 
-The contour eigensolver is powerful but not universal, and three circumstances defeat it: a *measured* flame transfer function is defined only on the real axis and cannot be evaluated on the complex contour; a flowing network fills its spectrum with dense, near-marginal convected entropy and composition modes that overwhelm the completeness certificate; and a long convective delay makes $e^{-\mathrm{i}\omega\tau_u}$ overflow once the contour reaches into the complex plane.
+The contour eigensolver is powerful but not universal, and three circumstances put it out of reach:
+
+- a *measured* flame transfer function is defined only on the real axis, and cannot be evaluated on the complex contour;
+- a flowing network fills its spectrum with dense, near-marginal convected entropy and composition modes that overwhelm the completeness certificate;
+- a long convective delay makes $e^{-\mathrm{i}\omega\tau_u}$ overflow once the contour reaches into the complex plane.
 For these regimes stability is assessed on the real axis, by a Nyquist argument [@nyquist_1932] on the feedback the source introduces.
 
 The construction splits the operator into its passive part and the source, given as:
@@ -204,7 +225,8 @@ n_{\text{unstable}} \;=\; -\tfrac{1}{2}\,(\text{winding of } D \text{ about the 
 $$
 
 where the factor of one-half accounts for the closed contour including the negative-frequency image $D(-\omega) = \overline{D(\omega)}$, and the least value $\min_\omega|D|$ is the stability margin, vanishing at the onset of instability.
-An important qualification is that this counts unstable modes *relative to* $\mathbf{A}_0$, so it equals the absolute count only when the passive network is itself stable, a condition the driver checks with a rational fit of $D$, and the count is limited to the maximum swept frequency (tests: `test_unstable_count_matches_eigenmodes`, `test_entropy_path_is_the_sole_destabilizer`, `test_tabulated_ftf_supported_on_the_real_axis`).
+One qualification matters: this counts unstable modes *relative to* $\mathbf{A}_0$, so it equals the absolute count only when the passive network is itself stable.
+A rational fit of $D$ checks that condition, and the count reaches no higher than the maximum swept frequency (tests: `test_unstable_count_matches_eigenmodes`, `test_entropy_path_is_the_sole_destabilizer`, `test_tabulated_ftf_supported_on_the_real_axis`).
 
 ## Acoustic energy and passivity {#sec-analyses-energy-passivity}
 
@@ -227,7 +249,9 @@ $$
 $$
 
 and a reflection magnitude above this bound *adds* acoustic energy — an active boundary that behaves as a source.
-The energy view also furnishes an independent check on the eigensolver's growth rates: for a source-free mode the stored energy obeys $\mathrm{d}E/\mathrm{d}t = 2\sigma E$, which equals the net acoustic power delivered through the boundaries, so the sign of the net boundary power *must* match the sign of the growth rate — a physically grounded cross-check the code performs mode by mode (tests: `test_passive_bound_is_the_zero_flux_reflection`, `test_boundary_power_sign_matches_growth_every_mode`, `test_modal_energy_balance_recovers_growth_rate`).
+The energy view also furnishes an independent check on the eigensolver's growth rates.
+For a source-free mode the stored energy obeys $\mathrm{d}E/\mathrm{d}t = 2\sigma E$, which equals the net acoustic power delivered through the boundaries.
+The sign of the net boundary power *must* therefore match the sign of the growth rate, and the code makes that comparison mode by mode (tests: `test_passive_bound_is_the_zero_flux_reflection`, `test_boundary_power_sign_matches_growth_every_mode`, `test_modal_energy_balance_recovers_growth_rate`).
 
 ## Forced response {#sec-analyses-forced-response}
 

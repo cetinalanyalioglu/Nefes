@@ -30,21 +30,27 @@ residual math -- they use ``|.|^2`` freely and carry no complex-step constraint.
 """
 
 from dataclasses import dataclass
-from typing import List
+from typing import TYPE_CHECKING, Any, Callable, List, Optional, Sequence, Tuple, cast
 
 import numpy as np
 
+from ...annotations import Frequencies, Quantity
 from ...assembly.recover import ES_AREA, ES_C, ES_M, ES_P, ES_RHO, ES_U
 from ...elements.ids import MASS_FLOW_INLET, PT_INLET, WALL
 from ..operator.stamps import storage_stamps_from_est
 
+if TYPE_CHECKING:  # imported inside plot(), which no solve path reaches
+    import plotly.graph_objects as go
+
+    from .modeshape import NetworkGeometry, PathField
+
 _INLET_RIDS = (MASS_FLOW_INLET, PT_INLET)
 
 # np.trapezoid is the NumPy >= 2.0 spelling; fall back to the older np.trapz.
-_trapz = np.trapezoid if hasattr(np, "trapezoid") else np.trapz
+_trapz = np.trapezoid if hasattr(np, "trapezoid") else getattr(np, "trapz")
 
 
-def acoustic_intensity(rho, c, mach, f, g):
+def acoustic_intensity(rho: Quantity, c: Quantity, mach: Quantity, f: Quantity, g: Quantity) -> Quantity:
     """Net time-averaged acoustic energy flux per unit area (downstream positive).
 
     Parameters
@@ -69,7 +75,7 @@ def acoustic_intensity(rho, c, mach, f, g):
     return 0.5 * rho * c * ((1.0 + mach) ** 2 * f2 - (1.0 - mach) ** 2 * g2)
 
 
-def acoustic_energy_density(rho, mach, f, g):
+def acoustic_energy_density(rho: Quantity, mach: Quantity, f: Quantity, g: Quantity) -> Quantity:
     """Time-averaged acoustic energy per unit volume of a section.
 
     Parameters
@@ -93,7 +99,7 @@ def acoustic_energy_density(rho, mach, f, g):
     return 0.5 * rho * ((1.0 + mach) * f2 + (1.0 - mach) * g2)
 
 
-def passive_reflection_bound(mach, side="outlet"):
+def passive_reflection_bound(mach: float, side: str = "outlet") -> float:
     """Largest ``|R|`` a passive (non-energy-adding) through-flow boundary can have.
 
     With mean flow the energy-neutral reflection magnitude is shifted away from 1 by
@@ -235,7 +241,7 @@ class BoundaryPower:
         )
         return header + table
 
-    def plot(self, **kwargs):
+    def plot(self, **kwargs: Any) -> "go.Figure":
         """Horizontal bar chart of each terminal's signed power share.
 
         Returns
@@ -270,7 +276,7 @@ def _kind(rid: int) -> str:
     return "outlet"
 
 
-def boundary_power(result, mode: int = 0, terminals=None) -> BoundaryPower:
+def boundary_power(result: Any, mode: int = 0, terminals: Optional[Sequence[Any]] = None) -> BoundaryPower:
     """Acoustic-power budget across the boundaries for one eigenmode.
 
     For each terminal, the net acoustic power *into the domain* is the Myers energy
@@ -359,7 +365,7 @@ def boundary_power(result, mode: int = 0, terminals=None) -> BoundaryPower:
 # (`fr.waves` vs `result.mode_waves`) and whether omega is real.
 
 
-def _edge_flux(waves, est, e):
+def _edge_flux(waves: Callable[[int], np.ndarray], est: np.ndarray, e: int) -> np.ndarray:
     """Downstream-positive acoustic energy flux ``F_e`` at one edge, shape ``(K,)``.
 
     ``waves`` maps an edge to its ``(K, n_char)`` wave amplitudes (``K`` swept frequencies,
@@ -368,13 +374,20 @@ def _edge_flux(waves, est, e):
     e = int(e)
     w = waves(e)
     intensity = acoustic_intensity(float(est[ES_RHO, e]), float(est[ES_C, e]), float(est[ES_M, e]), w[:, 0], w[:, 1])
-    return intensity * float(est[ES_AREA, e])
+    return cast(np.ndarray, intensity) * float(est[ES_AREA, e])
 
 
-def _node_power(waves, est, tail, head, n_edges, node):
+def _node_power(
+    waves: Callable[[int], np.ndarray],
+    est: np.ndarray,
+    tail: np.ndarray,
+    head: np.ndarray,
+    n_edges: int,
+    node: int,
+) -> np.ndarray:
     """Net acoustic power produced at ``node``: ``sum_e sigma_{n,e} F_e``, shape ``(K,)``."""
     node = int(node)
-    power = 0.0
+    power: np.ndarray = np.zeros(int(waves(0).shape[0]))
     for e in range(int(n_edges)):
         if int(tail[e]) == node:
             power = power + _edge_flux(waves, est, e)  # downstream flux leaves the node here
@@ -383,7 +396,9 @@ def _node_power(waves, est, tail, head, n_edges, node):
     return power
 
 
-def _stored_energy(waves, est, ducts, omega, n_x):
+def _stored_energy(
+    waves: Callable[[int], np.ndarray], est: np.ndarray, ducts: Sequence[Any], omega: Quantity, n_x: int
+) -> np.ndarray:
     """Acoustic energy stored in the duct volumes, shape ``(K,)``; ``omega`` shape ``(K,)``.
 
     The field is reconstructed inside each uniform duct from its end amplitudes -- ``f``
@@ -408,7 +423,7 @@ def _stored_energy(waves, est, ducts, omega, n_x):
     return energy
 
 
-def _edge_network_var(w, est, e, v):
+def _edge_network_var(w: np.ndarray, est: np.ndarray, e: int, v: int) -> complex:
     """Network-variable perturbation amplitude on edge ``e`` from its wave amplitudes ``w``.
 
     ``w`` is ``(K, n_char)`` (``K`` swept frequencies or 1 mode) with columns ``(f, g, h)``;
@@ -435,7 +450,9 @@ def _edge_network_var(w, est, e, v):
     )
 
 
-def _lumped_storage_energy(stamps, est, waves, n_solve):
+def _lumped_storage_energy(
+    stamps: Sequence[Any], est: np.ndarray, waves: Callable[[int], np.ndarray], n_solve: int
+) -> Quantity:
     """Acoustic energy stored in the lumped storage block ``M``, shape ``(K,)``.
 
     The element-independent complement of :func:`_stored_energy` (which integrates the
@@ -462,14 +479,20 @@ def _lumped_storage_energy(stamps, est, waves, n_solve):
     return energy
 
 
-def _interior_nodes(geo, terminals):
+def _interior_nodes(geo: "NetworkGeometry", terminals: Sequence[Any]) -> List[int]:
     """Node ids that are neither length-bearing ducts nor 1-port terminals (the compact sources/sinks)."""
     duct_nodes = {int(d.node) for d in geo.ducts}
     term_nodes = {int(t.node) for t in terminals}
     return [n for n in range(int(geo.n_nodes)) if n not in duct_nodes and n not in term_nodes]
 
 
-def _boundary_split(waves, est, terminals, node_bc, freqs):
+def _boundary_split(
+    waves: Callable[[int], np.ndarray],
+    est: np.ndarray,
+    terminals: Sequence[Any],
+    node_bc: Optional[Sequence[Any]],
+    freqs: Frequencies,
+) -> Tuple[np.ndarray, np.ndarray]:
     """Split the net boundary flux into a passive reflection part and an excitation source.
 
     The wave returning into the domain at a terminal is ``g = R f_out + d`` -- the reflection of
@@ -480,9 +503,11 @@ def _boundary_split(waves, est, terminals, node_bc, freqs):
 
     Returns ``(reflection, source)``, each shape ``(K,)`` and signed *into* the domain.
     """
-    freqs = np.asarray(freqs, dtype=float)
-    reflection = np.zeros(freqs.size)
-    source = np.zeros(freqs.size)
+    freqs_arr = np.asarray(freqs, dtype=float)
+    # The Myers flux is real, but it is accumulated from complex wave products, so the
+    # running totals carry the complex type the additions have until the caller takes .real.
+    reflection: np.ndarray = np.zeros(freqs_arr.size)
+    source: np.ndarray = np.zeros(freqs_arr.size)
     for t in terminals:
         e = int(t.edge)
         rho, c = float(est[ES_RHO, e]), float(est[ES_C, e])
@@ -495,7 +520,7 @@ def _boundary_split(waves, est, terminals, node_bc, freqs):
         if bc is not None and "acoustic" in getattr(bc, "driven", ()):
             # pass the mean pressure so the choked-nozzle gamma matches the operator assembly
             # (state form gamma = rho c^2 / p, backend-consistent) rather than the perfect-gas K
-            r = np.array([complex(bc.reflection_coefficient(f, rho, c, mach, p=p)) for f in freqs])
+            r = np.array([complex(bc.reflection_coefficient(f, rho, c, mach, p=p)) for f in freqs_arr])
             w_refl = w.copy()
             w_refl[:, t.incoming] = r * w[:, t.outgoing]  # the return wave without the drive
             face_refl = sign * acoustic_intensity(rho, c, mach, w_refl[:, 0], w_refl[:, 1]) * area
@@ -509,7 +534,7 @@ def _boundary_split(waves, est, terminals, node_bc, freqs):
 # -- public per-quantity spectra (thin wrappers over the shared ledger) --------------------------------------------
 
 
-def acoustic_flux_spectrum(fr, edge):
+def acoustic_flux_spectrum(fr: Any, edge: int) -> np.ndarray:
     """Downstream-positive time-averaged acoustic energy flux through ``edge``, per frequency.
 
     The Myers intensity (:func:`acoustic_intensity`) across the edge face times the area.  At a
@@ -524,7 +549,7 @@ def acoustic_flux_spectrum(fr, edge):
     return _edge_flux(fr.waves, fr.est, edge)
 
 
-def compact_power_spectrum(fr, prob, node):
+def compact_power_spectrum(fr: Any, prob: Any, node: int) -> np.ndarray:
     """Net acoustic power produced by a compact element, ``Phi_n``, per frequency.
 
     The flux is conserved along a lossless duct, so the net flux a compact element injects is its
@@ -539,7 +564,16 @@ def compact_power_spectrum(fr, prob, node):
     return _node_power(fr.waves, fr.est, prob.tail_node, prob.head_node, prob.n_edges, node)
 
 
-def intensity_along_network(geometry, chars_of_edge, est, omega, *, energy_density=False, root=None, n_x=160):
+def intensity_along_network(
+    geometry: "NetworkGeometry",
+    chars_of_edge: Callable[[int], np.ndarray],
+    est: np.ndarray,
+    omega: complex,
+    *,
+    energy_density: bool = False,
+    root: Optional[int] = None,
+    n_x: int = 160,
+) -> List["PathField"]:
     """Acoustic **intensity** (or energy density) along the developed length of the network.
 
     Reconstructs the interior field inside every duct (``f`` riding downstream at
@@ -576,19 +610,19 @@ def intensity_along_network(geometry, chars_of_edge, est, omega, *, energy_densi
     """
     from .modeshape import PathField, _duct_chars, walk_paths
 
-    def _quantity(rho, c, mach, f, g):
+    def _quantity(rho: Quantity, c: Quantity, mach: Quantity, f: Quantity, g: Quantity) -> Quantity:
         if energy_density:
             return acoustic_energy_density(rho, mach, f, g)
         return acoustic_intensity(rho, c, mach, f, g)
 
-    def duct_fn(seg):
+    def duct_fn(seg: Any) -> tuple:
         e_t, e_h, length = seg.e_tail, seg.e_head, seg.length
         rho, c = float(est[ES_RHO, e_t]), float(est[ES_C, e_t])
         u, mach = float(est[ES_U, e_t]), float(est[ES_M, e_t])
         s, chars = _duct_chars(chars_of_edge(e_t), chars_of_edge(e_h), c, u, omega, length, n_x)
         return s, _quantity(rho, c, mach, chars[:, 0], chars[:, 1])
 
-    def point_fn(rep):
+    def point_fn(rep: Any) -> Quantity:
         rho, c, mach = float(est[ES_RHO, rep]), float(est[ES_C, rep]), float(est[ES_M, rep])
         w = chars_of_edge(rep)
         return _quantity(rho, c, mach, complex(w[0]), complex(w[1]))
@@ -598,7 +632,7 @@ def intensity_along_network(geometry, chars_of_edge, est, omega, *, energy_densi
     return [PathField(name=f.name, x=f.x, values=np.real(f.values), markers=f.markers) for f in fields]
 
 
-def transmission_loss(resp, e_in, e_out):
+def transmission_loss(resp: Any, e_in: int, e_out: int) -> np.ndarray:
     """Anechoic transmission loss in dB between an inlet and an outlet edge.
 
     Transmission loss is a ratio of incident to transmitted *power*, evaluated with a
@@ -637,14 +671,14 @@ def transmission_loss(resp, e_in, e_out):
     tau = resp.acoustic_scattering_matrix(e_in, e_out)[:, 1, 0]
     est = resp.est
 
-    def _wplus(e):
+    def _wplus(e: int) -> float:
         e = int(e)
         return float(est[ES_RHO, e]) * float(est[ES_C, e]) * (1.0 + float(est[ES_M, e])) ** 2 * float(est[ES_AREA, e])
 
     return -20.0 * np.log10(np.abs(tau)) + 10.0 * np.log10(_wplus(e_in) / _wplus(e_out))
 
 
-def duct_energy_spectrum(fr, ducts, *, n_x: int = 120):
+def duct_energy_spectrum(fr: Any, ducts: Sequence[Any], *, n_x: int = 120) -> np.ndarray:
     """Acoustic energy stored in the duct volumes at each forced frequency.
 
     Parameters
@@ -730,7 +764,7 @@ class ForcedPowerBalance:
         )
 
 
-def forced_power_balance(fr, prob, *, n_x: int = 120) -> ForcedPowerBalance:
+def forced_power_balance(fr: Any, prob: Any, *, n_x: int = 120) -> ForcedPowerBalance:
     """Node-wise acoustic-energy budget of a forced frequency sweep.
 
     Assembles the ledger: the interior generation/sink (summed over the compact nodes), the
@@ -854,7 +888,7 @@ class ModalEnergyBalance:
         )
 
 
-def modal_energy_balance(result, mode: int = 0, *, n_x: int = 160) -> ModalEnergyBalance:
+def modal_energy_balance(result: Any, mode: int = 0, *, n_x: int = 160) -> ModalEnergyBalance:
     """Acoustic-energy budget and energy-derived growth rate of one eigenmode.
 
     Reads the mode shape off ``result`` and forms the same ledger the forced balance uses --
@@ -880,7 +914,7 @@ def modal_energy_balance(result, mode: int = 0, *, n_x: int = 160) -> ModalEnerg
     est = result.est
     terms = result.terminals or []
 
-    def waves(e):
+    def waves(e: int) -> np.ndarray:
         return result.mode_waves(mode, int(e))[None, :]  # (1, n_char) for the shared ledger
 
     generation = 0.0

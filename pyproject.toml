@@ -100,6 +100,7 @@ module = [
     "nefes.elements.catalog",
     "nefes.elements.dynamic_source",
     "nefes.shell.network",
+    "nefes.perturbation.fields.power",
     "nefes.perturbation.operator.boundary_bc",
     "nefes.perturbation.response.response",
     "nefes.perturbation.stability.eigenmodes",

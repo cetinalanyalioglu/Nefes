@@ -2,7 +2,8 @@
 
 A disturbance in a flowing gas travels in three distinct ways: as a pressure (sound) wave running downstream, as a pressure wave running upstream, and as a temperature or composition pattern simply convected along with the gas.
 The *characteristic variables* $f$, $g$, and $h$ are the amplitudes that book-keep these three carriers, and they are the natural language of duct acoustics and thermoacoustics.
-This document derives the exact, invertible map between the wave amplitudes and the network's own unknowns, and then explores the question of whether solving the *mean flow* in wave variables (rather than in the network variables introduced in [state-and-recovery](state-and-recovery.qmd#sec-state-variable-set)) improves convergence.
+Below, the exact invertible map between the wave amplitudes and the network's own unknowns is derived.
+The document then asks whether solving the *mean flow* in wave variables, rather than in the network variables of [state-and-recovery](state-and-recovery.qmd#sec-state-variable-set), improves convergence.
 Or, in a more general sense, this document shows whether solving the mean flow using any other linearly dependent variable set can affect the convergence behaviour.
 
 ## Decomposition of the one-dimensional Euler system {#sec-char-euler-decomposition}
@@ -66,7 +67,8 @@ $$
 $$
 
 so the inverse $\mathbf{L}_e = \mathbf{T}_e^{-1}$, giving $\mathbf{w} = \mathbf{L}_e\,\widehat{\mathbf{x}}_e$, exists at $M = 0$, in reversed flow, and in supersonic flow alike — the change to and from wave amplitudes never breaks down on a physical state.
-An important remark is that the entropy (third) row of the map carries the gas's *caloric coupling* through $\Gamma$, and for a reacting or variable-$\gamma$ edge this row is taken instead from a complex step of the converged closure, so that the wave maps remain consistent with the mean-flow Jacobian rather than assuming a perfect gas (see [perturbation network](perturbation-network.md)).
+The entropy row of the map, its third, carries the gas's *caloric coupling* through $\Gamma$.
+For a reacting or variable-$\gamma$ edge that row is taken instead from a complex step of the converged closure, so the wave maps stay consistent with the mean-flow Jacobian rather than assuming a perfect gas (see [perturbation network](perturbation-network.md)).
 
 ## The Newton-invariance {#sec-char-newton-invariance}
 
@@ -86,15 +88,16 @@ $$
 which is exactly the update obtained in the network variables.
 Intuitively, a change of unknowns is a similarity transformation of the linear system, and Newton's method is invariant under it.
 It should be noted that casting the mean-flow correction in characteristic variables therefore **cannot, by itself, improve convergence**.
-What a change of variables *can* affect is the floating-point conditioning of the linear solve and the metric of any relaxation, both second-order effects; the genuine levers on robustness are the equation structure of [equation structure](equation-structure.md) and [transport](transport.qmd), the scaling, and the globalization of the solver (see [the solver](../design/solver.md)).
+What a change of variables *can* affect is the floating-point conditioning of the linear solve, and the metric of any relaxation, both second-order effects.
+Robustness turns instead on the equation structure of [equation structure](equation-structure.md) and [transport](transport.qmd), on the scaling, and on the globalization of the solver (see [the solver](../design/solver.md)).
 
 ## What the characteristics are actually for {#sec-char-roles}
 
 The wave language earns its place not in the mean-flow solve but in three other roles, each of which the map above makes exact.
 
-1. **Counting and well-posedness.** The characteristic decomposition is what tells one how many boundary and jump conditions a well-posed problem needs, and on which side each belongs — an inflow carries conditions its outflow does not; the fixed per-edge split of [equation structure](equation-structure.md#sec-eqstruct-fixed-split) is the smooth, direction-independent realization of that count.
-2. **Diagnostics.** Any residual or Newton update can be read per edge as three wave amplitudes through $\mathbf{L}_e$, which makes the state of the iteration physically legible; at the converged mean state the residual-driven wave amplitudes vanish identically, the natural statement that no unbalanced waves remain.
-3. **The acoustic network.** Linearizing the very same element equations at the converged mean state and transforming with $\mathbf{T}$ turns the base Jacobian $\overline{\mathbf{J}}$ into the acoustic scattering relations between the wave amplitudes — the reuse that is the consistency goal of the whole framework, and the subject of the [perturbation network](perturbation-network.md).
+1. **Counting and well-posedness.** The characteristic decomposition is what tells one how many boundary and jump conditions a well-posed problem needs, and on which side each belongs, since an inflow carries conditions its outflow does not. The fixed per-edge split of [equation structure](equation-structure.md#sec-eqstruct-fixed-split) is the smooth, direction-independent realization of that count.
+2. **Diagnostics.** Any residual or Newton update can be read per edge as three wave amplitudes through $\mathbf{L}_e$, which makes the state of the iteration physically readable. At the converged mean state the residual-driven wave amplitudes vanish identically, which says that no unbalanced waves remain.
+3. **The acoustic network.** Linearizing the very same element equations at the converged mean state, and transforming with $\mathbf{T}$, turns the base Jacobian $\overline{\mathbf{J}}$ into the acoustic scattering relations between the wave amplitudes. That reuse is the consistency goal of the whole framework, and the subject of the [perturbation network](perturbation-network.md).
 
 The third role is the through-line of the method: the map $\mathbf{T}$ derived here is precisely the bridge by which the operator assembled for the mean flow becomes, without re-derivation, the operator of the acoustics.
 One mean-flow phenomenon remains to be treated — the saturation of mass flow when a passage chokes — which emerges from the element rows already written, in [choking](choking.qmd).

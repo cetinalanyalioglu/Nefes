@@ -55,7 +55,7 @@ $$
 
 where $V$ is the cavity volume, $\overline{\varrho}$ and $\overline{c}$ the mean density and sound speed, and $C$ the acoustic compliance.
 A length-bearing inline element contributes two kinds of stamp.
-The first is a compliance $\ell A/\overline{c}^{\,2}$ per port, distributed over its up- and downstream lengths; the second a series *inertance* $L_{\text{eff}}/A_{\text{ref}}$ on its pressure-drop row, referenced to the throat area.
+One is a compliance $\ell A/\overline{c}^{\,2}$ per port, distributed over its up- and downstream lengths; the other a series *inertance* $L_{\text{eff}}/A_{\text{ref}}$ on its pressure-drop row, referenced to the throat area.
 A manifold chamber contributes instead the compliance $V/\overline{c}^{\,2}$ of its common volume.
 Any end correction is carried by the effective length $L_{\text{eff}} = \ell_{\text{up}} + \ell_{\text{down}} + \delta_{\text{end}}$, so that the geometric length sets the propagation phase discussed below while the end correction enters here, in the inertance (tests: `test_cavity_storage_is_the_compliance`, `test_inline_compliance_and_inertance_entries`, `test_side_branch_helmholtz_resonance_frequency`).
 

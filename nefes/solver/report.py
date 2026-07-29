@@ -8,6 +8,7 @@ the per-equation residual breakdown, the fixed-width / HTML formatters, and the
 """
 
 from dataclasses import dataclass
+from typing import Any, List, Optional, Sequence, TextIO, Tuple
 
 import numpy as np
 
@@ -35,12 +36,15 @@ class _Reporter:
 
     level: int = 0
     interval: int = 1
-    prob: object = None
-    res_scale: object = None  # live per-row scale of the current stage (adaptive); falls back to prob.res_scale
-    _grp: tuple = None  # cached (labels, ids, header, widths) for the per-iteration group table
+    prob: Any = None
+    res_scale: Optional[np.ndarray] = (
+        None  # live per-row scale of the current stage (adaptive); falls back to prob.res_scale
+    )
+    # cached (labels, ids, header, widths) for the per-iteration group table
+    _grp: Optional[tuple] = None
     _IT_W: int = 4  # width of the leading iteration-index column
 
-    def _groups(self):
+    def _groups(self) -> Any:
         if self._grp is None:
             labels, ids = residual_groups(self.prob)
             header = labels + ["total"]  # trailing column: the gross ||R_hat|| (groups in quadrature)
@@ -48,11 +52,11 @@ class _Reporter:
             self._grp = (labels, ids, header, widths)
         return self._grp
 
-    def _row(self, first, cells, widths):
-        parts = [first.rjust(self._IT_W)] + [c.rjust(w) for c, w in zip(cells, widths)]
+    def _row(self, first: str, cells: Sequence[object], widths: Sequence[int]) -> str:
+        parts = [first.rjust(self._IT_W)] + [str(c).rjust(w) for c, w in zip(cells, widths)]
         return "  " + "  ".join(parts)
 
-    def stage_start(self, kappa, eps, res_scale=None):
+    def stage_start(self, kappa: float, eps: float, res_scale: Optional[np.ndarray] = None) -> None:
         # Record the live (per-stage, adaptive) row scale so the printed residual matches the
         # one the solver actually tests against, not the stale compiled ``prob.res_scale``.
         self.res_scale = res_scale
@@ -61,7 +65,7 @@ class _Reporter:
             _labels, _ids, header, widths = self._groups()
             print(self._row("it", header, widths))
 
-    def iteration(self, it, R):
+    def iteration(self, it: int, R: np.ndarray) -> None:
         if self.level < 2 or (it % self.interval != 0):
             return
         labels, ids, _header, widths = self._groups()
@@ -74,11 +78,11 @@ class _Reporter:
         cells.append(f"{float(np.linalg.norm(R_hat)):.3e}")  # the gross norm (matches stage_end)
         print(self._row(str(it), cells, widths))
 
-    def stage_end(self, kappa, it, norm, converged):
+    def stage_end(self, kappa: float, it: int, norm: float, converged: bool) -> None:
         if self.level >= 1:
             print(f"kappa={kappa:<5g} -> {it:3d} iters, ||R_hat||={norm:.3e}, converged={converged}")
 
-    def failure(self, prob, x2d, kappa, top=10):
+    def failure(self, prob: Any, x2d: np.ndarray, kappa: float, top: int = 10) -> None:
         """Dump the worst-converged equations after a failed solve (verbose >= 1)."""
         if self.level >= 1:
             shown = min(top, prob.n_eq)
@@ -86,7 +90,7 @@ class _Reporter:
             print(format_residuals(prob, x2d, kappa=kappa, top=top))
 
 
-def states_table(prob, x2d, caloric=True):
+def states_table(prob: Any, x2d: np.ndarray, caloric: bool = True) -> np.ndarray:
     """Recover the full edge-state table (NS_EST, E) for diagnostics/output.
 
     By default the caloric-derivative columns (``ES_DHDRHO``/``ES_DHDP``) are filled too, per
@@ -111,7 +115,9 @@ def states_table(prob, x2d, caloric=True):
     return est
 
 
-def _states_columns(prob, x2d, edges=None, precision=5):
+def _states_columns(
+    prob: Any, x2d: np.ndarray, edges: Optional[Sequence[int]] = None, precision: int = 5
+) -> Tuple[List[str], List[List[str]]]:
     """Shared column extraction for the state-table formatters.
 
     Returns ``(headers, rows)`` where ``headers`` is the list of column titles
@@ -143,7 +149,7 @@ def _states_columns(prob, x2d, edges=None, precision=5):
     return headers, rows
 
 
-def format_states(prob, x2d, edges=None, precision=5):
+def format_states(prob: Any, x2d: np.ndarray, edges: Optional[Sequence[int]] = None, precision: int = 5) -> str:
     """Return a fixed-width table of the recovered per-edge mean-flow states.
 
     One row per edge (indexed by edge number) with the recovered flow quantities as columns:
@@ -168,14 +174,14 @@ def format_states(prob, x2d, edges=None, precision=5):
     headers, rows = _states_columns(prob, x2d, edges=edges, precision=precision)
     widths = [max([len(headers[c])] + [len(r[c]) for r in rows]) for c in range(len(headers))]
 
-    def _row(cells):
-        return "  ".join(s.rjust(widths[c]) for c, s in enumerate(cells))
+    def _row(cells: Sequence[object]) -> str:
+        return "  ".join(str(s).rjust(widths[c]) for c, s in enumerate(cells))
 
     lines = [_row(headers), _row(["-" * w for w in widths])] + [_row(r) for r in rows]
     return "\n".join(lines)
 
 
-def format_states_html(prob, x2d, edges=None, precision=5):
+def format_states_html(prob: Any, x2d: np.ndarray, edges: Optional[Sequence[int]] = None, precision: int = 5) -> str:
     """Return an HTML ``<table>`` of the recovered per-edge mean-flow states.
 
     Same columns as :func:`format_states`, rendered as an HTML table for rich
@@ -196,7 +202,7 @@ def format_states_html(prob, x2d, edges=None, precision=5):
     return f"<table style='border-collapse:collapse'><thead><tr>{head}</tr></thead><tbody>{body}</tbody></table>"
 
 
-def _in_notebook():
+def _in_notebook() -> bool:
     """Return ``True`` when running inside a Jupyter/IPython kernel that renders HTML.
 
     Detects the ZMQ-based interactive shell used by Jupyter notebooks, JupyterLab and
@@ -210,7 +216,13 @@ def _in_notebook():
         return False
 
 
-def print_states(prob, x2d, edges=None, precision=5, file=None):
+def print_states(
+    prob: Any,
+    x2d: np.ndarray,
+    edges: Optional[Sequence[int]] = None,
+    precision: int = 5,
+    file: Optional[TextIO] = None,
+) -> None:
     """Print the per-edge mean-flow state table to the screen.
 
     Thin wrapper over :func:`format_states`; see it for the column layout and parameters.
@@ -226,7 +238,7 @@ def print_states(prob, x2d, edges=None, precision=5, file=None):
     print(format_states(prob, x2d, edges=edges, precision=precision), file=file)
 
 
-def scalar_field_labels(prob):
+def scalar_field_labels(prob: Any) -> List[str]:
     """Display labels for the transported composition scalars (band-1 rows ``3 .. n_solve-1``).
 
     The transported scalars depend on the thermo model:
@@ -268,7 +280,7 @@ def scalar_field_labels(prob):
     return labels
 
 
-def residual_labels(prob):
+def residual_labels(prob: Any) -> List[str]:
     """Human-readable label for every residual equation, in row order.
 
     The residual vector is laid out as the element (node) equations first -- each
@@ -308,7 +320,7 @@ def residual_labels(prob):
     return labels
 
 
-def residual_groups(prob):
+def residual_groups(prob: Any) -> Tuple[List[str], np.ndarray]:
     """Group the residual rows by equation kind, for compact reporting.
 
     The per-equation residual is coarsened into a handful of physically meaningful
@@ -348,7 +360,9 @@ def residual_groups(prob):
     return labels, ids
 
 
-def residual_breakdown(prob, x2d, kappa=0.0, eps=None):
+def residual_breakdown(
+    prob: Any, x2d: np.ndarray, kappa: float = 0.0, eps: Optional[float] = None
+) -> Tuple[List[str], np.ndarray, np.ndarray]:
     """Per-equation residual: ``(labels, R, R_hat)``.
 
     ``R`` is the raw residual in physical units; ``R_hat = R / res_scale`` is the
@@ -386,7 +400,15 @@ def residual_breakdown(prob, x2d, kappa=0.0, eps=None):
     return residual_labels(prob), R, R_hat
 
 
-def format_residuals(prob, x2d, kappa=0.0, eps=None, sort=True, top=None, precision=4):
+def format_residuals(
+    prob: Any,
+    x2d: np.ndarray,
+    kappa: float = 0.0,
+    eps: Optional[float] = None,
+    sort: bool = True,
+    top: Optional[int] = None,
+    precision: int = 4,
+) -> str:
     """Return a fixed-width table of the residual, equation-by-equation.
 
     One row per equation: its index, label, raw residual (physical units), and scaled
@@ -432,15 +454,15 @@ def format_residuals(prob, x2d, kappa=0.0, eps=None, sort=True, top=None, precis
     # left-justify the text columns (row index, equation label), right-justify the numbers
     just = (str.ljust, str.ljust, str.rjust, str.rjust)
 
-    def _row(cells):
-        return "  ".join(just[c](s, widths[c]) for c, s in enumerate(cells))
+    def _row(cells: Sequence[object]) -> str:
+        return "  ".join(just[c](str(s), widths[c]) for c, s in enumerate(cells))
 
     lines = [_row(headers), _row(["-" * w for w in widths])] + [_row(r) for r in rows]
     lines.append(f"||R_hat|| = {float(np.linalg.norm(R_hat)):.{precision}e}  ({len(R_hat)} equations)")
     return "\n".join(lines)
 
 
-def _nonphysical_report(prob, x2d, top=10):
+def _nonphysical_report(prob: Any, x2d: np.ndarray, top: int = 10) -> str:
     """A readable diagnostic when a state is non-physical and the residual cannot be assembled.
 
     Recovers each edge in isolation and lists those whose recovered state raises or comes back
@@ -507,7 +529,16 @@ def _nonphysical_report(prob, x2d, top=10):
     return "\n".join([head] + bad[:top])
 
 
-def print_residuals(prob, x2d, kappa=0.0, eps=None, sort=True, top=None, precision=4, file=None):
+def print_residuals(
+    prob: Any,
+    x2d: np.ndarray,
+    kappa: float = 0.0,
+    eps: Optional[float] = None,
+    sort: bool = True,
+    top: Optional[int] = None,
+    precision: int = 4,
+    file: Optional[TextIO] = None,
+) -> None:
     """Print the residual broken down equation-by-equation.
 
     Thin wrapper over :func:`format_residuals`; see it for the column layout and

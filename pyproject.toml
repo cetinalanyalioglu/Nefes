@@ -103,6 +103,7 @@ module = [
     "nefes.perturbation.operator.boundary_bc",
     "nefes.perturbation.response.response",
     "nefes.perturbation.stability.eigenmodes",
+    "nefes.perturbation.stability.nyquist",
     "nefes.thermo.species",
 ]
 ignore_errors = false

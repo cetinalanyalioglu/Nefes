@@ -81,13 +81,18 @@ contour.winding_count : the same argument principle, applied on a complex contou
 import dataclasses
 import warnings
 from dataclasses import dataclass
-from typing import List, Optional
+from typing import TYPE_CHECKING, Any, Callable, List, Optional, Sequence, Tuple
 
 import numpy as np
 import scipy.sparse.linalg as spla
 
+from ...annotations import Frequencies
+from ...elements.dynamic_source import TransferFunction
 from .._meanstate import accepts_solution
 from ..operator.operator import assemble_acoustic, build_acoustic_blocks
+
+if TYPE_CHECKING:  # imported inside the plotting methods, which no solve path reaches
+    import plotly.graph_objects as go
 
 
 class NyquistWarning(UserWarning):
@@ -113,11 +118,11 @@ class _SourceTermRank1:
 
     a: np.ndarray  # injection vector (n,), nonzero on the residual rows the source feeds
     b: np.ndarray  # sensing vector (n,), nonzero on the reference-edge columns it reads
-    transfer: object  # TransferFunction F(f), f in Hz
+    transfer: "TransferFunction"  # F(f), f in Hz
     label: str  # source element label (for reporting / per-term locus)
 
 
-def _rank1_terms(blocks) -> List[_SourceTermRank1]:
+def _rank1_terms(blocks: Any) -> List[_SourceTermRank1]:
     """Decompose the dynamic source ``S(omega)`` into rank-1 terms ``F_k a_k b_k^T``.
 
     Mirrors :func:`stamps.stamp_sources`: each :class:`~nefes.perturbation.operator.stamps.SourceStamp`
@@ -139,7 +144,7 @@ def _rank1_terms(blocks) -> List[_SourceTermRank1]:
     return terms
 
 
-def _passive_blocks(blocks):
+def _passive_blocks(blocks: Any) -> Any:
     """A copy of ``blocks`` with the dynamic source removed -- the operator ``A_0(omega)``.
 
     The mean flame (its steady jump in ``J_alg``) and the isentropic flame-edge skip are
@@ -148,31 +153,31 @@ def _passive_blocks(blocks):
     return dataclasses.replace(blocks, source_stamps=[], _plans={})
 
 
-def _factor_nudged(A_of, omega):
+def _factor_nudged(A_of: Callable[[complex], Any], omega: complex) -> Any:
     """``splu`` of ``A_0(omega)``, nudging ``omega`` off an exact passive resonance."""
-    last = None
+    last: Optional[BaseException] = None
     for k in range(5):
         zz = omega if k == 0 else omega + (_NUDGE_REL * (k + 1)) * (abs(omega) + 1.0)
         try:
             return spla.splu(A_of(zz).tocsc())
         except RuntimeError as exc:  # "Factor is exactly singular"
             last = exc
-    raise last
+    raise last  # type: ignore[misc]  # the loop above sets it before it can fall through
 
 
 @accepts_solution
 def open_loop_response(
-    prob,
-    x_bar,
-    freqs,
+    prob: Any,
+    x_bar: np.ndarray,
+    freqs: Frequencies,
     *,
-    isentropic=False,
-    convected=None,
-    eps=None,
-    eps_fb=1e-6,
-    u_floor=1e-8,
-    refine=True,
-):
+    isentropic: bool = False,
+    convected: Optional[str] = None,
+    eps: Optional[float] = None,
+    eps_fb: float = 1e-6,
+    u_floor: float = 1e-8,
+    refine: bool = True,
+) -> "NyquistResponse":
     """Open-loop return ratio ``L(omega)`` of the dynamic source(s) over a real-frequency sweep.
 
     Builds the passive operator ``A_0(omega)`` and, at each real frequency, forms the
@@ -239,10 +244,10 @@ def open_loop_response(
     B = np.column_stack([t.b for t in terms])  # (n, r) sensing
     passive = _passive_blocks(blocks)
 
-    def A0_of(omega):
+    def A0_of(omega: complex) -> Any:
         return assemble_acoustic(omega, passive, with_boundaries=True)
 
-    def evaluate(f):
+    def evaluate(f: float) -> tuple:
         omega = 2.0 * np.pi * f
         lu = _factor_nudged(A0_of, omega)
         X = lu.solve(np.ascontiguousarray(A_mat))  # A_0^{-1} A, shape (n, r)
@@ -261,13 +266,13 @@ def open_loop_response(
     if refine:
         fgrid, Ls, Ds = _refine_locus(fgrid, Ls, Ds, evaluate)
 
-    fgrid = np.asarray(fgrid, dtype=float)
+    fgrid_arr = np.asarray(fgrid, dtype=float)
     Larr = np.array(Ls, dtype=np.complex128)  # (n_freq, r, r)
     Darr = np.array(Ds, dtype=np.complex128)  # (n_freq,)
     L_out = Larr[:, 0, 0] if r == 1 else Larr
 
     return NyquistResponse(
-        freqs=fgrid,
+        freqs=fgrid_arr,
         L=L_out,
         D=Darr,
         rank=r,
@@ -276,7 +281,9 @@ def open_loop_response(
     )
 
 
-def _refine_locus(fgrid, Ls, Ds, evaluate):
+def _refine_locus(
+    fgrid: List[float], Ls: List[Any], Ds: List[complex], evaluate: Callable[[float], tuple]
+) -> Tuple[List[float], List[Any], List[complex]]:
     """Bisect intervals whose ``D`` endpoints rotate too far about 0, until resolved."""
     fgrid = list(fgrid)
     Ls = list(Ls)
@@ -304,7 +311,15 @@ def _refine_locus(fgrid, Ls, Ds, evaluate):
 
 
 @accepts_solution
-def nyquist_stability(prob, x_bar, freqs, *, isentropic=False, convected=None, **kwargs):
+def nyquist_stability(
+    prob: Any,
+    x_bar: np.ndarray,
+    freqs: Frequencies,
+    *,
+    isentropic: bool = False,
+    convected: Optional[str] = None,
+    **kwargs: Any,
+) -> "NyquistResponse":
     """Number of unstable modes of the network from the real-frequency Nyquist sweep.
 
     Convenience wrapper over :func:`open_loop_response`: it computes the return ratio and
@@ -358,7 +373,7 @@ class NyquistResponse:
     isentropic: bool = False
 
     # ------------------------------------------------------------------ winding
-    def _closed_locus(self):
+    def _closed_locus(self) -> np.ndarray:
         """Determinant ``D`` along the closed lower-half-plane contour (omega increasing).
 
         Uses ``D(-omega) = conj(D(omega))``: the real axis runs ``-omega_hi -> +omega_hi``
@@ -503,7 +518,7 @@ class NyquistResponse:
         table = "<table style='border-collapse:collapse;font-family:monospace;font-size:0.9em'>" + body + "</table>"
         return "<div style='font-family:sans-serif;margin-bottom:4px'><b>NyquistResponse</b></div>" + table + caveat
 
-    def crossings(self, tol=0.25):
+    def crossings(self, tol: float = 0.25) -> List[dict]:
         """Real frequencies where the locus skims the critical point (``|D| < tol``).
 
         Here ``D(omega) = det(I - L) = det A / det A_0`` is the **stability determinant** (see
@@ -544,7 +559,7 @@ class NyquistResponse:
         return out
 
     # ----------------------------------------------- off-axis mode-frequency estimates
-    def _aaa_fit(self):
+    def _aaa_fit(self) -> Any:
         """Rational (AAA) interpolant of ``D(omega)`` over the real-frequency sweep.
 
         ``D`` is meromorphic in the frequency plane -- its **zeros** are the network modes and its
@@ -584,7 +599,7 @@ class NyquistResponse:
         object.__setattr__(self, "_aaa_residual", residual)
         return fit
 
-    def _aaa_modes(self, points, *, margin_hz, max_growth):
+    def _aaa_modes(self, points: Sequence[complex], *, margin_hz: float, max_growth: Optional[float]) -> List[dict]:
         """Map AAA roots/poles (``points`` in Hz) to in-band mode dicts (freq, growth, unstable)."""
         f = np.asarray(self.freqs, dtype=float)
         fmax = float(f.max()) if f.size else 0.0
@@ -599,7 +614,13 @@ class NyquistResponse:
             out.append({"freq_hz": float(z.real), "growth_rate": float(growth), "unstable": bool(growth > 0.0)})
         return sorted(out, key=lambda d: d["freq_hz"])
 
-    def mode_estimates(self, *, margin_hz=None, max_growth=None, unstable_only=False):
+    def mode_estimates(
+        self,
+        *,
+        margin_hz: Optional[float] = None,
+        max_growth: Optional[float] = None,
+        unstable_only: bool = False,
+    ) -> List[dict]:
         """Estimate the network's **off-axis** complex mode frequencies from the real-axis sweep.
 
         :meth:`crossings` reports where ``|D|`` dips -- the *onset* (least-stable) frequencies,
@@ -642,7 +663,9 @@ class NyquistResponse:
         modes = self._aaa_modes(self._aaa_fit().roots(), margin_hz=margin_hz, max_growth=max_growth)
         return [m for m in modes if m["unstable"]] if unstable_only else modes
 
-    def passive_resonances(self, *, margin_hz=None, max_growth=None):
+    def passive_resonances(
+        self, *, margin_hz: Optional[float] = None, max_growth: Optional[float] = None
+    ) -> List[dict]:
         """Resonances of the **passive** operator ``A_0``, recovered as the poles of the ``D`` fit.
 
         Since ``D = det A / det A_0``, the poles of the AAA fit (:meth:`mode_estimates` uses its
@@ -659,7 +682,7 @@ class NyquistResponse:
         margin_hz, max_growth = self._estimate_bounds(margin_hz, max_growth)
         return self._aaa_modes(self._aaa_fit().poles(), margin_hz=margin_hz, max_growth=max_growth)
 
-    def _estimate_bounds(self, margin_hz, max_growth):
+    def _estimate_bounds(self, margin_hz: Optional[float], max_growth: Optional[float]) -> Tuple[float, float]:
         fmax = float(np.asarray(self.freqs, dtype=float).max()) if np.size(self.freqs) else 0.0
         if margin_hz is None:
             margin_hz = 0.05 * fmax
@@ -725,7 +748,7 @@ class NyquistResponse:
         passive = self.n_unstable_passive
         return None if passive is None else passive == 0
 
-    def summary(self):
+    def summary(self) -> dict:
         """One-line-per-field dict: unstable count, stability, margin, crossings."""
         return {
             "n_unstable": self.n_unstable,
@@ -737,7 +760,7 @@ class NyquistResponse:
         }
 
     # ------------------------------------------------------------------- plots
-    def plot(self, **layout):
+    def plot(self, **layout: Any) -> "go.Figure":
         """Nyquist diagram: the return-ratio locus with the critical point ``+1``.
 
         For a single source term the scalar ``L(omega)`` locus (and its conjugate mirror)
@@ -779,7 +802,7 @@ class NyquistResponse:
         fig.update_yaxes(scaleanchor="x", scaleratio=1.0)
         return fig
 
-    def plot_margin(self, **layout):
+    def plot_margin(self, **layout: Any) -> "go.Figure":
         """Plot the distance-to-instability ``|D(f)| = |det(I - L)|`` versus frequency.
 
         Dips toward zero mark the (near-)unstable mode frequencies.
@@ -929,7 +952,7 @@ class NyquistStabilityMap:
         )
         return head + "<br>" + table + caveat
 
-    def plot(self, *, title=None, **layout):
+    def plot(self, *, title: Optional[str] = None, **layout: Any) -> "go.Figure":
         """Stability map: unstable-mode count, margin, and onset frequencies versus the parameter.
 
         Three stacked panels sharing the parameter axis: the integer unstable-mode count (a step
@@ -1012,21 +1035,21 @@ class NyquistStabilityMap:
 
 
 def nyquist_stability_map(
-    build,
-    params,
-    freqs,
+    build: Callable[[float], Any],
+    params: Sequence[float],
+    freqs: Frequencies,
     *,
-    isentropic=False,
-    convected=None,
-    eps=None,
-    eps_fb=1e-6,
-    u_floor=1e-8,
-    refine=True,
-    warm_start=True,
-    crossing_tol=0.25,
-    param_name="parameter",
-    store_responses=False,
-):
+    isentropic: bool = False,
+    convected: Optional[str] = None,
+    eps: Optional[float] = None,
+    eps_fb: float = 1e-6,
+    u_floor: float = 1e-8,
+    refine: bool = True,
+    warm_start: bool = True,
+    crossing_tol: float = 0.25,
+    param_name: str = "parameter",
+    store_responses: bool = False,
+) -> "NyquistStabilityMap":
     """Sweep one setup parameter and track the Nyquist stability verdict at each value.
 
     The real-frequency, count-based companion to :func:`nefes.perturbation.eigenvalue_trajectory`.
@@ -1077,17 +1100,17 @@ def nyquist_stability_map(
     """
     from .trajectory import _solved_state  # lazy import: shared warm-start solve, avoids a cycle
 
-    params = np.asarray(params, dtype=float)
-    if params.size < 2:
+    param_values = np.asarray(params, dtype=float)
+    if param_values.size < 2:
         raise ValueError("provide at least two parameter values to trace a stability map")
 
-    n_unstable = np.empty(params.size, dtype=int)
-    margin = np.empty(params.size, dtype=float)
-    closed = np.empty(params.size, dtype=bool)
+    n_unstable = np.empty(param_values.size, dtype=int)
+    margin = np.empty(param_values.size, dtype=float)
+    closed = np.empty(param_values.size, dtype=bool)
     crossings: list = []
     responses: Optional[list] = [] if store_responses else None
     x_warm = None
-    for k, p in enumerate(params):
+    for k, p in enumerate(param_values):
         prob, x = _solved_state(build(float(p)), x_warm, warm_start)
         x_warm = x
         resp = open_loop_response(
@@ -1105,10 +1128,10 @@ def nyquist_stability_map(
         margin[k] = resp.margin
         closed[k] = resp.closed
         crossings.append([{"freq_hz": c["freq_hz"], "abs_D": c["abs_D"]} for c in resp.crossings(crossing_tol)])
-        if store_responses:
+        if responses is not None:
             responses.append(resp)
     return NyquistStabilityMap(
-        params=params,
+        params=param_values,
         param_name=param_name,
         n_unstable=n_unstable,
         margin=margin,

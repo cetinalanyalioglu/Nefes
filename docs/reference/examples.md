@@ -1,8 +1,10 @@
 # Example index
 
 This is an annotated index of the runnable notebooks under `examples/`, each tagged with the theory and validation documents it demonstrates.
-The notebooks are the executable companion to the documentation: where a theory document derives a relation and a validation document cites the test that checks it, an example *shows* it in a complete, runnable network.
-They live in subfolders by the layer they exercise (`getting-started/`, `flow/`, `combustion/`, `acoustics/`, `thermoacoustics/`, `validation/`) and are grouped the same way below; a reader new to the tool is best served by starting with `getting-started/`.
+The notebooks are the executable companion to the documentation.
+Where a theory document derives a relation, and a validation document cites the test that checks it, an example *shows* it in a complete, runnable network.
+They live in subfolders by the layer they exercise, and are grouped the same way below: `getting-started/`, `flow/`, `combustion/`, `acoustics/`, `thermoacoustics/`, and `validation/`.
+A reader new to the tool is best served by starting with `getting-started/`.
 
 ## Getting started
 
@@ -60,4 +62,5 @@ They live in subfolders by the layer they exercise (`getting-started/`, `flow/`,
 | `validation/entropy_generator.ipynb` | The Cambridge Entropy Generator, nozzles with losses | [benchmarks](../validation/benchmarks.md) |
 | `validation/parrott_helicopter_muffler.ipynb` | Parrott's three-stage helicopter exhaust muffler: network vs transfer-matrix and measured data | [benchmarks](../validation/benchmarks.md#sec-bench-parrott-muffler) |
 
-Each notebook is self-contained and regenerable from the pinned environment described in [reproducibility](../design/reproducibility.md#sec-repro-environments); the figures embedded in the theory documents are the same computations run inline, so a notebook and its companion document should always agree.
+Each notebook is self-contained, and regenerable from the pinned environment described in [reproducibility](../design/reproducibility.md#sec-repro-environments).
+The figures embedded in the theory documents are the same computations run inline, so a notebook and its companion document should always agree.

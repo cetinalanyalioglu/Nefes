@@ -112,7 +112,8 @@ net.element_name(t), net.element_name(h)
 ```
 
 `edges_of`'s `direction` is the wiring orientation (which endpoint an edge was attached to), not the solved flow direction, which may run either way along an edge.
-`edge_between(a, b)` is the single-edge counterpart: it wants the pair, each a name or a node index, and ignores orientation (naming the two elements either way round returns the same edge id), raising only if no edge, or more than one, joins them.
+`edge_between(a, b)` is the single-edge counterpart, taking the pair as names or node indices.
+It ignores orientation, so naming the two elements either way round returns the same edge id, and it raises only if no edge, or more than one, joins them.
 
 Element names are unique (a factory default like `duct` is auto-numbered `duct-1`; an explicit `name=` is kept), so a name is a stable handle for lookups and for parameter addresses (§5).
 
@@ -199,7 +200,9 @@ The two settings worth naming have their own factories — `lossless_splitter()`
 | A **resonator / capped side branch** (a dead leg) | `junction()` (any closure) | the dead-leg flow envelope handles a stagnant branch automatically; nothing special to do. Use `lossless_splitter()` if you want the branch point exactly lossless. |
 | **Cross-comparison** with an incompressible pipe-network tool | `junction(static_pressure=True)` | reproduces the common-static-pressure node those tools implement. |
 
-Two standing rules for junctions: at `recovery = 1` (and with `K`) the manifold adds no resistance of its own, so **the flow split must be pinned by the network** (a `mass_flow_inlet` or a branch `loss` / `orifice` / `pipe`); and a **loop** of resistance-free manifolds has no unique steady flow, so every passage carrying flow around a loop needs a real resistance (see the loops guidance in the [modeling guide](reference/modeling-guide.md)).
+Two standing rules apply to junctions.
+At `recovery = 1`, and with `K`, the manifold adds no resistance of its own, so **the flow split must be pinned by the network**, by a `mass_flow_inlet` or a branch `loss`, `orifice`, or `pipe`.
+A **loop** of resistance-free manifolds has no unique steady flow, so every passage carrying flow around a loop needs a real resistance (see the loops guidance in the [modeling guide](reference/modeling-guide.md)).
 
 ---
 
@@ -219,7 +222,8 @@ Heat can still be *added* to a perfect gas with `heat_release_flame(Qdot)`; you 
 
 **Reacting (HP-equilibrium chemistry).**
 Declare the feed compositions, use `equilibrium()` with no arguments, and let an `equilibrium_flame` gate the reaction.
-You never hand-curate a species list: the product slate is derived from the feeds over the packaged data when the network is built, and the transported scalars are the feed-stream mixture fractions (one per distinct injected composition), auto-discovered from the element compositions.
+You never hand-curate a species list.
+The product slate is derived from the feeds over the packaged data when the network is built, and the transported scalars are the feed-stream mixture fractions, one per distinct injected composition, discovered automatically from the element compositions.
 
 ```python
 from nefes.chem import equivalence_ratio_mixture
@@ -249,7 +253,13 @@ net.gas.species_set.reduction_report  # which candidates were kept, and why
 
 **Tuning the automatic slate.**
 Five keyword dials on `equilibrium()` size the automatic set without hand-listing species.
-`reducer="none"` keeps every candidate; `reduce_threshold` sets the trace mole-fraction cutoff (larger keeps fewer species, smaller keeps more); `reduce_above` sets the candidate count above which the reduction runs at all (lower it to trim a lean slate, raise it to keep a broad one whole); `max_species` caps the kept count; and `must_species` keeps named species regardless of abundance.
+The five settings act as follows:
+
+- `reducer="none"` keeps every candidate;
+- `reduce_threshold` sets the trace mole-fraction cutoff, larger keeping fewer species and smaller keeping more;
+- `reduce_above` sets the candidate count above which the reduction runs at all, lowered to trim a lean slate and raised to keep a broad one whole;
+- `max_species` caps the kept count;
+- `must_species` keeps named species regardless of abundance.
 
 ```python
 gas = nefes.equilibrium(reduce_threshold=1e-4)  # trim harder: drop species below 1e-4 mole fraction
@@ -258,8 +268,10 @@ gas = nefes.equilibrium(max_species=20)          # keep the 20 highest-peaking s
 gas = nefes.equilibrium(must_species=["NO"])     # keep NO even though it is trace at equilibrium
 ```
 
-`reduce_threshold` only bites once the candidate count exceeds `reduce_above`, so a small pool (a hydrogen/air case, say) is kept whole unless you also lower the gate; setting `max_species` runs the reduction regardless, since a cap has nothing to act on otherwise.
-`max_species` is a ceiling, not a target: it keeps the highest-peaking species and only ever discards the lowest-ranked non-trace ones, so to sweep set size and see how large a slate a case needs, pair it with a loose `reduce_threshold` so the cap alone drives the count.
+`reduce_threshold` acts only once the candidate count exceeds `reduce_above`, so a small pool, a hydrogen and air case for instance, is kept whole unless you also lower the gate.
+Setting `max_species` runs the reduction regardless, since a cap has nothing to act on otherwise.
+`max_species` is a ceiling, not a target: it keeps the highest-peaking species and only ever discards the lowest-ranked non-trace ones.
+To sweep set size and see how large a slate a case needs, pair it with a loose `reduce_threshold`, so the cap alone drives the count.
 
 ```python
 for n in (5, 10, 20, 40):
@@ -267,14 +279,16 @@ for n in (5, 10, 20, 40):
     print(n, T)  # watch the flame temperature settle as the slate grows
 ```
 
-The feed species and one carrier of every fed-in element always survive the cap (and count against it), so the equilibrium never loses a constituent it must balance; `max_species` cannot be combined with `reducer="none"`, and a `must_species` naming an element no feed supplies is rejected.
+The feed species, and one carrier of every fed-in element, always survive the cap and count against it, so the equilibrium never lacks a constituent it must balance.
+`max_species` cannot be combined with `reducer="none"`, and a `must_species` naming an element no feed supplies is rejected.
 `must_species` accepts a high-temperature condensed product such as graphite `"C(gr)"` (add it to keep soot in a rich slate); it rejects an ion or a feed-only condensed species such as a liquid fuel, which never appears as an equilibrium product.
 The same five settings exist on the case file (`speciesReducer`, `speciesReduceThreshold`, `speciesReduceAbove`, `speciesMax`, `speciesMust`).
 
 **Advanced: pin the species and the closures.**
 The automatic slate can evolve as the reduction policy improves, so pin it when you need a reproducible species set or a fixed per-edge closure.
 Pass an explicit species set (a `SpeciesSet`) and pin the edges with `edge_models`.
-A species set is drawn from a `SpeciesDatabase` (the master source) with `.select(...)`; the database is the packaged NASA Glenn / CEA `thermo.inp` by default, and `SpeciesDatabase.from_file(path)` accepts either another `thermo.inp`-format file or a Cantera-format YAML (only its species block is read).
+A species set is drawn from a `SpeciesDatabase`, the master source, with `.select(...)`.
+That database is the packaged NASA Glenn / CEA `thermo.inp` by default, and `SpeciesDatabase.from_file(path)` accepts either another `thermo.inp`-format file or a Cantera-format YAML, of which only the species block is read.
 `SpeciesSet.from_cantera(path)` is the one-call shortcut for a Cantera-subset species set:
 
 ```python
@@ -292,7 +306,7 @@ net = nefes.Network(
 ```
 
 `nefes.equilibrium` and the `EQ_*` closure ids are re-exported from `nefes.thermo` (alongside `perfect_gas` and `EQ_KERNEL`), so the reacting build needs no `nefes.thermo.api` / `nefes.thermo.configure` reach.
-`SpeciesDatabase()` with no argument reads the packaged database (`nefes/thermo/database.py:51`, `default_thermo_inp()`); pass a path only for a custom mechanism.
+With no argument, `SpeciesDatabase()` reads the packaged database (`nefes/thermo/database.py:51`, `default_thermo_inp()`); pass a path only for a custom mechanism.
 `edge_models` pins each edge to a closure id from `nefes.thermo` (`EQ_FROZEN` unburnt, `EQ_KERNEL` burnt).
 
 ---
@@ -358,7 +372,8 @@ Structural / diagnostic reads: `sol.composite(name)` (hidden interior of a compo
 ## 5. Changing parameters
 
 Every element field and edge area is addressable by a dotted string `"<element-or-edge-name>.<field>"`.
-Give an element an explicit `name=` so its address is stable and readable: an explicitly chosen name is kept verbatim (`cat.heat_release_flame(Q, name="flame")` → address `"flame.Qdot"`), while an element left at its factory default is auto-numbered (`cat.duct(0.3)` → `"duct-1"`), so the two ducts in a chain never collide.
+Give an element an explicit `name=`, so its address is stable and readable.
+A chosen name is kept verbatim (`cat.heat_release_flame(Q, name="flame")` gives the address `"flame.Qdot"`), whereas an element left at its constructor default is numbered automatically (`cat.duct(0.3)` gives `"duct-1"`), so the two ducts in a chain never collide.
 
 **Discover** the addressable inventory:
 
@@ -392,7 +407,8 @@ Construct the `Network` once, then change lengths, areas, feeds, dynamic-source 
 Do not wrap construction in a parameterized `build(Lm=..., drive=...)` just to pass knobs — that is what the parameter API is for.
 A second construction (or a custom `build(p)` for continuation) is warranted only when the change is structural: topology, element *kind*, or gas/species set (those reshape the problem and are outside this API).
 
-**Nested addresses.** An object attached to an element can expose its own scalar knobs (the scalar-parameter protocol): an attached flame response exposes its gain and lag, a constant reflection/impedance boundary condition its magnitude and phase, an identified impulse response an overall `gain` and bulk `delay`.
+**Nested addresses.** An object attached to an element can present its own scalar parameters.
+Such a flame response presents its gain and lag, a constant reflection or impedance boundary condition its magnitude and phase, and an identified impulse response an overall `gain` and bulk `delay`.
 These join the same address space and every write path:
 
 ```python
@@ -523,9 +539,11 @@ Use `multiport_scattering_matrix()` when terminals straddle branches; `transfer_
 
 **Freezing terminals to fold in closed branches.**
 By default `perturbation_response` neutralizes every 1-port terminal into a measurement port.
-Pass `freeze=[node, ...]` to instead hold the listed terminals at their *declared* boundary condition and fold them into the operator, so an interior branch terminated by a wall — a closed tuning stub, a side resonator, a Helmholtz neck — drops out of the port list and the network reduces to its genuine open ports.
+Pass `freeze=[node, ...]` to instead hold the listed terminals at their *declared* boundary condition and include them in the operator.
+An interior branch terminated by a wall, such as a closed tuning stub, a side resonator, or a Helmholtz neck, then drops out of the port list, and the network reduces to its genuine open ports.
 A frozen terminal keeps whatever closure it carries: a `wall` is rigid (`R=+1`) by default, or the explicit `PerturbationBC` set on it.
-This is how a muffler with tuning stubs reads out as a clean inlet→outlet two-port, and it is also how a *lossy* branch enters — an absorptive or yielding end wall is just a wall whose declared reflection is `R<1`, frozen like any other, with no manual condensation of the multiport matrix.
+This is how a muffler with tuning stubs reads out as a clean inlet-to-outlet two-port.
+It is also how a *lossy* branch enters: an absorptive or yielding end wall is a wall whose declared reflection is `R<1`, frozen like any other, with no manual reduction of the multiport matrix.
 
 ```python
 # closed tuning stubs terminated by walls -> clean inlet->outlet two-port
@@ -592,8 +610,8 @@ sens.plot().show()  # ranked bar chart (nefes.plotting.plot_sensitivities)
 ```
 
 A zero-valued parameter (an unset `volume` or `end_correction`) is probed with a small absolute step and ranked by that step's effect, so untapped geometric features still show their leverage.
-The derivatives are local slopes: confirm a finite design change with a trajectory (7d).
-A near-degenerate pair warns — such modes respond to a parameter by splitting, and their individual slopes are ill-conditioned.
+Since the derivatives are local slopes, confirm a finite design change with a trajectory (7d).
+A near-degenerate pair warns, because such modes respond to a parameter by splitting, and their individual slopes are ill-conditioned.
 
 ### 7d. Continuation of the spectrum in a parameter
 
@@ -628,8 +646,8 @@ sweep.onsets  # bracketed intervals where the unstable count changes
 ## 8. Dynamic sources (flame / injector response)
 
 A dynamic source is the frequency response `S(omega)` of a fluctuating source term (heat release, injected mass) that couples to a flow quantity read at a **reference edge**.
-The mean flow ignores it; only the perturbation layer consumes it.
-This feedback is what drives thermoacoustic instability.
+The mean flow ignores it, and only the perturbation layer reads it.
+Such feedback is what drives thermoacoustic instability.
 
 Because the reference edge id is known only after `connect`, attach the source *after* wiring.
 
@@ -756,10 +774,12 @@ The standalone helpers in `nefes.plotting` take raw arrays when you want a custo
 
 `net.plot()` and `sol.plot()` are the topology diagram directly from the object.
 For hand-built `go.Figure`s, pull series colors from `COLORWAY`; the theme supplies axes, grid, and fonts.
-Give each series its colour explicitly whenever one figure holds several panels: Plotly walks the colorway once per trace, so a loop that adds two traces per case (one per panel) takes every second colour and starts repeating after four cases.
+Give each series its colour explicitly whenever one figure holds several panels.
+Plotly walks the colorway once per trace, so a loop that adds two traces per case, one per panel, takes every second colour and begins repeating after four cases.
 
 Subplot titles are ordinary annotations that Plotly seats on the top edge of their panel, with no gap of its own.
-The theme lifts every annotation that does not place itself by 6 px (`annotationdefaults.yshift`), which is what separates a subplot title from its panel; an annotation that must stay where it is put, such as an arrow pointing at a node, sets `yshift=0` and opts out.
+The theme lifts every annotation that does not place itself by 6 px (`annotationdefaults.yshift`), which is what separates a subplot title from its panel.
+An annotation that must stay where it is put, such as an arrow pointing at a node, sets `yshift=0` and opts out.
 
 Plotly typesets a `$...$` label only when the page holding the figure carries MathJax under that global name.
 JupyterLab and Jupyter Notebook 7 render math in their own Markdown cells, but keep their MathJax inside the application bundle where Plotly cannot reach it, so every figure label shows its source.
@@ -773,10 +793,12 @@ use_mathjax()  # $...$ labels are typeset from here on
 ```
 
 Do not switch the notebook to one of Plotly's HTML outputs (`notebook`, `notebook_connected`) to get MathJax that way.
-Those write the library as a `<script src=...>` next to the call that draws the figure, and JupyterLab re-runs an output's scripts in order without waiting for the external ones, so the drawing call fires before Plotly has arrived and the cell stays blank.
+Those write the library as a `<script src=...>` next to the call that draws the figure.
+JupyterLab re-runs an output's scripts in order without waiting for the external ones, so the drawing call runs before Plotly has arrived, and the cell stays blank.
 
 In a notebook, write `$...$` labels straight into the figure.
-Code that *generates* labels for someone else to view (the plotters in `nefes.plotting`, or your own helper) instead passes them through `mathify` (a bare LaTeX fragment) or `tex` (a complete, possibly `$`-delimited label), which keeps them under `use_latex`, the process-wide switch between MathJax and a Unicode plain-text rendering:
+Code that *generates* labels for someone else to view, whether the plotters in `nefes.plotting` or your own helper, passes them instead through `mathify` for a bare LaTeX fragment, or `tex` for a complete and possibly `$`-delimited label.
+Both keep the label under `use_latex`, the process-wide switch between MathJax and a Unicode plain-text rendering:
 
 ```python
 from nefes.plotting import mathify, use_latex
@@ -815,7 +837,8 @@ A reacting save also embeds a companion `"<dataset> chemistry"` dataset by defau
 Nefes fails loudly and rarely: it validates ill-posed setups before solving, the Newton solve is globalized (artificial-resistance continuation plus a Levenberg-Marquardt fallback), and the reacting recovery and boundary-pressure seed reach extreme operating points from a cold start.
 When something does go wrong it is almost always one of a few categories, each with a specific tell.
 
-**When `solve()` raises** — an ill-posed setup, caught before or early in the Newton loop, with a specific message: no absolute-pressure reference (two flow-fixing boundaries and nothing pinning pressure), a non-finite or non-positive edge area, a disconnected sub-network, an unknown element type, a supersonic boundary (deferred), or an unknown composition species.
+**When `solve()` raises** the setup is ill-posed, and the failure is caught before or early in the Newton loop with a specific message.
+The causes are: no absolute-pressure reference, meaning two flow-fixing boundaries and nothing pinning pressure; a non-finite or non-positive edge area; a disconnected sub-network; an unknown element type; a supersonic boundary, which is deferred; or an unknown composition species.
 Read the message; the fix is the network, not the solver.
 
 **When `solve()` returns `converged=False`** — the solve ran but did not reach `tol`. Inspect rather than guess:
@@ -833,7 +856,8 @@ The residual `history` tells you which of two very different situations you are 
 
 High-pressure reacting cold-starts now converge on their own (the seed reads the boundary pressures), so warm-starting is an accelerant, not a necessity.
 
-**Subsonic scope is enforced automatically.** The steady rows admit a spurious *supersonic* isentropic branch beside the physical subsonic one, and a cold start can occasionally land on it. `solve()` guards against this: it detects a genuinely supersonic edge and re-solves once from a near-stagnation seed that reaches the subsonic branch, so a bare `net.solve()` returns the subsonic root with no hand-seeding (real choking is untouched — a throat still pins at M=1). It is on by default; opt out with `nefes.config.enforce_subsonic = False` (or `net.solve(enforce_subsonic=False)`) for the deferred supersonic work. If a case is *genuinely* supersonic in the mean, the re-solve cannot remove it and `solve()` warns rather than returning it silently.
+**Subsonic scope is enforced automatically.** The steady rows admit a spurious *supersonic* isentropic branch beside the physical subsonic one, and a cold start can occasionally land on it. `solve()` guards against this by detecting a genuinely supersonic edge and re-solving once from a near-stagnation seed that reaches the subsonic branch.
+A bare `net.solve()` therefore returns the subsonic root with no seeding by hand, and real choking is untouched, since a throat still pins at M=1. It is on by default; opt out with `nefes.config.enforce_subsonic = False` (or `net.solve(enforce_subsonic=False)`) for the deferred supersonic work. If a case is *genuinely* supersonic in the mean, the re-solve cannot remove it and `solve()` warns rather than returning it silently.
 
 **When an acoustic analysis raises or will not certify**
 

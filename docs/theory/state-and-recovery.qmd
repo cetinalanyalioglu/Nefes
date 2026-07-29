@@ -157,9 +157,10 @@ fig
 ### The reacting instance
 
 For a chemical-equilibrium mixture the same two couplings hold, and only the equation of state changes: density and temperature no longer follow from $\varrho = p/(RT)$ with constant $c_p$, but from an equilibrium solve at the given pressure, composition, and static enthalpy.
-The scalar consistency root is then taken on the static enthalpy, wrapped around the equilibrium solve, and it likewise carries the kinetic-energy coupling exactly — so the reacting recovery returns the *exact* static state rather than the $\mathcal{O}(M^2)$ approximation $h \approx h_t$.
-The equilibrium closure, the transported mixture fractions it reads, and the marker-gated frozen and burnt blend are the subject of [thermochemistry](thermochemistry.md).
-The point here is that the recovery's structure, a scalar root enforcing kinematic and thermodynamic consistency, is closure-independent, and that the thermo model is confined to the equation of state and its derivatives.
+The scalar consistency root is then taken on the static enthalpy, wrapped around the equilibrium solve, and it likewise carries the kinetic-energy coupling exactly.
+Hence the reacting recovery returns the *exact* static state rather than the $\mathcal{O}(M^2)$ approximation $h \approx h_t$.
+Thermochemistry covers the equilibrium closure, the transported mixture fractions it reads, and the marker-gated frozen and burnt blend (see [thermochemistry](thermochemistry.md)).
+What matters here is that the recovery's structure, a scalar root enforcing kinematic and thermodynamic consistency, is closure-independent, and that the thermo model is confined to the equation of state and its derivatives.
 
 ## Complex-step safety of the recovery {#sec-state-complex-step}
 
@@ -183,8 +184,8 @@ $$
 
 where the partial derivatives are evaluated at the converged real root and are furnished by the closure (here, the perfect gas).
 This introduces no approximation.
-The implicit-function relation is exact, so the recovered density carries the exact derivative even though a branching iteration produced the root, and the complex-step Jacobian of the whole solver stays exact to machine precision.
-The construction is closure-independent, since the reacting recovery splices its seed by the same theorem, using the equilibrium closure's derivatives.
+Being exact, the implicit-function relation gives the recovered density the exact derivative even though a branching iteration produced the root, so the complex-step Jacobian of the whole solver stays exact to machine precision.
+Closure-independence holds too, since the reacting recovery splices its seed by the same theorem, using the equilibrium closure's derivatives.
 One implementation serves both paths: it returns the bare real root on the real path, and adds the spliced imaginary part on the seeded path.
 
 ## Derived state {#sec-state-derived-state}

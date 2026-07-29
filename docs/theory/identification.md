@@ -3,9 +3,11 @@
 Every analysis of the [perturbation network](perturbation-network.md) presumes that each element in the operator is modeled.
 Some are not: a component may be known only through measurement, or a flame's transfer function may be the very quantity one wishes to determine.
 Identification — equivalently *de-embedding* — recovers such an unknown element's dynamic response from a measured or simulated network response, given a model of the rest of the network.
-It is the inverse of the forward acoustic problem: rather than assembling $\mathbf{A}(\omega)$ from known parts to predict a response, one takes a response and a known *reference* operator and solves for the missing part.
+It is the inverse of the forward acoustic problem.
+Rather than assembling $\mathbf{A}(\omega)$ from known parts to predict a response, one takes a response and a known *reference* operator, and solves for the missing part.
 
-The construction rests on a single structural fact — that an unknown element enters the operator as a low-rank update of a known reference — which makes the recovery a small, well-conditioned linear problem rather than a full inversion.
+The construction rests on a single structural fact: an unknown element enters the operator as a low-rank update of a known reference.
+That makes the recovery a small, well-conditioned linear problem rather than a full inversion.
 
 ## The de-embedding principle {#sec-ident-de-embedding}
 
@@ -26,7 +28,8 @@ Intuitively, all the acoustics of the known part are captured once in $\mathbf{A
 
 ## Recovering a two-port transfer matrix {#sec-ident-two-port}
 
-The measurement is taken at two stations that straddle the unknown — an upstream edge $a$ and a downstream edge $b$ — where a set of excitations produces port-wave matrices $\mathbf{W}_a$ and $\mathbf{W}_b$, and the measured relation imposes $\mathbf{W}_b = \mathbf{M}_{\text{meas}}\,\mathbf{W}_a$.
+The measurement is taken at two stations either side of the unknown, an upstream edge $a$ and a downstream edge $b$.
+There a set of excitations produces port-wave matrices $\mathbf{W}_a$ and $\mathbf{W}_b$, and the measured relation imposes $\mathbf{W}_b = \mathbf{M}_{\text{meas}}\,\mathbf{W}_a$.
 Applying $\mathbf{A}_0^{-1}$ to the excitations and projecting onto the two stations expresses each port response as its reference value plus a contribution linear in the unknown.
 The measured relation therefore becomes a linear system for the unknown, given as:
 
@@ -39,12 +42,14 @@ $$
 $$
 
 where $\mathbf{G}_a$ and $\mathbf{G}_b$ are the reference port responses to the low-rank probe, $\mathbf{r}$ the reference measurement residual, $\mathbf{m}$ the intermediate the Woodbury update solves for, and $\mathbf{X}$ the recovered transfer matrix reconstructed from it.
-The system is solved in the least-squares sense, one small solve per frequency on top of the single $\mathbf{A}_0$ factorization, and the same procedure applies unchanged to a branched three-terminal network (tests: `test_identify_transfer_matrix_cascade`, `test_identify_transfer_matrix_branched_3_terminal`).
+The system is solved in the least-squares sense, one small solve per frequency on top of the single $\mathbf{A}_0$ factorization.
+The same procedure applies unchanged to a branched three-terminal network (tests: `test_identify_transfer_matrix_cascade`, `test_identify_transfer_matrix_branched_3_terminal`).
 
 ## Recovering a flame transfer function {#sec-ident-flame-ftf}
 
 When the unknown is a flame's response rather than a full two-port, the same de-embedding recovers the transfer-function gains of the source terms instead of a matrix block.
-This is the rank-structured special case in which the unknown is a handful of scalar gains — one per reference quantity, such as a velocity and a pressure sensitivity — so the recovery solves a small system for those gains, given as:
+This is the rank-structured special case in which the unknown is a handful of scalar gains, one per reference quantity, such as a velocity and a pressure sensitivity.
+The recovery then solves a small system for those gains, given as:
 
 $$
 \mathbf{A}_{\text{sys}}\,\mathbf{G} = -\mathbf{R}_0,
@@ -57,8 +62,10 @@ It does so provided the excitation makes their reference fluctuations sufficient
 ## Isentropic versus full identification {#sec-ident-isentropic-full}
 
 The identification runs in one of two modes, distinguished by whether the convected entropy wave is retained, and the choice is not cosmetic.
-In the *full* mode all three waves $(f, g, h)$ are carried and the entropy content retained, so the recovered response includes the coupling by which composition and temperature fluctuations generate sound.
-The *isentropic* mode pins the entropy and composition amplitudes to zero and recovers a purely acoustic two-port, which is the classical flame transfer matrix, and the right object when the measurement itself is acoustic.
+In the *full* mode all three waves $(f, g, h)$ are carried and the entropy content retained.
+The recovered response therefore includes the coupling by which composition and temperature fluctuations generate sound.
+Pinning the entropy and composition amplitudes to zero, the *isentropic* mode recovers a purely acoustic two-port.
+That is the classical flame transfer matrix, and the right object when the measurement itself is acoustic.
 
 Note that the isentropic mode **misses the indirect combustion noise**.
 An analysis which has set the entropy wave to zero cannot see the entropy-to-acoustic conversion that occurs when an entropy spot reaches a compact nozzle, namely the coupling $R_s$ of the [perturbation network](perturbation-network.md).
@@ -75,10 +82,12 @@ The recovery degrades gracefully rather than failing catastrophically as the con
 
 Two interpretive points deserve to be stated plainly.
 First, transfer-matrix identification can target an interior element that also carries active flame feedback.
-In the reference operator $\mathbf{A}_0$, that node's dynamic source is set acoustically silent and its perturbation acoustics are replaced by an identity transfer matrix, while the mean-flow jump is left unchanged.
+In the reference operator $\mathbf{A}_0$ that node's dynamic source is set acoustically silent.
+An identity transfer matrix replaces its perturbation acoustics, while the mean-flow jump is left unchanged.
 The recovered matrix therefore includes any active feedback folded into the element's linear two-port, not its passive acoustics alone.
 Second, a marker attached to an element declares *what* is unknown; until identification runs, that element is assembled with a passive default (an identity transfer matrix or a silent source).
-The edges $a$ and $b$ supplied to the identification routine declare *where* the measured network response is read out; they need not coincide with the marked element's own faces, and the two choices should not be conflated.
+The edges $a$ and $b$ supplied to the identification routine declare *where* the measured network response is read out.
+They need not coincide with the marked element's own faces, and the two choices should not be conflated.
 
 ## From data to the complex plane {#sec-ident-complex-plane}
 

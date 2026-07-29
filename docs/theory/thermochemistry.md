@@ -230,9 +230,9 @@ The first holds equilibrium everywhere; the second is a frozen-to-equilibrium re
 ## What is deferred {#sec-thermo-deferred}
 
 The present closure is equilibrium-based, and finite-rate chemistry is designed for but not yet built.
-The intended path is to promote the species to independent transported scalars, each with a chemical source supplied by a steady well-stirred-reactor element.
+Along the intended path, the species become independent transported scalars, each with a chemical source supplied by a steady well-stirred-reactor element.
 A Damköhler balance would then carry the frozen-to-equilibrium transition continuously, in place of the marker gate: frozen as the residence time tends to zero, equilibrium as it grows large.
-The species set is structured so that the net production rates and their derivatives can be added complex-analytically.
+Structurally the species set already admits the net production rates and their derivatives complex-analytically.
 Since the reverse rates derive from the same species Gibbs energies used for equilibrium, the finite-rate model would relax exactly to the equilibrium one in the long-residence limit.
 Until then, the marker gate is the current, equilibrium-based realization of the frozen/burnt distinction, and it is exact wherever the flame is thin compared with the network's elements.
 

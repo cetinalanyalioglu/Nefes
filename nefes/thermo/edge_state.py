@@ -185,6 +185,44 @@ def _product_blocks(tf, ti):
     return prod_coeffs, prod_Tint, prod_A, ew
 
 
+def _feed_base(ti):
+    """Where the feed blocks start: ``Nfeed``, then its coefficients, then its breakpoints.
+
+    An offset rather than the views, for the same reason as :func:`_product_base`.
+    """
+    Ne = ti[0]
+    Ns = ti[1]
+    MI = ti[2]
+    MIm1 = ti[3]
+    K = ti[5]
+    return _OFF_BLOCKS + Ns * MI * 9 + Ns * MIm1 + Ne * Ns + Ne + K * Ne
+
+
+def _product_base(ti):
+    """Where the product blocks start in the bundle: ``prod_A``, then coeffs, then Tint.
+
+    An offset rather than the views themselves, because a view handed back inside a tuple
+    becomes a Python object and this is read once per closure.  The caller builds the
+    three views from here, which is pointer arithmetic and nothing else.
+    """
+    Ne = ti[0]
+    Ns = ti[1]
+    MI = ti[2]
+    MIm1 = ti[3]
+    Nf = ti[4]
+    K = ti[5]
+    return _OFF_BLOCKS + Ns * MI * 9 + Ns * MIm1 + Ne * Ns + Ne + K * Ne + K * Nf + Nf * MI * 9 + Nf * MIm1
+
+
+def _weights_at(ti):
+    """Where the element weights sit: right after the full element matrix."""
+    Ne = ti[0]
+    Ns = ti[1]
+    MI = ti[2]
+    MIm1 = ti[3]
+    return _OFF_BLOCKS + Ns * MI * 9 + Ns * MIm1 + Ne * Ns
+
+
 def _feed_blocks(tf, ti):
     """Slice the feed subset ``(Nfeed, feed_coeffs, feed_Tint)`` from a bundle.
 
@@ -221,7 +259,18 @@ def eq_kernel_state_from_Z(tf, ti, Z_el, h, p, st):
     ng = ti[7]
     p_ref = tf[0]
     T_init = tf[1]
-    coeffs, Tint, Af, ew = _product_blocks(tf, ti)
+    # The blocks are built here rather than handed over in a tuple, which would make a
+    # Python object of each view; this runs once per closure.
+    MI = ti[2]
+    MIm1 = ti[3]
+    o_w = _weights_at(ti)
+    ew = tf[o_w : o_w + Ne]
+    o = _product_base(ti)
+    Af = kview2(tf, o, Ne, Np)
+    o += Ne * Np
+    coeffs = kview3(tf, o, Np, MI, 9)
+    o += Np * MI * 9
+    Tint = kview2(tf, o, Np, MIm1)
     b0 = kzeros(Ne, Z_el[0])
     sb = 0.0
     for i in range(Ne):
@@ -264,7 +313,18 @@ def eq_kernel_state_from_Z_warm(tf, ti, Z_el, h, p, cache, st):
     ng = ti[7]
     p_ref = tf[0]
     T_init = tf[1]
-    coeffs, Tint, Af, ew = _product_blocks(tf, ti)
+    # The blocks are built here rather than handed over in a tuple, which would make a
+    # Python object of each view; this runs once per closure.
+    MI = ti[2]
+    MIm1 = ti[3]
+    o_w = _weights_at(ti)
+    ew = tf[o_w : o_w + Ne]
+    o = _product_base(ti)
+    Af = kview2(tf, o, Ne, Np)
+    o += Ne * Np
+    coeffs = kview3(tf, o, Np, MI, 9)
+    o += Np * MI * 9
+    Tint = kview2(tf, o, Np, MIm1)
     b0 = kzeros(Ne, Z_el[0])
 
     # Default: gas products at the robust uniform guess, condensed products absent.
@@ -361,7 +421,16 @@ def eq_frozen_state(tf, ti, xi, h, p, st):
     Nf = ti[4]
     K = ti[5]
     T_init_fr = tf[2]
-    Nfeed, feed_coeffs, feed_Tint = _feed_blocks(tf, ti)
+    # Built here rather than handed over in a tuple, which would make a Python object
+    # of each view; this runs once per frozen edge.
+    MI = ti[2]
+    MIm1 = ti[3]
+    o = _feed_base(ti)
+    Nfeed = kview2(tf, o, K, Nf)
+    o += K * Nf
+    feed_coeffs = kview3(tf, o, Nf, MI, 9)
+    o += Nf * MI * 9
+    feed_Tint = kview2(tf, o, Nf, MIm1)
 
     n_feed = kzeros(Nf, xi[0])
     for f in range(Nf):
@@ -695,6 +764,9 @@ jit_kernels(
     __name__,
     (
         "_product_blocks",
+        "_product_base",
+        "_feed_base",
+        "_weights_at",
         "_feed_blocks",
         "eq_kernel_state_from_Z",
         "eq_kernel_state_from_Z_warm",

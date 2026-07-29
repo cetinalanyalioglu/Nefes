@@ -27,6 +27,10 @@ ctypedef long long i64
 # A C global cannot be read from outside the module, so anything another module imports
 # is published again at the foot of the body; ``RU`` is the only one, and its readers are
 # on the once-per-solution path where a Python float costs nothing.
+# The error a singular reduced system raises.  Held as a module constant rather than
+# reached through ``np.linalg`` at the raise, which is three lookups to name a class.
+cdef object LinAlgError
+
 cdef double TRACE
 cdef double LN_TRACE_CAP
 cdef double RU
@@ -90,7 +94,7 @@ cpdef double _cea_lambda(double[::1] nj, double ntot, double[::1] dln_nj,
                dln_T=double, admitted=bint, conv=double, lam=double, bi=double, bih=double,
                rj=double, b_cond=double, r=Py_ssize_t, acc=double, w=double, xj=double,
                jc=Py_ssize_t, s=double, aij_nj=double, drive=double, a_ic=double, seed=double)
-@cython.locals(M=double[:, ::1], Mlu=double[:, ::1], piv=i64[::1], scr=double[::1],
+@cython.locals(M=double[:, ::1], Mlu=double[:, ::1], piv=i64[::1], pivblk=double[::1], scr=double[::1],
                need=Py_ssize_t)
 cpdef void equilibrate_hp(double[:, :, ::1] coeffs, double[:, ::1] Tint, double[:, ::1] Af,
                           double[::1] b0, double h_target, double p, double p_ref,

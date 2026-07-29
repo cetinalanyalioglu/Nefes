@@ -252,7 +252,14 @@ HOT_CHAIN = {
         "eq_kernel_state_ke_warm",
         "eq_frozen_state_ke",
         "eq_marker_state_ke_warm",
+        "_attach_ke_state",
+        "_ke_solve",
         "_xi_to_Z",
+        # The offsets the closures build their bundle views from.  `_product_blocks` and
+        # `_feed_blocks`, which hand the views back in a tuple, are left to the cold
+        # callers that want them whole.
+        "_product_base",
+        "_weights_at",
     ),
     "thermo/api.c": ("thermo_state", "thermo_state_warm", "thermo_total_pressure"),
     "assembly/recover.c": ("recover_edge", "recover_all"),

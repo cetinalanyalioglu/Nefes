@@ -58,6 +58,20 @@ cdef Py_ssize_t _OFF_BLOCKS
 # --- unpacking the packed bundle --------------------------------------------------
 @cython.locals(Ne=Py_ssize_t, Ns=Py_ssize_t, MI=Py_ssize_t, MIm1=Py_ssize_t, Nf=Py_ssize_t,
                K=Py_ssize_t, Np=Py_ssize_t, o_ew=Py_ssize_t, o=Py_ssize_t)
+@cython.locals(Ne=Py_ssize_t, Ns=Py_ssize_t, MI=Py_ssize_t, MIm1=Py_ssize_t,
+               Nf=Py_ssize_t, K=Py_ssize_t)
+cpdef Py_ssize_t _product_base(i64[::1] ti) noexcept nogil
+
+@cython.locals(Ne=Py_ssize_t, Ns=Py_ssize_t, MI=Py_ssize_t, MIm1=Py_ssize_t)
+cpdef Py_ssize_t _weights_at(i64[::1] ti) noexcept nogil
+
+@cython.locals(Ne=Py_ssize_t, Ns=Py_ssize_t, MI=Py_ssize_t, MIm1=Py_ssize_t, K=Py_ssize_t)
+cpdef Py_ssize_t _feed_base(i64[::1] ti) noexcept nogil
+
+@cython.locals(Ne=Py_ssize_t, Ns=Py_ssize_t, MI=Py_ssize_t, MIm1=Py_ssize_t,
+               Nf=Py_ssize_t, K=Py_ssize_t, Np=Py_ssize_t, o=Py_ssize_t,
+               o_ew=Py_ssize_t, ew=double[::1], prod_A=double[:, ::1],
+               prod_coeffs=double[:, :, ::1], prod_Tint=double[:, ::1])
 cpdef tuple _product_blocks(double[::1] tf, i64[::1] ti)
 
 @cython.locals(Ne=Py_ssize_t, Ns=Py_ssize_t, MI=Py_ssize_t, MIm1=Py_ssize_t, Nf=Py_ssize_t,
@@ -70,12 +84,14 @@ cpdef prim_t[::1] _xi_to_Z(double[::1] tf, i64[::1] ti, prim_t[::1] xi)
 
 # --- the burnt (equilibrium) leg --------------------------------------------------
 @cython.locals(i=Py_ssize_t, j=Py_ssize_t, Ne=Py_ssize_t, Np=Py_ssize_t, ng=Py_ssize_t,
+               MI=Py_ssize_t, MIm1=Py_ssize_t, o=Py_ssize_t, o_w=Py_ssize_t,
                p_ref=double, T_init=double, b0=prim_t[:], sb=double, nj_init=double[:],
                coeffs=double[:, :, ::1], Tint=double[:, ::1], Af=double[:, ::1], ew=double[::1],
                T=prim_t, rho=prim_t, c=prim_t, ntot=prim_t, full=prim_t[::1])
 cpdef void eq_kernel_state_from_Z(double[::1] tf, i64[::1] ti, prim_t[::1] Z_el, prim_t h, prim_t p, prim_t[::1] st)
 
 @cython.locals(i=Py_ssize_t, j=Py_ssize_t, Ne=Py_ssize_t, Np=Py_ssize_t, ng=Py_ssize_t,
+               MI=Py_ssize_t, MIm1=Py_ssize_t, o=Py_ssize_t, o_w=Py_ssize_t,
                p_ref=double, T_init=double, b0=prim_t[:], sb=double, nj_init=double[:],
                T_start=double, has_cache=bint, rho=prim_t, c=prim_t, T=prim_t, ntot=prim_t,
                coeffs=double[:, :, ::1], Tint=double[:, ::1], Af=double[:, ::1], ew=double[::1],
@@ -97,6 +113,7 @@ cpdef void eq_kernel_state(double[::1] tf, i64[::1] ti, prim_t[::1] xi, prim_t h
 # The feed blocks come back in a tuple, so they arrive as Python objects unless declared,
 # and the frozen solve below is a C call that cannot take one.
 @cython.locals(f=Py_ssize_t, Nf=Py_ssize_t, K=Py_ssize_t, T_init_fr=double,
+               MI=Py_ssize_t, MIm1=Py_ssize_t, o=Py_ssize_t,
                Nfeed=double[:, ::1], feed_coeffs=double[:, :, ::1], feed_Tint=double[:, ::1],
                n_feed=prim_t[::1], k=Py_ssize_t, acc=prim_t, T=prim_t, rho=prim_t,
                c=prim_t, ntot=prim_t)

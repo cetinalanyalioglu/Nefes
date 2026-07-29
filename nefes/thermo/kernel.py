@@ -35,7 +35,7 @@ complex-transparent.
 """
 
 import cython
-import numpy as np
+from numpy.linalg import LinAlgError
 
 from nefes.thermo.constants import R_UNIVERSAL as RU  # universal gas constant [J/(mol*K)]
 
@@ -632,7 +632,7 @@ def _equil_sens(T_r, nj_r, ntot_r, M, Af, coeffs, Tint, b0_imag, h_imag, p_r, p_
     work = kview2(scr, 3 * Ns + 2 * dim, dim, dim)
     piv = kviewi(scr, 4 * Ns + 2 * dim + dim * dim, dim)
     if not lu_solve_copy(M, c, work, piv, dy):
-        raise np.linalg.LinAlgError("equilibrium sensitivity matrix is singular")
+        raise LinAlgError("equilibrium sensitivity matrix is singular")
 
     dlnp = p_imag / p_r
     out[0] = T_r * dy[Ne + 1]
@@ -1029,9 +1029,13 @@ def equilibrium_sound_speed(coeffs, Tint, Af, nj, ntot, T, p, ng, scr_in):
     if scr_in.shape[0] >= _sound_scratch_len(Ns, Ne):
         blk = kscratch(scr_in, 0, values, nj[0])
         piv = kviewi(scr_in, 2 * values, dim)
-    else:
+    else:  # no space supplied; the pivots are read as whole numbers off a real buffer
         blk = kzeros(values, nj[0])
-        piv = np.zeros(dim, dtype=np.int64)
+        # Named, not a temporary: the view below borrows this memory and does not
+        # own it, so letting the buffer go would leave the pivots pointing at freed
+        # space -- which segfaults rather than failing a test.
+        pivblk = kzeros(dim, 0.0)
+        piv = kviewi(pivblk, 0, dim)
     cpR = blk[0:Ns]
     hRT = blk[Ns : 2 * Ns]
     gRT = blk[2 * Ns : 3 * Ns]
@@ -1092,7 +1096,7 @@ def equilibrium_sound_speed(coeffs, Tint, Af, nj, ntot, T, p, ng, scr_in):
 
     # One factorization serves both right-hand sides (Msens is not needed afterwards).
     if not lu_factor(Msens, piv):
-        raise np.linalg.LinAlgError("equilibrium sound-speed sensitivity matrix is singular")
+        raise LinAlgError("equilibrium sound-speed sensitivity matrix is singular")
     xT = blk[o + 2 * dim : o + 3 * dim]
     xP = blk[o + 3 * dim : o + 4 * dim]
     lu_solve(Msens, piv, rhsT, xT)

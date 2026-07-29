@@ -29,6 +29,7 @@ __all__ = [
     "ComplexArray",
     "Composition",
     "EdgeArea",
+    "ElementRef",
     "Frequencies",
     "PipeFormulation",
     "Response",
@@ -63,6 +64,10 @@ AreaProfile = Union[Sequence[Tuple[float, float]], Callable[[float], float]]
 #: ``f(a_up, a_down)`` sizes it from the areas of the edges the composite is wired between,
 #: which is what lets a recipe be written once and used at any scale.
 EdgeArea = Union[float, Callable[[float, float], float]]
+
+#: How an element is named when asking a network about it: its node index, or its display
+#: name.  Names are unique within a network, so the two always resolve to the same element.
+ElementRef = Union[int, str]
 
 #: Which momentum closure a discretized pipe uses.
 PipeFormulation = Literal["darcy-weisbach", "momentum"]

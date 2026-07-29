@@ -2,20 +2,21 @@
 
 import warnings
 from dataclasses import dataclass
-from typing import Dict, List, Optional, Tuple
+from typing import TYPE_CHECKING, Any, Callable, Dict, List, Optional, Sequence, TextIO, Tuple, Union, cast
 
 import numpy as np
 
 from nefes.thermo.constants import R_UNIVERSAL
 
+from ..annotations import Array, ElementRef, Frequencies
 from ..assembly.recover import ES_AREA, ES_C, ES_CP, ES_HT, ES_M, ES_MDOT, ES_P, ES_PT, ES_RHO, ES_T, ES_U, ES_W
 from ..elements import catalog as cat
 from ..elements.catalog import ElementSpec
-from ..elements.composite import CompositeView, expand_composites, is_composite
+from ..elements.composite import CompositeElementSpec, CompositeView, expand_composites, is_composite
 from ..elements.ids import CHOKED_NOZZLE_OUTLET, ELEMENT_TYPE_NAMES, ISEN_AREA_CHANGE
 from ..graph.connectivity import build_connectivity
 from ..solver import solve as _solve
-from ..solver.control import initial_guess
+from ..solver.control import SolveResult, initial_guess
 from ..solver.report import print_residuals, print_states, residual_breakdown, states_table
 from ..thermo.api import EQ_KERNEL, PERFECT_GAS
 from ..thermo.configure import ThermoConfig, perfect_gas
@@ -23,6 +24,22 @@ from . import checks
 from .build import build_problem, build_problem_from_connectivity
 from .diagnostics import diagnose_junctions
 from .problem import CompiledProblem
+
+if TYPE_CHECKING:  # imported inside the methods that use them, so the arrow runs one way at import
+    import plotly.graph_objects as go
+
+    from ..elements.dynamic_source import DynamicSource
+    from ..perturbation import (
+        CutOnReport,
+        EigenmodeResult,
+        ForcedResponse,
+        NyquistResponse,
+        NyquistStabilityMap,
+        PerturbationResponse,
+        TrajectoryResult,
+    )
+    from ..perturbation.operator.boundary_bc import PerturbationBC
+    from .params import ParameterInventory
 
 # ES for "edge state"
 _EDGE_FIELDS = {
@@ -59,13 +76,13 @@ class Network:
     def __init__(
         self,
         gas: Optional[ThermoConfig] = None,
-        nodes=None,
-        edges=None,
+        nodes: Optional[Sequence[ElementSpec]] = None,
+        edges: Optional[Sequence[tuple]] = None,
         *,
-        edge_models=None,
-        require_connected=None,
-        **refs,
-    ):
+        edge_models: Optional[Sequence[Optional[int]]] = None,
+        require_connected: Optional[bool] = None,
+        **refs: float,
+    ) -> None:
         """Create a network, optionally fully specified in one shot.
 
         The three positional arguments -- ``gas``, ``nodes`` and ``edges`` -- are the whole
@@ -206,7 +223,15 @@ class Network:
         return len(self._elements) - 1
 
     def connect(
-        self, tail: int, head: int, area: float, name: str = "", *, tail_port=None, head_port=None, edge_model=None
+        self,
+        tail: int,
+        head: int,
+        area: float,
+        name: str = "",
+        *,
+        tail_port: Optional[int] = None,
+        head_port: Optional[int] = None,
+        edge_model: Optional[int] = None,
     ) -> int:
         """Add a directed edge from element `tail` to element `head`, returning its edge id.
 
@@ -229,7 +254,7 @@ class Network:
         self._invalidate()
         return idx
 
-    def edge_between(self, a, b) -> int:
+    def edge_between(self, a: ElementRef, b: ElementRef) -> int:
         """Return the id of the edge connecting elements `a` and `b`, in either orientation.
 
         A convenience for recovering an edge index after assembly (e.g. to set a dynamic source's
@@ -271,7 +296,7 @@ class Network:
             raise ValueError(f"multiple edges between elements {a} and {b}: {matches}")
         return matches[0]
 
-    def edges_of(self, element, direction: str = "both") -> List[int]:
+    def edges_of(self, element: ElementRef, direction: str = "both") -> List[int]:
         """Ids of the edges incident to an element, resolved by name or node index.
 
         The companion to :meth:`edge_between` for when only one endpoint is known: it returns
@@ -357,7 +382,7 @@ class Network:
         t, h, _a = self._edges[edge]
         return int(t), int(h)
 
-    def set_dynamic_source(self, node, source) -> int:
+    def set_dynamic_source(self, node: ElementRef, source: Optional["DynamicSource"]) -> int:
         """Attach (or replace) the dynamic-source descriptor on an *already-added* element.
 
         A named convenience over the generic :meth:`set` (``set(node, dynamic_source=...)``),
@@ -377,7 +402,7 @@ class Network:
         """
         return self.set(node, dynamic_source=source)
 
-    def set_perturbation_bc(self, node, bc) -> int:
+    def set_perturbation_bc(self, node: ElementRef, bc: Optional["PerturbationBC"]) -> int:
         """Attach (or replace) the acoustic termination on an *already-added* boundary element.
 
         A named convenience over the generic :meth:`set` (``set(node, perturbation_bc=...)``),
@@ -401,7 +426,7 @@ class Network:
 
     # -- parameter access ---------------------------------------------------------------------------------------------
 
-    def element_index(self, key) -> int:
+    def element_index(self, key: ElementRef) -> int:
         """Resolve an element reference (node index or unique display name) to its node index.
 
         Parameters
@@ -422,7 +447,7 @@ class Network:
 
         return element_index(self, key)
 
-    def element_name(self, key) -> str:
+    def element_name(self, key: ElementRef) -> str:
         """Display label of an element, the inverse of :meth:`element_index`.
 
         Turns a node index (as returned by :meth:`add`, :meth:`nodes_of`, or an ``edges_of``
@@ -458,7 +483,7 @@ class Network:
         """
         return self._node_label(self.element_index(key))
 
-    def element(self, key) -> ElementSpec:
+    def element(self, key: ElementRef) -> ElementSpec:
         """The element spec behind a node index or display name.
 
         Parameters
@@ -481,7 +506,7 @@ class Network:
         """
         return self._elements[self.element_index(key)]
 
-    def parameters(self, advanced: bool = False, layer: Optional[str] = None):
+    def parameters(self, advanced: bool = False, layer: Optional[str] = None) -> "ParameterInventory":
         """The inventory of every addressable parameter: address, value, unit, bounds.
 
         The read-only companion of :meth:`get` / :meth:`set`: one row per named element
@@ -523,7 +548,7 @@ class Network:
 
         return inventory(self, advanced=advanced, layer=layer)
 
-    def get(self, address: str):
+    def get(self, address: str) -> Any:
         """Read one parameter by its dotted address.
 
         Addresses are ``"element.param"`` / ``"edge.area"`` strings (elements and edges by
@@ -556,7 +581,7 @@ class Network:
 
         return get_param(self, address)
 
-    def set(self, element, **params) -> int:
+    def set(self, element: ElementRef, **params: Any) -> int:
         """Set named parameters on one element, in place, with fail-closed validation.
 
         Every value is validated against the element's declared schema (units, bounds,
@@ -670,7 +695,7 @@ class Network:
         """
         return self.copy().update(mapping)
 
-    def builder(self, address: str, **fixed):
+    def builder(self, address: str, **fixed: float) -> Callable[[float], "Network"]:
         """A one-parameter ``build(p)`` closure over :meth:`with_params`.
 
         The ``build`` contract the continuation drivers take
@@ -699,7 +724,7 @@ class Network:
         """
         fixed = dict(fixed)
 
-        def build(p):
+        def build(p: float) -> "Network":
             return self.with_params({address: p, **fixed})
 
         return build
@@ -756,7 +781,7 @@ class Network:
 
     # -- compile / solve ----------------------------------------------------------------------------------------------
 
-    def _resolve_edge_models(self):
+    def _resolve_edge_models(self) -> Optional[np.ndarray]:
         """Return the per-edge thermo-model array, or ``None`` if every edge uses the gas default."""
         if all(m is None for m in self._edge_models):
             return None
@@ -808,7 +833,10 @@ class Network:
             # re-derives flow-aligned ports on the rewired sub-elements and the internal edges.
             elements, edges, cmap = expand_composites(self._elements, self._edges, ports=self._ports)
             if cmap is None:
-                endpoints = [(t, int(tp), h, int(hp)) for (t, h, _a), (tp, hp) in zip(self._edges, self._ports)]
+                endpoints = [
+                    (t, int(cast(int, tp)), h, int(cast(int, hp)))
+                    for (t, h, _a), (tp, hp) in zip(self._edges, self._ports)
+                ]
                 area = np.array([a for (_t, _h, a) in self._edges], dtype=np.float64)
             else:
                 endpoints = [(t, tp, h, hp) for (t, h, _a, tp, hp) in edges]
@@ -841,7 +869,7 @@ class Network:
             require_connected=self.require_connected,
         )
 
-    def solve(self, x0=None, **kw) -> "Solution":
+    def solve(self, x0: Optional[Array] = None, **kw: Any) -> "Solution":
         """Compile and solve the steady mean flow, returning a ``Solution``.
 
         Keyword arguments
@@ -891,11 +919,11 @@ class Network:
             )
         return sol
 
-    def initial_guess(self, **kw):
+    def initial_guess(self, **kw: Any) -> Array:
         """Return the solver's initial state guess for the compiled problem."""
         return initial_guess(self.compile(), **kw)
 
-    def plot(self, **kwargs):
+    def plot(self, **kwargs: Any) -> "go.Figure":
         """Draw the network as a node/edge diagram (Plotly).
 
         A structural view by default: element indices/names and edge directions, with each edge's arrow
@@ -917,7 +945,7 @@ class Network:
 
     # -- perturbation continuation (parameter-swept stability) ---------------------------------------------------------
 
-    def eigenvalue_trajectory(self, address, params, **kwargs):
+    def eigenvalue_trajectory(self, address: str, params: Sequence[float], **kwargs: Any) -> "TrajectoryResult":
         """Track the eigenmode spectrum as one parameter is swept.
 
         A bound form of :func:`nefes.perturbation.eigenvalue_trajectory`: it builds each swept
@@ -948,7 +976,9 @@ class Network:
         kwargs.setdefault("param_name", address)
         return eigenvalue_trajectory(self.builder(address), params, **kwargs)
 
-    def nyquist_stability_map(self, address, params, freqs, **kwargs):
+    def nyquist_stability_map(
+        self, address: str, params: Sequence[float], freqs: Frequencies, **kwargs: Any
+    ) -> "NyquistStabilityMap":
         """Unstable-mode count across a parameter sweep, on the real-frequency axis.
 
         A bound form of :func:`nefes.perturbation.nyquist_stability_map`: it builds each swept
@@ -981,7 +1011,7 @@ class Network:
         kwargs.setdefault("param_name", address)
         return nyquist_stability_map(self.builder(address), params, freqs, **kwargs)
 
-    def to_yaml(self, path: str, **kwargs) -> None:
+    def to_yaml(self, path: str, **kwargs: Any) -> None:
         """Write this network as a UI-readable YAML case (no result data).
 
         The inverse of :meth:`from_yaml`.  Thin wrapper over :func:`nefes.io.save_case`; see it for
@@ -999,7 +1029,7 @@ class Network:
 
         save_case(self, path, **kwargs)
 
-    def save(self, path: str, **kwargs) -> None:
+    def save(self, path: str, **kwargs: Any) -> None:
         """Alias for :meth:`to_yaml` (kept for intuitive usage)."""
         self.to_yaml(path, **kwargs)
 
@@ -1046,15 +1076,15 @@ class Network:
             return text
         return f"model #{g.model_id}"
 
-    def _refs(self):
+    def _refs(self) -> Tuple[float, float, Optional[float], bool]:
         """``(p_ref, T_ref, mdot_seed_or_None, mdot_is_explicit)`` for the repr headers."""
         try:
             # The auto-derive medians the edge areas; an edge-less network yields a quiet NaN
             # (suppress numpy's "mean of empty slice" warning -- we report it as "n/a" below).
             with np.errstate(invalid="ignore"), warnings.catch_warnings():
                 warnings.simplefilter("ignore", RuntimeWarning)
-                m = float(self._seed_mdot())
-            if not np.isfinite(m):
+                m: Optional[float] = float(self._seed_mdot())
+            if m is None or not np.isfinite(m):
                 m = None
         except Exception:
             m = None
@@ -1067,11 +1097,12 @@ class Network:
         return f"#{i}"
 
     @staticmethod
-    def _type_name(el: ElementSpec) -> str:
+    def _type_name(el: Union[ElementSpec, CompositeElementSpec]) -> str:
         """Human-readable residual-type name for an element (or the kind for a composite)."""
         if is_composite(el):
-            return el.kind or "composite"
-        return ELEMENT_TYPE_NAMES.get(el.residual_id, f"residual#{el.residual_id}")
+            return cast(CompositeElementSpec, el).kind or "composite"
+        rid = cast(ElementSpec, el).residual_id
+        return ELEMENT_TYPE_NAMES.get(rid, f"residual#{rid}")
 
     def __repr__(self) -> str:
         """Compact text summary: size, thermo model, references, and the element / edge listings.
@@ -1102,17 +1133,17 @@ class Network:
                 )
                 for i, el in enumerate(self._elements[:_REPR_MAX_ROWS])
             ]
-            lines += _text_table(("#", "name", "type"), rows, ("r", "l", "l"), indent=2)
+            lines += _text_table(("#", "name", "type"), list(rows), ("r", "l", "l"), indent=2)
             if n_el > _REPR_MAX_ROWS:
                 lines.append(f"    ... ({n_el - _REPR_MAX_ROWS} more)")
 
         if n_ed:
             lines.append("")
-            rows = [
+            edge_rows = [
                 (str(i), f"{self._node_label(t)} -> {self._node_label(h)}", f"{a:.4g}", self._edge_names[i])
                 for i, (t, h, a) in enumerate(self._edges[:_REPR_MAX_ROWS])
             ]
-            lines += _text_table(("#", "connection", "area [m^2]", "name"), rows, ("r", "l", "r", "l"), indent=2)
+            lines += _text_table(("#", "connection", "area [m^2]", "name"), edge_rows, ("r", "l", "r", "l"), indent=2)
             if n_ed > _REPR_MAX_ROWS:
                 lines.append(f"    ... ({n_ed - _REPR_MAX_ROWS} more)")
 
@@ -1181,13 +1212,15 @@ class Network:
         return header + tables
 
 
-def _text_table(headers, rows, align, indent=0):
+def _text_table(
+    headers: Sequence[str], rows: Sequence[Sequence[object]], align: Sequence[str], indent: int = 0
+) -> List[str]:
     """Render an aligned fixed-width text table as a list of lines (no trailing newline)."""
-    cols = list(zip(*([headers] + rows))) if rows else [(h,) for h in headers]
+    cols = list(zip(*([list(headers)] + [list(r) for r in rows]))) if rows else [(h,) for h in headers]
     widths = [max(len(str(c)) for c in col) for col in cols]
     pad = " " * indent
 
-    def fmt(cells):
+    def fmt(cells: Sequence[object]) -> str:
         out = []
         for cell, w, a in zip(cells, widths, align):
             out.append(str(cell).rjust(w) if a == "r" else str(cell).ljust(w))
@@ -1196,12 +1229,12 @@ def _text_table(headers, rows, align, indent=0):
     return [fmt(headers)] + [fmt(r) for r in rows]
 
 
-def _caption(text):
+def _caption(text: str) -> str:
     """Small bold caption above a repr table (labels the side-by-side element/edge columns)."""
     return f"<div style='font-family:sans-serif;font-size:0.85em;font-weight:bold;margin-bottom:2px'>{text}</div>"
 
 
-def _html_table(headers, rows, align):
+def _html_table(headers: Sequence[str], rows: Sequence[Sequence[object]], align: Sequence[str]) -> str:
     """Render an HTML table (eigenmode-repr styling) from header and row cell lists."""
     th = "padding:2px 8px;border-bottom:1px solid #ccc"
     head = "<tr>" + "".join(f"<th style='text-align:{a};{th}'>{h}</th>" for h, a in zip(headers, align)) + "</tr>"
@@ -1245,10 +1278,10 @@ class Solution:
 
     network: Network
     problem: CompiledProblem
-    result: object  # SolveResult
+    result: SolveResult
 
     @classmethod
-    def from_yaml(cls, path: str, method: str = "warm", dataset: str = "Mean flow", **solve_kw) -> "Solution":
+    def from_yaml(cls, path: str, method: str = "warm", dataset: str = "Mean flow", **solve_kw: Any) -> "Solution":
         """Restore a solution embedded in a saved UI/YAML case, skipping a cold re-solve.
 
         The inverse of :meth:`to_yaml`.  Reads the network and rebuilds the solver state from the
@@ -1366,7 +1399,7 @@ class Solution:
         keep = [e for e in range(self.problem.n_edges) if e not in cm.internal_edges]
         return est[:, keep]
 
-    def composite(self, key) -> "CompositeView":
+    def composite(self, key: ElementRef) -> "CompositeView":
         """Read the hidden interior of a solved composite element.
 
         A composite (e.g. an orifice or a tapered nozzle) is added as one element but expands into
@@ -1418,7 +1451,7 @@ class Solution:
             return []
         return [self.composite(n) for n in sorted(cm.composite_name)]
 
-    def cuton_report(self, section: str = "circular", aspect: float = 1.0):
+    def cuton_report(self, section: str = "circular", aspect: float = 1.0) -> "CutOnReport":
         """Per-duct higher-order-mode cut-on frequencies and the plane-wave ceiling.
 
         The Nefes acoustic layer is plane-wave (1-D); it is valid only below the first
@@ -1446,7 +1479,7 @@ class Solution:
             self.problem, self.result.x, section=section, aspect=aspect, names=self.network._edge_names
         )
 
-    def plot(self, color_by=None, width_by=None, **kwargs):
+    def plot(self, color_by: Optional[str] = None, width_by: Optional[str] = None, **kwargs: Any) -> "go.Figure":
         """Draw this solved network as a node/edge diagram with the solved state on the edges (Plotly).
 
         The same diagram as :meth:`Network.plot`, with this solution attached: the edge hover carries
@@ -1474,7 +1507,9 @@ class Solution:
 
         return plot_network_topology(self.network, solution=self, color_by=color_by, width_by=width_by, **kwargs)
 
-    def print_states(self, edges=None, precision: int = 5, file=None) -> None:
+    def print_states(
+        self, edges: Optional[Sequence[int]] = None, precision: int = 5, file: Optional[TextIO] = None
+    ) -> None:
         """Print the per-edge mean-flow state table to the screen.
 
         Thin wrapper over :func:`nefes.solver.report.print_states`; see it for the column layout.
@@ -1508,7 +1543,9 @@ class Solution:
         labels, _R, R_hat = residual_breakdown(self.problem, self.result.x)
         return {label: float(v) for label, v in zip(labels, R_hat)}
 
-    def print_residuals(self, sort: bool = True, top=None, precision: int = 4, file=None) -> None:
+    def print_residuals(
+        self, sort: bool = True, top: Optional[int] = None, precision: int = 4, file: Optional[TextIO] = None
+    ) -> None:
         """Print the residual broken down equation-by-equation.
 
         Thin wrapper over :func:`nefes.solver.report.print_residuals`; see it for the column layout.
@@ -1615,7 +1652,7 @@ class Solution:
         pt, c, W, T, M = (self.field(k) for k in ("p_t", "c", "W", "T", "M"))
         mdot, area = self.field("mdot"), self.field("area")
 
-        def _bisect(f, lo, hi, n=80):
+        def _bisect(f: Callable[[float], float], lo: float, hi: float, n: int = 80) -> float:
             flo = f(lo)
             for _ in range(n):
                 mid = 0.5 * (lo + hi)
@@ -1644,10 +1681,10 @@ class Solution:
             g = float(c[e_s]) ** 2 * float(W[e_s]) / (R_UNIVERSAL * float(T[e_s]))
             ar = float(area[e_l] / area[e_s])
 
-            def _area_ratio(Ma):
+            def _area_ratio(Ma: float) -> float:
                 return (1.0 / Ma) * ((2.0 + (g - 1.0) * Ma * Ma) / (g + 1.0)) ** ((g + 1.0) / (2.0 * (g - 1.0)))
 
-            def _pt_shock(Ma):
+            def _pt_shock(Ma: float) -> float:
                 a = ((g + 1.0) * Ma * Ma / (2.0 + (g - 1.0) * Ma * Ma)) ** (g / (g - 1.0))
                 b = ((g + 1.0) / (2.0 * g * Ma * Ma - (g - 1.0))) ** (1.0 / (g - 1.0))
                 return a * b
@@ -1737,7 +1774,7 @@ class Solution:
         mr = int(getattr(self.problem, "marker_row", -1))
         return 0.0 if mr < 0 else float(self.result.x[mr, e])
 
-    def _chemistry_caches(self):
+    def _chemistry_caches(self) -> tuple:
         """Lazily build and cache the per-edge product moles and per-stream mass fractions."""
         if getattr(self, "_chem_cache", None) is None:
             from ..chem.chemistry import product_moles, stream_mass_fractions
@@ -1823,7 +1860,7 @@ class Solution:
 
     # -- perturbation / acoustics (linear analyses on this converged mean flow) ----------------------------------------
 
-    def eigenmodes(self, freq_band=None, **kwargs):
+    def eigenmodes(self, freq_band: Optional[Tuple[float, float]] = None, **kwargs: Any) -> "EigenmodeResult":
         """Free-oscillation eigenmodes of the perturbation network on this mean flow.
 
         A bound form of :func:`nefes.perturbation.eigenmodes` that supplies this solution's
@@ -1852,7 +1889,7 @@ class Solution:
         res._solution = self  # let EigenmodeResult.sensitivities() reach the network
         return res
 
-    def forced_response(self, freqs, **kwargs):
+    def forced_response(self, freqs: Frequencies, **kwargs: Any) -> "ForcedResponse":
         """Perturbation field under each terminal's declared boundary condition, on this mean flow.
 
         A bound form of :func:`nefes.perturbation.forced_response`: the forcing is whatever the
@@ -1877,7 +1914,7 @@ class Solution:
 
         return forced_response(self.problem, self.x, freqs, **kwargs)
 
-    def perturbation_response(self, freqs, forcing=None, **kwargs):
+    def perturbation_response(self, freqs: Frequencies, forcing: Any = None, **kwargs: Any) -> "PerturbationResponse":
         """Transfer / scattering response by driving each terminal wave, on this mean flow.
 
         A bound form of :func:`nefes.perturbation.perturbation_response`; the matrices it yields
@@ -1904,7 +1941,7 @@ class Solution:
 
         return perturbation_response(self.problem, self.x, freqs, forcing, **kwargs)
 
-    def nyquist_stability(self, freqs, **kwargs):
+    def nyquist_stability(self, freqs: Frequencies, **kwargs: Any) -> "NyquistResponse":
         """Unstable-mode count from the real-frequency Nyquist sweep, on this mean flow.
 
         A bound form of :func:`nefes.perturbation.nyquist_stability`; the network must carry at
@@ -1929,7 +1966,7 @@ class Solution:
 
         return nyquist_stability(self.problem, self.x, freqs, **kwargs)
 
-    def to_yaml(self, path: str, dataset: str = "Mean flow", **kwargs) -> None:
+    def to_yaml(self, path: str, dataset: str = "Mean flow", **kwargs: Any) -> None:
         """Write the network and this solution's results to a UI-readable YAML case.
 
         Embeds the mean-flow fields (and any transported chemistry) as a named dataset the UI can
@@ -1953,6 +1990,6 @@ class Solution:
 
         save_solution(self.network, self, path, dataset=dataset, **kwargs)
 
-    def save(self, path: str, dataset: str = "Mean flow", **kwargs) -> None:
+    def save(self, path: str, dataset: str = "Mean flow", **kwargs: Any) -> None:
         """Alias for :meth:`to_yaml` (kept for intuitive usage)."""
         self.to_yaml(path, dataset=dataset, **kwargs)

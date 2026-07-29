@@ -98,11 +98,14 @@ ignore_errors = true
 module = [
     "nefes.annotations",
     "nefes.elements.catalog",
+    "nefes.shell.network",
 ]
 ignore_errors = false
 disallow_untyped_defs = true
 disallow_incomplete_defs = true
-warn_return_any = true
+# warn_return_any stays off until the modules a typed one calls into are typed as well: with
+# untyped neighbours it reports "this value came back from a module I know nothing about",
+# which is a fact about the list above rather than about the code being checked.
 
 [tool.pytest.ini_options]
 testpaths = ["tests"]

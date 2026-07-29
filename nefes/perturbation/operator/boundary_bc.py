@@ -73,10 +73,11 @@ assembly time, so no complex-step differentiation flows through it.
 import cmath
 import math
 from dataclasses import dataclass, replace
-from typing import Optional
+from typing import Dict, Optional, Sequence, Tuple
 
 import numpy as np
 
+from ...annotations import Coefficient
 from ...elements.parameters import ParamDescriptor
 
 KINDS = (
@@ -99,7 +100,7 @@ DRIVABLE_FAMILIES = ("acoustic", "entropy")
 _F, _G, _H = 0, 1, 2
 
 
-def _eval(value, freq):
+def _eval(value: Coefficient, freq: complex) -> complex:
     """Evaluate a coefficient at frequency ``freq`` (Hz).
 
     ``value`` is a complex constant, a callable ``freq -> complex``, or a frequency
@@ -136,7 +137,7 @@ def _eval(value, freq):
     return complex(value)
 
 
-def _gamma_minus_one(rho, c, p):
+def _gamma_minus_one(rho: float, c: float, p: Optional[float]) -> float:
     """Effective ``gamma - 1`` for the Marble--Candel coefficients, from the mean state.
 
     The local isentropic exponent ``gamma = rho c^2 / p`` is exact for a perfect gas and is
@@ -196,16 +197,16 @@ class PerturbationBC:
     """
 
     kind: str = "inherit"
-    R: object = None
-    Z: object = None
+    R: Coefficient = None
+    Z: Coefficient = None
     specific: bool = False
-    entropy_in: object = None
-    entropy_coupling: object = None
-    acoustic_to_entropy: object = None
-    driven: tuple = ()
-    amplitudes: object = None
+    entropy_in: Coefficient = None
+    entropy_coupling: Coefficient = None
+    acoustic_to_entropy: Coefficient = None
+    driven: Tuple[str, ...] = ()
+    amplitudes: Optional[Dict[str, Coefficient]] = None
 
-    def __post_init__(self):
+    def __post_init__(self) -> None:
         if self.kind not in KINDS:
             raise ValueError(f"unknown perturbation BC kind {self.kind!r}; choose from {KINDS}")
         self.driven = tuple(self.driven) if self.driven else ()
@@ -233,7 +234,7 @@ class PerturbationBC:
     _MAG_Z = ParamDescriptor("magnitude", lo=0.0, doc="impedance magnitude |Z|")
     _PHASE_Z = ParamDescriptor("phase", unit="rad", doc="impedance phase arg(Z)")
 
-    def _constant(self):
+    def _constant(self) -> Optional[Tuple[str, complex]]:
         """``(attr, value)`` when the closure is a plain constant coefficient, else ``None``."""
         if self.kind == "reflection" and isinstance(self.R, (int, float, complex)):
             return "R", complex(self.R)
@@ -241,7 +242,7 @@ class PerturbationBC:
             return "Z", complex(self.Z)
         return None
 
-    def param_descriptors(self):
+    def param_descriptors(self) -> Tuple[ParamDescriptor, ...]:
         """Magnitude/phase of a constant reflection or impedance closure (empty otherwise)."""
         c = self._constant()
         if c is None:
@@ -259,7 +260,7 @@ class PerturbationBC:
             return cmath.phase(c[1])
         raise KeyError(f"unknown perturbation BC parameter {name!r}; it has: ['magnitude', 'phase']")
 
-    def with_value(self, name: str, value):
+    def with_value(self, name: str, value: float) -> "PerturbationBC":
         """A copy with the constant coefficient's magnitude or phase set."""
         c = self._constant()
         if c is None:
@@ -270,11 +271,15 @@ class PerturbationBC:
             raise KeyError(f"unknown perturbation BC parameter {name!r}; it has: {sorted(descs)}")
         v = descs[name].validate(value, where="PerturbationBC")
         new = v * cmath.exp(1j * cmath.phase(z)) if name == "magnitude" else abs(z) * cmath.exp(1j * v)
-        return replace(self, **{attr: new})
+        # _constant names one of the two coefficient fields, and only those two, so the copy
+        # is written out rather than assembled from a keyword whose name is a runtime value.
+        return replace(self, R=new) if attr == "R" else replace(self, Z=new)
 
     # -- evaluation on the frozen mean state --------------------------------
 
-    def reflection_coefficient(self, freq, rho, c, M, p=None) -> Optional[complex]:
+    def reflection_coefficient(
+        self, freq: complex, rho: float, c: float, M: float, p: Optional[float] = None
+    ) -> Optional[complex]:
         """Acoustic reflection coefficient ``R`` at ``freq`` (Hz) and the terminal mean state.
 
         Returns ``None`` for ``inherit`` (signalling "do not stamp this terminal").  ``M`` is
@@ -309,7 +314,9 @@ class PerturbationBC:
             return complex((1.0 + M) / (1.0 - M))
         raise ValueError(f"unhandled perturbation BC kind {k!r}")  # pragma: no cover
 
-    def entropy_coupling_coefficient(self, freq, rho, c, M, p=None) -> complex:
+    def entropy_coupling_coefficient(
+        self, freq: complex, rho: float, c: float, M: float, p: Optional[float] = None
+    ) -> complex:
         """Off-diagonal ``R_s``: arriving entropy -> reflected acoustic at an outlet.
 
         Zero unless ``choked_nozzle`` (``R_s = (c/rho) M/(2+(gamma-1)M)``) or an explicit
@@ -325,13 +332,23 @@ class PerturbationBC:
             return _eval(self.entropy_coupling, freq)
         return 0.0 + 0.0j
 
-    def acoustic_to_entropy_coefficient(self, freq) -> complex:
+    def acoustic_to_entropy_coefficient(self, freq: complex) -> complex:
         """Off-diagonal: arriving acoustic -> specified entropy at an inlet (0 unless set)."""
         if self.acoustic_to_entropy is not None:
             return _eval(self.acoustic_to_entropy, freq)
         return 0.0 + 0.0j
 
-    def closure(self, freq, rho, c, u, M, specify, arriving, p=None):
+    def closure(
+        self,
+        freq: complex,
+        rho: float,
+        c: float,
+        u: float,
+        M: float,
+        specify: Sequence[int],
+        arriving: Sequence[int],
+        p: Optional[float] = None,
+    ) -> Tuple[np.ndarray, np.ndarray]:
         """Matrix closure ``(A, b)`` for one terminal at ``freq`` (Hz) and the mean state.
 
         The closure is the linear law ``w[specify] = A @ w[arriving] + b``: the waves the
@@ -389,7 +406,7 @@ class PerturbationBC:
             A[spos[_H], apos[ac_arr]] = self.acoustic_to_entropy_coefficient(freq)
         return A, b
 
-    def _drive_amplitude(self, family, freq) -> complex:
+    def _drive_amplitude(self, family: str, freq: complex) -> complex:
         """Forcing amplitude of a ``driven`` ``family`` at ``freq`` (Hz); 0 if not driven.
 
         A family marked in ``driven`` but absent from ``amplitudes`` drives a **unit** wave.
@@ -401,11 +418,11 @@ class PerturbationBC:
             return _eval(amps[family], freq)
         return 1.0 + 0.0j
 
-    def forcing(self, freq) -> complex:
+    def forcing(self, freq: complex) -> complex:
         """Acoustic-row forcing ``b`` at ``freq`` (Hz): the driven acoustic wave (0 if none)."""
         return self._drive_amplitude("acoustic", freq)
 
-    def entropy_forcing(self, freq) -> complex:
+    def entropy_forcing(self, freq: complex) -> complex:
         """Entropy-row forcing at ``freq`` (Hz): the seated ``entropy_in`` plus any driven entropy wave."""
         b = _eval(self.entropy_in, freq) if self.entropy_in is not None else 0.0 + 0.0j
         return b + self._drive_amplitude("entropy", freq)
@@ -423,27 +440,54 @@ class PerturbationBC:
         return cls("inherit")
 
     @classmethod
-    def hard_wall(cls, entropy_in=None, driven=(), amplitudes=None) -> "PerturbationBC":
+    def hard_wall(
+        cls,
+        entropy_in: Coefficient = None,
+        driven: Tuple[str, ...] = (),
+        amplitudes: Optional[Dict[str, Coefficient]] = None,
+    ) -> "PerturbationBC":
         """Rigid wall, ``u' = 0`` (``R = +1``)."""
         return cls("hard_wall", entropy_in=entropy_in, driven=driven, amplitudes=amplitudes)
 
     @classmethod
-    def open_end(cls, entropy_in=None, driven=(), amplitudes=None) -> "PerturbationBC":
+    def open_end(
+        cls,
+        entropy_in: Coefficient = None,
+        driven: Tuple[str, ...] = (),
+        amplitudes: Optional[Dict[str, Coefficient]] = None,
+    ) -> "PerturbationBC":
         """Ideal pressure-release open end, ``p' = 0`` (``R = -1``)."""
         return cls("open_end", entropy_in=entropy_in, driven=driven, amplitudes=amplitudes)
 
     @classmethod
-    def mean_flow_open_end(cls, entropy_in=None, driven=(), amplitudes=None) -> "PerturbationBC":
+    def mean_flow_open_end(
+        cls,
+        entropy_in: Coefficient = None,
+        driven: Tuple[str, ...] = (),
+        amplitudes: Optional[Dict[str, Coefficient]] = None,
+    ) -> "PerturbationBC":
         """Convective open end, ``R = -(1 - M)/(1 + M)`` (``-1`` at ``M=0``)."""
         return cls("mean_flow_open_end", entropy_in=entropy_in, driven=driven, amplitudes=amplitudes)
 
     @classmethod
-    def anechoic(cls, entropy_in=None, driven=(), amplitudes=None) -> "PerturbationBC":
+    def anechoic(
+        cls,
+        entropy_in: Coefficient = None,
+        driven: Tuple[str, ...] = (),
+        amplitudes: Optional[Dict[str, Coefficient]] = None,
+    ) -> "PerturbationBC":
         """Reflection-free termination (``R = 0``)."""
         return cls("anechoic", entropy_in=entropy_in, driven=driven, amplitudes=amplitudes)
 
     @classmethod
-    def reflection(cls, R, entropy_coupling=None, entropy_in=None, driven=(), amplitudes=None) -> "PerturbationBC":
+    def reflection(
+        cls,
+        R: Coefficient,
+        entropy_coupling: Coefficient = None,
+        entropy_in: Coefficient = None,
+        driven: Tuple[str, ...] = (),
+        amplitudes: Optional[Dict[str, Coefficient]] = None,
+    ) -> "PerturbationBC":
         """Prescribed reflection coefficient ``R`` (constant, table, or callable).
 
         ``entropy_coupling`` optionally adds the off-diagonal ``R_s`` (arriving entropy ->
@@ -459,7 +503,12 @@ class PerturbationBC:
         )
 
     @classmethod
-    def choked_nozzle(cls, entropy_in=None, driven=(), amplitudes=None) -> "PerturbationBC":
+    def choked_nozzle(
+        cls,
+        entropy_in: Coefficient = None,
+        driven: Tuple[str, ...] = (),
+        amplitudes: Optional[Dict[str, Coefficient]] = None,
+    ) -> "PerturbationBC":
         """Compact (low-frequency) choked-nozzle outlet -- Marble--Candel.
 
         Enforces ``delta_M = 0`` at the nozzle inlet (the duct outlet edge), so the
@@ -475,12 +524,22 @@ class PerturbationBC:
         return cls("choked_nozzle", entropy_in=entropy_in, driven=driven, amplitudes=amplitudes)
 
     @classmethod
-    def compact_nozzle(cls, entropy_in=None, driven=(), amplitudes=None) -> "PerturbationBC":
+    def compact_nozzle(
+        cls,
+        entropy_in: Coefficient = None,
+        driven: Tuple[str, ...] = (),
+        amplitudes: Optional[Dict[str, Coefficient]] = None,
+    ) -> "PerturbationBC":
         """Alias of :meth:`choked_nozzle`."""
         return cls.choked_nozzle(entropy_in=entropy_in, driven=driven, amplitudes=amplitudes)
 
     @classmethod
-    def constant_mass_flow(cls, entropy_in=None, driven=(), amplitudes=None) -> "PerturbationBC":
+    def constant_mass_flow(
+        cls,
+        entropy_in: Coefficient = None,
+        driven: Tuple[str, ...] = (),
+        amplitudes: Optional[Dict[str, Coefficient]] = None,
+    ) -> "PerturbationBC":
         """Constant-mass-flow outlet termination -- pins ``mdot' = 0`` acoustically.
 
         The linearization of a fixed-mass-flow boundary: the unsteady mass flux vanishes,
@@ -499,13 +558,26 @@ class PerturbationBC:
         return cls("constant_mass_flow", entropy_in=entropy_in, driven=driven, amplitudes=amplitudes)
 
     @classmethod
-    def impedance(cls, Z, specific=False, entropy_in=None, driven=(), amplitudes=None) -> "PerturbationBC":
+    def impedance(
+        cls,
+        Z: Coefficient,
+        specific: bool = False,
+        entropy_in: Coefficient = None,
+        driven: Tuple[str, ...] = (),
+        amplitudes: Optional[Dict[str, Coefficient]] = None,
+    ) -> "PerturbationBC":
         """Acoustic impedance ``Z`` (absolute Pa.s/m, or specific if ``specific``)."""
         return cls("impedance", Z=Z, specific=specific, entropy_in=entropy_in, driven=driven, amplitudes=amplitudes)
 
     @classmethod
     def impedance_polar(
-        cls, magnitude, phase_deg=0.0, specific=True, entropy_in=None, driven=(), amplitudes=None
+        cls,
+        magnitude: float,
+        phase_deg: float = 0.0,
+        specific: bool = True,
+        entropy_in: Coefficient = None,
+        driven: Tuple[str, ...] = (),
+        amplitudes: Optional[Dict[str, Coefficient]] = None,
     ) -> "PerturbationBC":
         """Impedance from a magnitude and phase (degrees); specific (``Z/rho c``) by default.
 

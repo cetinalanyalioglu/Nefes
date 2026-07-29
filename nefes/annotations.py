@@ -26,11 +26,13 @@ __all__ = [
     "ArrayLike",
     "AreaProfile",
     "Basis",
+    "Coefficient",
     "ComplexArray",
     "Composition",
     "EdgeArea",
     "ElementRef",
     "Frequencies",
+    "FrequencyTable",
     "PipeFormulation",
     "Quantity",
     "Response",
@@ -82,3 +84,13 @@ PipeFormulation = Literal["darcy-weisbach", "momentum"]
 #: A frequency response: a constant, or a function of angular frequency continued off the
 #: real axis (an eigenvalue search evaluates it at complex ``omega``).
 Response = Union[complex, Callable[[complex], complex]]
+
+#: A measured response: matching arrays of frequency in Hz and value.  Read by interpolation
+#: along the real axis, so it does not continue off it and an eigenvalue search cannot use it
+#: -- fit it first (``fit_impulse_response`` for a termination whose reflection dies out,
+#: ``rational_fit`` for a resonant one).
+FrequencyTable = Tuple[ArrayLike, ArrayLike]
+
+#: What a boundary coefficient may be given as: a constant, a function of frequency, or a
+#: measured table.  ``None`` is the coefficient being absent, which reads as zero.
+Coefficient = Union[complex, Callable[[complex], complex], FrequencyTable, None]

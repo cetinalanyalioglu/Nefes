@@ -567,7 +567,9 @@ sol.nyquist_stability(freqs, convected="entropy")  # same knob on the real-frequ
 ```
 
 Always check `modes.certified`: `True` means the number found matched the argument-principle count (a completeness guarantee); `False` means the count could not be confirmed and the solver **warns why** — it never silently returns a partial spectrum.
-The common uncertified cases are a mode sitting on the search-region boundary (shift/widen `freq_band` or `growth_band`) and near-degenerate (repeated) modes.
+The common uncertified cases are a mode sitting on the search-region boundary (shift/widen `freq_band` or `growth_band`) and near-degenerate modes.
+An *exactly* degenerate eigenvalue — the azimuthal pair of a rotationally symmetric ring, say — is resolved and reported as two entries at the same frequency, so it neither collapses to one mode nor blocks the certificate.
+Within such a pair the individual mode shapes are an arbitrary basis of the eigenspace; read the pair together.
 One genuine limit: at **very low mean-flow Mach** the entropy characteristic ill-conditions the operator, so a choked or near-quiescent mean flow may yield an uncertified or empty result with a warning.
 There the acoustic modes are still well-defined — recover them with `sol.eigenmodes(..., isentropic=True)` (drops the entropy wave, whose coupling is negligible at low Mach), or read the resonances off `sol.forced_response(freqs)` peaks.
 

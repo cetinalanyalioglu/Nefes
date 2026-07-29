@@ -132,6 +132,12 @@ _REFINE_MAXIT = 12
 # 1e-12 and an arbitrary point near 1e-7, so this sits between them with decades to spare.
 _RESIDUAL_TOL = 1e-9
 
+# Smallest subspace-angle sine (:func:`_dedup`) at which a candidate sharing an already-kept
+# eigenvalue still counts as an independent eigenvector rather than a numerical repeat.  A repeat
+# projects into the kept span at its own residual level, orders of magnitude below this, whereas
+# the second member of a degenerate pair is generically near-orthogonal to the first.
+_SPAN_TOL = 1e-3
+
 # Sinkhorn-style sweeps used to equilibrate the operator's rows and columns to unit max-norm.
 # The scaling is set by each row's physical units, so it converges in a handful of sweeps.
 _EQUIL_SWEEPS = 20
@@ -507,14 +513,61 @@ def _refine(A_of, residual, omega, x, *, rtol=_REFINE_RTOL, maxit=_REFINE_MAXIT)
     return w, x, r
 
 
-def _dedup(omegas, modes, residuals, rtol=1e-4):
-    """Merge eigenvalues that coincide to ``rtol`` (Beyn can return repeats), keeping the best residual."""
+def _dedup(omegas, modes, residuals, rtol=1e-4, span_tol=_SPAN_TOL):
+    """Drop repeated eigenpairs, keeping the independent members of a degenerate eigenvalue.
+
+    Beyn returns the same eigenvalue more than once -- from overlapping sub-contours, or from
+    two probe columns converging on one mode -- and those repeats must go.  A *degenerate*
+    eigenvalue is different: a rotationally symmetric network (a ring of cans, an annulus)
+    carries genuinely double eigenvalues whose eigenspace is two-dimensional, and both members
+    are real modes that the argument-principle count includes.  Coincidence in ``omega`` alone
+    therefore cannot decide, so a candidate that lands on a kept eigenvalue is measured against
+    the eigenvectors already kept there: it survives when it carries a direction they do not.
+
+    The test is the sine of the angle between the candidate and the span of its coincident
+    partners, computed from the orthogonal complement of a QR basis.  A numerical repeat
+    projects into that span to the level of its own residual, whereas the second member of a
+    degenerate pair is a distinct direction of the eigenspace and generically near-orthogonal
+    to the first.
+
+    Parameters
+    ----------
+    omegas : sequence of complex
+        Candidate eigenvalues, already polished and residual-filtered.
+    modes : sequence of ndarray
+        The matching eigenvectors, one per candidate.
+    residuals : sequence of float
+        Their residuals on the equilibrated operator; the smallest is preferred when a repeat
+        is discarded.
+    rtol : float, optional
+        Relative separation below which two eigenvalues count as coincident.
+    span_tol : float, optional
+        Smallest sine of the subspace angle that still counts as an independent direction.
+
+    Returns
+    -------
+    list of int
+        Indices of the kept candidates, ordered by ``Re(omega)``.
+
+    Notes
+    -----
+    Within a degenerate eigenspace the individual eigenvectors are not unique: any basis of the
+    space is as valid, and the pair returned is whichever one the probe happened to reveal.
+    Read such a pair as the eigenspace it spans, not as two distinguishable mode shapes.
+    """
     order = sorted(range(len(omegas)), key=lambda i: residuals[i])
     kept = []
     for i in order:
         w = omegas[i]
         scale = max(abs(w), 1.0)
-        if all(abs(w - omegas[j]) > rtol * scale for j in kept):
+        coincident = [j for j in kept if abs(w - omegas[j]) <= rtol * scale]
+        if not coincident:
+            kept.append(i)
+            continue
+        basis = np.linalg.qr(np.column_stack([modes[j] for j in coincident]))[0]
+        v = modes[i] / np.linalg.norm(modes[i])
+        # sine of the angle between the candidate and the span already kept at this eigenvalue
+        if np.linalg.norm(v - basis @ (basis.conj().T @ v)) > span_tol:
             kept.append(i)
     kept.sort(key=lambda i: omegas[i].real)
     return kept

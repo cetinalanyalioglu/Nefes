@@ -458,10 +458,11 @@ def test_warm_restart_is_cheaper():
     assert warm.iterations < cold.iterations
 
 
-CASE_YAML = os.path.join(os.path.dirname(__file__), "..", "examples", "converging_nozzle.yaml")
+# The case ships with the repository, so it is required rather than guarded: a guard here
+# would turn a case that has moved or gone missing into two tests that quietly stop running.
+CASE_YAML = os.path.join(os.path.dirname(__file__), "..", "examples", "getting-started", "converging_nozzle.yaml")
 
 
-@pytest.mark.skipif(not os.path.exists(CASE_YAML), reason="example case not present")
 def test_load_case_solves():
     net = load_case(CASE_YAML)
     sol = net.solve()
@@ -473,7 +474,6 @@ def test_load_case_solves():
     assert 0.0 < throat["M"] < 1.0
 
 
-@pytest.mark.skipif(not os.path.exists(CASE_YAML), reason="example case not present")
 def test_load_case_preserves_ports():
     # The UI export pins ports via the handles: the pipe enters the area change at
     # port 0, the throat leaves it at port 1.  The compiled connectivity must

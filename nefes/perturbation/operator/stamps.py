@@ -87,7 +87,16 @@ def build_duct_stamps(prob, x_bar, u_floor=1e-8):
     so the characteristic maps are consistent with the mean-flow Jacobian for every gas model.
     """
     verify_acoustic(prob, x_bar)
-    est = states_table(prob, x_bar, caloric=True)
+    return build_duct_stamps_from_est(prob, states_table(prob, x_bar, caloric=True), u_floor)
+
+
+def build_duct_stamps_from_est(prob, est, u_floor=1e-8):
+    """Per-duct ``P(omega)`` data from a precomputed mean edge-state table ``est``.
+
+    The frozen-mean half of :func:`build_duct_stamps`, which calls this after recovering
+    ``est`` and verifying the network.  Separated so one table serves every builder a sweep
+    needs, rather than each recovering its own; the table is read, never written.
+    """
     ns = int(prob.n_solve)
     stamps = []
     for n in duct_nodes(prob):
@@ -284,8 +293,20 @@ def build_source_stamps(prob, x_bar, u_floor=1e-8):
     srcs = getattr(prob, "node_dynamic_source", ()) or ()
     if not any(s is not None for s in srcs):
         return [], frozenset()
+    return build_source_stamps_from_est(prob, x_bar, states_table(prob, x_bar, caloric=True), u_floor)
 
-    est = states_table(prob, x_bar, caloric=True)
+
+def build_source_stamps_from_est(prob, x_bar, est, u_floor=1e-8):
+    """The ``S(omega)`` stamps from a precomputed mean edge-state table ``est``.
+
+    The frozen-mean half of :func:`build_source_stamps`, which calls this after recovering
+    ``est``.  ``x_bar`` is still wanted here: a reference functional reads the solve state
+    directly, not only the recovered one.
+    """
+    srcs = getattr(prob, "node_dynamic_source", ()) or ()
+    if not any(s is not None for s in srcs):
+        return [], frozenset()
+
     x_bar = np.ascontiguousarray(x_bar)
     ns = int(prob.n_solve)
     tr0 = int(prob.transport_row0)
@@ -470,7 +491,17 @@ def build_tm_stamps(prob, x_bar, u_floor=1e-8):
     tms = getattr(prob, "node_transfer_matrix", ()) or ()
     if not any(t is not None for t in tms):
         return []
-    est = states_table(prob, x_bar, caloric=True)
+    return build_tm_stamps_from_est(prob, states_table(prob, x_bar, caloric=True), u_floor)
+
+
+def build_tm_stamps_from_est(prob, est, u_floor=1e-8):
+    """The transfer-matrix stamps from a precomputed mean edge-state table ``est``.
+
+    The frozen-mean half of :func:`build_tm_stamps`, which calls this after recovering ``est``.
+    """
+    tms = getattr(prob, "node_transfer_matrix", ()) or ()
+    if not any(t is not None for t in tms):
+        return []
     ns = int(prob.n_solve)
     tr0 = int(prob.transport_row0)
     stamps = []
@@ -654,7 +685,7 @@ def _terminal_closure(prob, est, t, bc, omega, x_bar):
     return out
 
 
-def stamp_boundaries(A, omega, prob, x_bar):
+def stamp_boundaries(A, omega, prob, x_bar, est=None):
     """Stamp terminal reflection closures ``R(omega)`` onto LIL ``A``.
 
     Each single-port terminal carrying an explicit ``PerturbationBC`` (anything but
@@ -670,7 +701,11 @@ def stamp_boundaries(A, omega, prob, x_bar):
     node_bc = prob.node_bc
     if not node_bc:
         return
-    est = states_table(prob, x_bar, caloric=True)
+    # This runs once per frequency of a sweep, so the table comes from the caller wherever
+    # there is one to give -- recovering it here would put a full state recovery, and on a
+    # reacting network its complex step, inside the frequency loop.
+    if est is None:
+        est = states_table(prob, x_bar, caloric=True)
     for t in find_terminals(prob):
         bc = node_bc[t.node] if t.node < len(node_bc) else None
         if bc is None or not getattr(bc, "stamps_terminal", False):
@@ -771,18 +806,37 @@ def heat_addition_edges(prob, est, rel_tol=1e-3):
     return edges
 
 
-def boundary_forcing(prob, x_bar, omega):
+def boundary_forcing(prob, x_bar, omega, est=None):
     """Right-hand side ``b(omega)`` for the explicitly-closed terminals.
 
     The forcing of each to-specify wave (a driven acoustic wave on the node row, incoming
     entropy on the inflow-side transport row); zero everywhere else.  Mirrors the rows
     :func:`stamp_boundaries` overwrites, via the same :func:`_terminal_closure`.
+
+    Parameters
+    ----------
+    prob : CompiledProblem
+        The compiled network.
+    x_bar : ndarray
+        Converged mean-flow state, shape ``(n_solve, E)``.
+    omega : complex
+        Angular frequency.
+    est : ndarray, optional
+        A mean edge-state table already recovered from ``x_bar``.  A sweep calls this once
+        per frequency, so passing the table it already holds keeps a full state recovery --
+        and on a reacting network its complex step -- out of the frequency loop.
+
+    Returns
+    -------
+    ndarray
+        The forcing vector, shape ``(n_col,)``, complex.
     """
     b = np.zeros(prob.n_col, dtype=np.complex128)
     node_bc = prob.node_bc
     if not node_bc:
         return b
-    est = states_table(prob, x_bar, caloric=True)
+    if est is None:
+        est = states_table(prob, x_bar, caloric=True)
     for t in find_terminals(prob):
         bc = node_bc[t.node] if t.node < len(node_bc) else None
         if bc is None or not getattr(bc, "stamps_terminal", False):
@@ -1027,8 +1081,18 @@ def build_storage(prob, x_bar):
     scipy.sparse.csc_matrix
         The storage block, shape ``(n_eq, n_col)``.
     """
+    return build_storage_from_est(prob, states_table(prob, x_bar, caloric=False))
+
+
+def build_storage_from_est(prob, est):
+    """Storage block ``M`` from a precomputed mean edge-state table ``est``.
+
+    The frozen-mean half of :func:`build_storage`, which calls this after recovering ``est``.
+    A table filled with the caloric columns as well serves here unchanged: this reads none of
+    them, so one table can be shared with the builders that do.
+    """
     n_eq, n_col = int(prob.n_eq), int(prob.n_col)
-    stamps = build_storage_stamps(prob, x_bar)
+    stamps = storage_stamps_from_est(prob, est)
     if not stamps:
         return sp.csc_matrix((n_eq, n_col), dtype=np.complex128)
     rows = np.concatenate([st.rows for st in stamps])

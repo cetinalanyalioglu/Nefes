@@ -24,10 +24,10 @@ from .stamps import (
     DuctStamp,
     _terminal_closure,
     _tm_block,
-    build_duct_stamps,
-    build_source_stamps,
-    build_storage,
-    build_tm_stamps,
+    build_duct_stamps_from_est,
+    build_source_stamps_from_est,
+    build_storage_from_est,
+    build_tm_stamps_from_est,
     heat_addition_edges,
     stamp_boundaries,
     stamp_isentropic,
@@ -36,6 +36,7 @@ from .stamps import (
     stamp_transfer_matrix,
 )
 from .terminals import find_terminals
+from .verify import verify_acoustic
 
 # Generic non-zero frequency used to capture the (omega-independent) sparsity pattern.
 _PLAN_OMEGA = 1.0
@@ -90,6 +91,10 @@ class AcousticBlocks:
     # relation): the other half of the classic "isentropic" reduction, controlled independently
     # so entropy and composition waves can be kept or removed one at a time (resolve_convected).
     freeze_composition: bool = False
+    # the mean edge-state table recovered from x_bar, caloric columns filled.  Carried here
+    # because the per-frequency assembly reads it too, and recovering it is a full pass over
+    # the network's closures -- a complex step per edge on a reacting one.  Read, never written.
+    est: object = field(default=None, repr=False, compare=False)
     # cached fixed-pattern assemblers keyed by with_boundaries (lazy; see _build_plan)
     _plans: dict = field(default_factory=dict, repr=False, compare=False)
 
@@ -155,15 +160,19 @@ def build_acoustic_blocks(prob, x_bar, eps=None, eps_fb=1e-6, u_floor=1e-8, isen
     n = J.shape[0]
     # every stamp reads its caloric coupling straight from the edge-state table (filled per
     # edge by that edge's own thermo model), so the char-map stamps stay consistent with J_alg.
-    M = build_storage(prob, x_bar)
-    duct_stamps = build_duct_stamps(prob, x_bar, u_floor)
-    source_stamps, flame_edges = build_source_stamps(prob, x_bar, u_floor)
+    # One table serves all of them, and the assembler after them: recovering it is a full pass
+    # over the network's closures, and on a reacting one that pass carries a complex step.
+    # Nothing writes into it, so sharing it changes no result.
+    verify_acoustic(prob, x_bar)
+    est = states_table(prob, x_bar, caloric=True)
+    M = build_storage_from_est(prob, est)
+    duct_stamps = build_duct_stamps_from_est(prob, est, u_floor)
+    source_stamps, flame_edges = build_source_stamps_from_est(prob, x_bar, est, u_floor)
     if isentropic:
         # a passive heat-adding element must also keep its downstream energy row physical
         # under the entropy pin, or its jump degrades to mass-flux continuity
-        est = states_table(prob, x_bar, caloric=True)
         flame_edges = frozenset(set(flame_edges) | heat_addition_edges(prob, est))
-    tm_stamps = build_tm_stamps(prob, x_bar, u_floor)
+    tm_stamps = build_tm_stamps_from_est(prob, est, u_floor)
     return AcousticBlocks(
         J_alg=J.tocsc(),
         M=M,
@@ -177,7 +186,19 @@ def build_acoustic_blocks(prob, x_bar, eps=None, eps_fb=1e-6, u_floor=1e-8, isen
         source_stamps=source_stamps,
         flame_edges=flame_edges,
         tm_stamps=tm_stamps,
+        est=est,
     )
+
+
+def _blocks_est(blocks: AcousticBlocks):
+    """The blocks' mean edge-state table, recovering it if they were built without one.
+
+    :func:`build_acoustic_blocks` always fills it.  The fallback is for blocks assembled by
+    hand, so that path stays correct rather than merely slower.
+    """
+    if blocks.est is None:
+        object.__setattr__(blocks, "est", states_table(blocks.prob, blocks.x_bar, caloric=True))
+    return blocks.est
 
 
 def _assemble_reference(omega, blocks: AcousticBlocks, with_boundaries=True, with_sources=True, with_storage=True):
@@ -227,13 +248,12 @@ def _assemble_reference(omega, blocks: AcousticBlocks, with_boundaries=True, wit
     if with_sources:
         stamp_sources(A, omega, blocks.source_stamps)
     if with_boundaries:
-        stamp_boundaries(A, omega, blocks.prob, blocks.x_bar)
+        stamp_boundaries(A, omega, blocks.prob, blocks.x_bar, blocks.est)
     if blocks.isentropic:
         # pin the entropy wave to zero on every edge (rho' = p'/c^2); overrides the
         # entropy rows the duct/boundary stamps wrote.  omega-independent.  Active-flame
         # downstream edges are skipped so their heat-release energy row stays physical.
-        est = states_table(blocks.prob, blocks.x_bar, caloric=True)
-        stamp_isentropic(A, blocks.prob, est, skip_edges=blocks.flame_edges)
+        stamp_isentropic(A, blocks.prob, _blocks_est(blocks), skip_edges=blocks.flame_edges)
     return A.tocsc()
 
 
@@ -393,7 +413,7 @@ def _build_plan(blocks: AcousticBlocks, with_boundaries):
     bnd_meta, forced_rc = [], []
     est = None
     if with_boundaries and prob.node_bc:
-        est = states_table(prob, blocks.x_bar, caloric=True)
+        est = _blocks_est(blocks)
         E = int(prob.n_edges)
         for t in find_terminals(prob):
             bc = prob.node_bc[t.node] if t.node < len(prob.node_bc) else None

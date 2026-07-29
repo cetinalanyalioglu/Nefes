@@ -18,7 +18,6 @@ from typing import List, Optional
 import numpy as np
 import scipy.sparse.linalg as spla
 
-from ...solver.report import states_table
 from .._meanstate import accepts_solution
 from ..operator.characteristics import basis_block_from_state, edge_transforms
 from ..operator.operator import assemble_acoustic, build_acoustic_blocks
@@ -128,13 +127,13 @@ def forced_response(prob, x_bar, freqs, *, eps=None, eps_fb=1e-6, u_floor=1e-8, 
     blocks = build_acoustic_blocks(
         prob, x_bar, eps=eps, eps_fb=eps_fb, u_floor=u_floor, isentropic=isentropic, convected=convected
     )
-    est = states_table(prob, x_bar, caloric=True)
+    est = blocks.est
     _, L = edge_transforms(est)
 
     X = np.zeros((omegas.size, int(prob.n_col)), dtype=np.complex128)
     for i, omega in enumerate(omegas):
         A = assemble_acoustic(omega, blocks, with_boundaries=True)
-        b = boundary_forcing(prob, x_bar, omega)
+        b = boundary_forcing(prob, x_bar, omega, est)
         X[i] = spla.spsolve(A.tocsc(), b)
     # The length-bearing ducts are carried along so the stored-energy diagnostics
     # (ForcedResponse.stored_energy / .plot_response) need no second pass over prob.

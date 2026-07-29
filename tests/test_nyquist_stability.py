@@ -333,6 +333,45 @@ def test_passive_premise_holds_for_lossless_resonator():
     assert nyq.passive_assumption_ok and nyq.n_unstable_passive == 0
 
 
+def test_a_converged_fit_reports_the_passive_premise_as_a_number():
+    """The ordinary case, so the withheld one below is read against it."""
+    prob, x = _acoustic_rijke(0.9, 3e-3, 250.0)
+    nyq = _nyq(prob, x, isentropic=True)
+    assert nyq.fit_converged
+    assert nyq.fit_residual < 1.0
+    assert isinstance(nyq.n_unstable_passive, int)
+    assert isinstance(nyq.passive_assumption_ok, bool)
+
+
+def test_an_unconverged_fit_withholds_the_passive_count():
+    """A tally read off an approximant that never settled is not a figure to print.
+
+    The passive resonances are the poles of a rational fit of ``D``.  Where that fit runs out
+    of terms without reaching its tolerance it still returns its best approximant, whose poles
+    sit wherever the fit happened to stop -- so counting them yields a number that moves under
+    changes leaving the encirclement count, the margin and the verdict identical.
+    """
+    from nefes.perturbation.stability.nyquist import NyquistResponse
+
+    # Noise has no rational approximant, so the fit exhausts its terms rather than converging.
+    rng = np.random.default_rng(0)
+    freqs = np.linspace(0.0, 500.0, 400)
+    D = 1.0 + 0.5 * (rng.standard_normal(freqs.size) + 1j * rng.standard_normal(freqs.size))
+    nyq = NyquistResponse(freqs=freqs, L=np.zeros_like(D), D=D, rank=1)
+
+    assert not nyq.fit_converged
+    assert nyq.fit_residual > 0.0
+    assert nyq.n_unstable_passive is None
+    assert nyq.n_unstable_absolute is None
+    assert nyq.passive_assumption_ok is None  # unchecked, which is not the same as holding
+    assert "did not converge" in repr(nyq)
+    # The encirclement reading is unaffected: it never went through the fit.  Noise does not
+    # settle by the end of the band, which that reading says so of; not what is under test here.
+    with warnings.catch_warnings():
+        warnings.simplefilter("ignore")
+        assert isinstance(nyq.n_unstable, int)
+
+
 # --------------------------------------------------------------------------
 # Parameter sweep: the Nyquist stability map (bifurcation diagram)
 # --------------------------------------------------------------------------

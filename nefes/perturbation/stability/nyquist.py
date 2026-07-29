@@ -453,13 +453,21 @@ class NyquistResponse:
         flavor = "isentropic (acoustic-only)" if self.isentropic else "entropy/composition included"
         try:
             n_passive = self.n_unstable_passive  # rational-fit check of the passive premise
+            residual = self.fit_residual
         except Exception:
-            n_passive = 0  # AAA unavailable; fall back to the encirclement reading silently
-        passive_line = (
-            ""
-            if n_passive == 0
-            else f"\n  [A_0 not passive: {n_passive} unstable passive resonance(s); absolute count = {n + n_passive}]"
-        )
+            n_passive, residual = 0, float("nan")  # AAA unavailable; read the encirclement silently
+        if n_passive is None:
+            passive_line = (
+                f"\n  [A_0 passivity unchecked: the rational fit of D did not converge "
+                f"(residual {residual:.1e}); the count is relative to A_0]"
+            )
+        elif n_passive == 0:
+            passive_line = ""
+        else:
+            passive_line = (
+                f"\n  [A_0 not passive: {n_passive} unstable passive resonance(s); "
+                f"absolute count = {n + n_passive}]"
+            )
         return (
             f"NyquistResponse: {verdict}{caveat}\n"
             f"  {band}, rank {self.rank} [{srcs}], {flavor}\n"
@@ -556,12 +564,24 @@ class NyquistResponse:
                 "upgrade scipy, or use the encirclement count n_unstable / eigenmodes()"
             ) from exc
         f = np.asarray(self.freqs, dtype=float)
-        fit = AAA(f.astype(np.complex128), np.asarray(self.D, dtype=np.complex128))
+        D = np.asarray(self.D, dtype=np.complex128)
+        # The fit announces a failure to converge as a warning and then hands back the best
+        # it reached, so the warning is caught here rather than left to the caller's filters:
+        # what the fit is worth is a property of the result, and the properties below read it.
+        with warnings.catch_warnings(record=True) as caught:
+            warnings.simplefilter("always")
+            fit = AAA(f.astype(np.complex128), D)
+        converged = not any("failed to converge" in str(w.message) for w in caught)
         try:
             fit.clean_up()  # drop spurious Froissart doublets (near-cancelling pole/zero pairs)
         except Exception:  # pragma: no cover - clean_up is best-effort
             pass
+        scale = float(np.max(np.abs(D))) if D.size else 0.0
+        errors = np.asarray(getattr(fit, "errors", []), dtype=float)
+        residual = float(errors[-1] / scale) if errors.size and scale > 0.0 else float("nan")
         object.__setattr__(self, "_aaa_cache", fit)
+        object.__setattr__(self, "_aaa_converged", bool(converged))
+        object.__setattr__(self, "_aaa_residual", residual)
         return fit
 
     def _aaa_modes(self, points, *, margin_hz, max_growth):
@@ -592,7 +612,10 @@ class NyquistResponse:
         measured / tabulated FTF, a dense convected entropy/composition spectrum).
 
         It is an estimate from a finite, band-limited fit: trust modes well inside the swept band,
-        and refine the grid or widen ``freqs`` if an estimate sits at the edge.
+        and refine the grid or widen ``freqs`` if an estimate sits at the edge.  Check
+        :attr:`fit_converged` before reading much into the list: where the fit did not reach its
+        tolerance the modes it names are indicative, and how many of them there are is not stable
+        under changes that leave the sweep itself alone.
 
         Parameters
         ----------
@@ -610,6 +633,10 @@ class NyquistResponse:
         list of dict
             ``{"freq_hz", "growth_rate", "unstable"}`` per mode, growth in 1/s (``> 0`` unstable,
             the ``e^{+i omega t}`` convention), sorted by frequency.
+
+        See also
+        --------
+        fit_converged : whether the fit these are read off reached its tolerance.
         """
         margin_hz, max_growth = self._estimate_bounds(margin_hz, max_growth)
         modes = self._aaa_modes(self._aaa_fit().roots(), margin_hz=margin_hz, max_growth=max_growth)
@@ -641,24 +668,62 @@ class NyquistResponse:
         return margin_hz, max_growth
 
     @property
-    def n_unstable_passive(self) -> int:
+    def fit_converged(self) -> bool:
+        """Whether the rational fit of ``D(omega)`` reached its tolerance.
+
+        The fit is what :meth:`mode_estimates` and :meth:`passive_resonances` read their poles and
+        zeros off.  Where it did not converge it still returns the best approximant it reached, and
+        that one interpolates the sweep without its pole locations being pinned by it -- so the
+        estimates remain indicative while any count of them does not survive an unrelated change.
+
+        See also
+        --------
+        fit_residual : how far off it stopped.
+        """
+        self._aaa_fit()
+        return bool(getattr(self, "_aaa_converged", True))
+
+    @property
+    def fit_residual(self) -> float:
+        """Largest deviation of the rational fit from ``D`` on the sweep, relative to ``max|D|``."""
+        self._aaa_fit()
+        return float(getattr(self, "_aaa_residual", float("nan")))
+
+    @property
+    def n_unstable_passive(self) -> Optional[int]:
         """Estimated number of **unstable passive resonances** ``N_unstable(A_0)`` in the band.
 
         Zero for the passive terminations this driver is built for; a positive value warns that the
         encirclement reading :attr:`n_unstable` is no longer the absolute count (add this).  An
         estimate from the rational fit -- see :meth:`passive_resonances`.
+
+        ``None`` where that fit did not converge (:attr:`fit_converged`).  A count read off an
+        approximant that never settled is not reproducible -- it moves under changes that leave the
+        encirclement count, the margin and the verdict identical -- so no number is reported rather
+        than a precise-looking one the fit cannot support.
         """
+        if not self.fit_converged:
+            return None
         return sum(1 for r in self.passive_resonances() if r["unstable"])
 
     @property
-    def n_unstable_absolute(self) -> int:
-        """Absolute unstable-mode count ``N_unstable(A) = (encirclement count) + N_unstable(A_0)``."""
-        return self.n_unstable + self.n_unstable_passive
+    def n_unstable_absolute(self) -> Optional[int]:
+        """Absolute unstable-mode count ``N_unstable(A) = (encirclement count) + N_unstable(A_0)``.
+
+        ``None`` where the passive term is unknown, since a sum with an unknown is one too.
+        """
+        passive = self.n_unstable_passive
+        return None if passive is None else self.n_unstable + passive
 
     @property
-    def passive_assumption_ok(self) -> bool:
-        """Whether ``A_0`` looks stable (``N_unstable(A_0) = 0``), so :attr:`n_unstable` is absolute."""
-        return self.n_unstable_passive == 0
+    def passive_assumption_ok(self) -> Optional[bool]:
+        """Whether ``A_0`` looks stable (``N_unstable(A_0) = 0``), so :attr:`n_unstable` is absolute.
+
+        ``None`` where the rational fit did not converge: the premise is then unchecked, which is
+        not the same as holding.
+        """
+        passive = self.n_unstable_passive
+        return None if passive is None else passive == 0
 
     def summary(self):
         """One-line-per-field dict: unstable count, stability, margin, crossings."""

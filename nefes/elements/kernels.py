@@ -14,7 +14,7 @@ from .._backend import jit_kernels
 from ..assembly.recover import ES_AREA, ES_C, ES_M, ES_MDOT, ES_P, ES_PT, ES_RHO, ES_U
 
 if not cython.compiled:  # a compiled build cimports these instead
-    from ..assembly._prim import ksqrt
+    from ..assembly._prim import kreal, ksqrt
     from ..assembly.smooth import fischer_burmeister, smooth_abs, smooth_min, smooth_pos, smooth_step
 from .ids import (
     CAVITY,
@@ -417,8 +417,10 @@ def node_residual(n, rid, row_ptr, col_edge, orient, npar_f, npar_fptr, eps, eps
     R[r0] = s0 * est[ES_MDOT, e0] + s1 * est[ES_MDOT, e1]  # mass balance
     kappa_term = kappa * (s1 * est[ES_MDOT, e1])  # on ports[1].mdot_out
 
-    a0 = est[ES_AREA, e0].real
-    a1 = est[ES_AREA, e1].real
+    # `kreal`, not `.real`: the state is generic, and a C double has no attributes --
+    # written the other way this is a Python attribute access, once per element.
+    a0 = kreal(est[ES_AREA, e0])
+    a1 = kreal(est[ES_AREA, e1])
     if a0 <= a1:
         se, ss = e0, s0  # small port
         la = a1  # large area

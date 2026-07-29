@@ -321,3 +321,34 @@ def test_the_hot_chain_stays_in_c(rel):
         "these run per edge or oftener and must stay in C; each crossing below costs "
         "hundreds of nanoseconds where a C call costs two:\n  " + "\n  ".join(crossings)
     )
+
+
+# The strongest form of the same rule: a routine declared `nogil` cannot contain a Python
+# operation, because the compiler refuses to build one that does.  Where it can be had it
+# is worth more than any check here -- it fails at the build rather than in a test, and it
+# holds for code nobody thought to list.  These are the per-node kernels of the residual
+# sweep, and declaring them so is what found `est[ES_AREA, e].real`: an attribute access
+# on a value whose type is generic, which `kreal` exists to spell.
+NOGIL_KERNELS = {
+    "nefes/elements/kernels.pxd": ("node_donor", "node_residual"),
+    "nefes/assembly/smooth.pxd": ("smooth_step", "smooth_min", "smooth_abs", "marker_gate"),
+    "nefes/assembly/dense.pxd": ("lu_solve_copy", "lu_factor"),
+    "nefes/thermo/kernel.pxd": ("species_thermo9", "_cea_lambda"),
+}
+
+
+@pytest.mark.parametrize("rel", sorted(NOGIL_KERNELS))
+def test_the_innermost_kernels_are_declared_nogil(rel):
+    import re
+
+    text = (ROOT / rel).read_text()
+    for name in NOGIL_KERNELS[rel]:
+        match = re.search(rf"cpdef[^\n]*\b{re.escape(name)}\(", text)
+        assert match, f"{name} is not declared in {rel}"
+        # The declaration runs to its closing parenthesis and whatever follows on that line.
+        tail = text[match.start() : text.find("\n", text.index(")", match.start()))]
+        assert "nogil" in tail, (
+            f"{rel}::{name} should be `noexcept nogil`. Without it the compiler emits an "
+            "error check after every call, and permits Python operations inside a routine "
+            "the residual sweep runs per node."
+        )

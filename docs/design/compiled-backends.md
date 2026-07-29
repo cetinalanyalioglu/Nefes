@@ -299,6 +299,12 @@ The per-iteration constants were worth 1.54x to 1.12x on the Newton loop; the re
 `tests/test_backend_coverage.py` holds the routines that may do none of it, by reading the same generated C.
 That is the part meant to last: everything above was found by looking once, and without a test the next one goes unnoticed exactly as these did.
 
+**Where `nogil` can be had it is worth more than any of that.**
+A routine declared so cannot contain a Python operation, because the compiler refuses to build one that does -- it fails at the build, not in a test, and it holds for code nobody thought to list.
+The per-node kernels of the residual sweep were declared `except *`, which both permitted Python inside them and made every call to them carry an error check.
+Declaring them `noexcept nogil` removed the checks and immediately refused to compile: `est[ES_AREA, e].real`, an attribute access on a value whose type is generic, once per element, where `kreal` is the spelling that resolves at compile time.
+That is the mechanism to reach for first; the generated-C check is for the layers that must keep the GIL because they allocate or return objects.
+
 ## Selecting and building {#sec-backends-building}
 
 `NEFES_BACKEND` selects the backend and `nefes.backend()` reports it; naming one that is not installed is an error rather than a silent downgrade, so a run never quietly loses the speed it asked for.

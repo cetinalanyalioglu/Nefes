@@ -15,7 +15,7 @@
 
 cimport cython
 
-from nefes.assembly._prim cimport ksqrt, prim_t
+from nefes.assembly._prim cimport kreal, ksqrt, prim_t
 from nefes.assembly.smooth cimport fischer_burmeister, smooth_abs, smooth_min, smooth_pos, smooth_step
 
 # ``cython.locals`` cannot spell a multi-word type, so the one used here gets a name.
@@ -43,10 +43,15 @@ cdef long ES_AREA, ES_C, ES_M, ES_MDOT, ES_P, ES_PT, ES_RHO, ES_U
                si=Py_ssize_t, acc=prim_t, w_sum=prim_t, wphi_sum=prim_t, unburnt=prim_t,
                mdot_in=prim_t, w=prim_t, theta=prim_t, mix=prim_t, mdot_mag=prim_t,
                msrc=double, Qdot=double)
+# Neither raises, and everything they call is `noexcept nogil` too, so declaring them
+# so removes the error check the compiler otherwise emits after every call -- and a
+# residual sweep calls these per node, per edge and per advected scalar.  `nogil` is
+# the stronger half: it makes the compiler refuse a Python operation here rather than
+# emit one, which is what keeps the sweep honest as the element set grows.
 cpdef prim_t node_donor(int n, long rid, int s, int marker_s, i64[::1] row_ptr,
                         i64[::1] col_edge, i64[::1] orient, double[::1] npar_f,
                         i64[::1] npar_fptr, double eps, prim_t[::1] mdot_e,
-                        prim_t[::1] phi_e) except *
+                        prim_t[::1] phi_e) noexcept nogil
 
 # The port index, the port orientation sign and the residual row are integers; the element's
 # own parameters are real (they are build-time constants, never functions of the flow state);
@@ -73,4 +78,4 @@ cpdef prim_t node_donor(int n, long rid, int s, int marker_s, i64[::1] row_ptr,
 cpdef void node_residual(int n, long rid, i64[::1] row_ptr, i64[::1] col_edge,
                          i64[::1] orient, double[::1] npar_f, i64[::1] npar_fptr,
                          double eps, double eps_fb, double kappa, prim_t[:, ::1] est,
-                         prim_t[::1] R, i64[::1] node_row_ptr) except *
+                         prim_t[::1] R, i64[::1] node_row_ptr) noexcept nogil

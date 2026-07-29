@@ -14,7 +14,8 @@
 
 cimport cython
 
-from nefes.assembly._prim cimport kscratch, kreal, kview2, kview3, kzeros, prim_t
+from nefes.assembly._prim cimport (kcomplex, kimag, kiscomplex, kreal, kscratch,
+                                   kview2, kview3, kzeros, prim_t)
 from nefes.assembly.smooth cimport marker_gate
 
 # The equilibrium engine, reached as C functions rather than by name.  Without these the
@@ -155,24 +156,19 @@ cpdef double _ke_root_real(int frozen, double[::1] tf, i64[::1] ti, double[::1] 
 # ``pack_equilibrium`` is undeclared for a different reason: it builds the bundle once
 # per network, from Python objects, and is never on a solve path at all.
 @cython.locals(p_r=double, area_r=double, mdot_r=double, n_xi=Py_ssize_t, i=Py_ssize_t,
-               xc=c128[::1], xr=c128[::1], eps=double, inner_h=c128, rho_h=double,
-               rho_r=double, gp=double, rho0=c128, u0=c128, g0=c128, im_hs=double)
-cpdef void _ke_state_complex(int frozen, double[::1] tf, i64[::1] ti, object xi, c128 mdot,
-                             c128 p, c128 ht, c128 area, double[::1] cache, double h_s,
-                             c128[::1] st)
+               xc=prim_t[::1], xr=prim_t[::1], eps=double, inner_h=prim_t, rho_h=double,
+               rho_r=double, gp=double, rho0=prim_t, u0=prim_t, g0=prim_t, im_hs=double)
+cpdef void _ke_state_complex(int frozen, double[::1] tf, i64[::1] ti, prim_t[::1] xi,
+                             prim_t mdot, prim_t p, prim_t ht, prim_t area,
+                             double[::1] cache, double h_s, prim_t[::1] st)
 
-# ``_attach_ke_state`` alone is deliberately left undeclared, so it stays ordinary Python
-# inside the compiled module.  The dispatcher
-# chooses between two kernels of different argument types, which no single declaration can
-# express, and the layer is reached once per edge recovery.  What it dispatches *to* is
-# compiled: the bracketing root, the secant and the closure evaluations are where a
-# recovery spends its time.
+# The dispatcher, declared: the type question it exists to ask is `kiscomplex`, which
+# the compiler answers, so the branch is folded and the arm not taken is dropped.
+cpdef void _attach_ke_state(int frozen, double[::1] tf, i64[::1] ti, prim_t[::1] xi,
+                            prim_t mdot, prim_t p, prim_t ht, prim_t area,
+                            double[::1] cache, double h_s, prim_t[::1] st)
 
 # What is left crossing into Python here, and why:
-#
-#   `_ke_solve` reaches the dispatcher by name and hands it four buffers as objects.
-#   That is the one crossing the dtype question genuinely needs -- see `_attach_ke_state`
-#   above -- and declaring the layers around it is what reduced three of these to one.
 #
 #   `_product_blocks` and `_feed_blocks` return their views in a tuple, which makes an
 #   object of each.  Four and three per closure respectively, against a closure of some

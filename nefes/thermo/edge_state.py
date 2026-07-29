@@ -46,7 +46,7 @@ so products ``Ng..Np-1`` are the condensed phases).
 import cython
 import numpy as np
 
-from .._backend import BACKEND, jit_kernels
+from .._backend import jit_kernels
 from ..chem.composition import stream_pack_arrays
 from .kernel import (
     RU,
@@ -59,7 +59,7 @@ from .kernel import (
 )
 
 if not cython.compiled:  # a compiled build cimports these instead
-    from ..assembly._prim import kreal, kscratch, kview2, kview3, kzeros
+    from ..assembly._prim import kcomplex, kimag, kiscomplex, kreal, kscratch, kview2, kview3, kzeros
     from ..assembly.smooth import marker_gate
 
 _OFF_BLOCKS = 3  # p_ref, T_init, T_init_frozen precede the flat data blocks
@@ -606,23 +606,23 @@ def _ke_state_complex(frozen, tf, ti, xi, mdot, p, ht, area, cache, h_s, st):
     # named by a literal rather than taken from ``xi``, which reaches here real whenever the
     # seed sits on one of the scalars.
     n_xi = xi.shape[0]
-    xc = kzeros(n_xi, 0j)
-    xr = kzeros(n_xi, 0j)
+    xc = kzeros(n_xi, mdot)
+    xr = kzeros(n_xi, mdot)
     for i in range(n_xi):
         xc[i] = xi[i]
-        xr[i] = xc[i].real
+        xr[i] = kreal(xi[i])
     # d rho / d h at the converged point (complex step on the static enthalpy)
     eps = 1e-30
-    inner_h = _ke_inner_rho(frozen, tf, ti, xr, complex(h_s, eps), complex(p_r, 0.0), cache)
-    rho_h = inner_h.imag / eps
+    inner_h = _ke_inner_rho(frozen, tf, ti, xr, kcomplex(h_s, eps, mdot), kcomplex(p_r, 0.0, mdot), cache)
+    rho_h = kimag(inner_h) / eps
     rho_r = kreal(inner_h)
     gp = (mdot_r * mdot_r / (rho_r * rho_r * rho_r * area_r * area_r)) * rho_h - 1.0
     # input-seed contribution to G at the fixed real root (rho carries the p / xi seeds)
-    rho0 = _ke_inner_rho(frozen, tf, ti, xc, complex(h_s, 0.0), p, cache)
+    rho0 = _ke_inner_rho(frozen, tf, ti, xc, kcomplex(h_s, 0.0, mdot), p, cache)
     u0 = mdot / (rho0 * area)
     g0 = ht - 0.5 * u0 * u0 - h_s
-    im_hs = -g0.imag / gp
-    _ke_inner_state(frozen, tf, ti, xc, complex(h_s, im_hs), p, cache, st)
+    im_hs = -kimag(g0) / gp
+    _ke_inner_state(frozen, tf, ti, xc, kcomplex(h_s, im_hs, mdot), p, cache, st)
 
 
 def _attach_ke_state(frozen, tf, ti, xi, mdot, p, ht, area, cache, h_s, st):
@@ -633,45 +633,10 @@ def _attach_ke_state(frozen, tf, ti, xi, mdot, p, ht, area, cache, h_s, st):
     it, so the recovered fields carry the exact seed.  The choice is made on the argument
     *types*, never on the flow state, so the result stays complex-analytic.
     """
-    if (
-        np.iscomplexobj(np.asarray(xi))
-        or np.iscomplexobj(mdot)
-        or np.iscomplexobj(p)
-        or np.iscomplexobj(ht)
-        or np.iscomplexobj(area)
-    ):
-        _KE_SEEDED(frozen, tf, ti, xi, mdot, p, ht, area, cache, h_s, st)
+    if kiscomplex(mdot):
+        _ke_state_complex(frozen, tf, ti, xi, mdot, p, ht, area, cache, h_s, st)
     else:
-        _KE_PLAIN(frozen, tf, ti, xi, h_s, p, cache, st)
-
-
-if not cython.compiled and BACKEND == "numba":
-    # numba resolves the dtype dispatch of the base bodies at compile time instead,
-    # so each specialization is branch-free and returns its own concrete type.
-    from numba import types
-    from numba.extending import overload
-
-    @overload(_attach_ke_state, inline="always")
-    def _attach_ke_state_ovl(frozen, tf, ti, xi, mdot, p, ht, area, cache, h_s, st):
-        xi_complex = getattr(xi, "dtype", None) is not None and isinstance(xi.dtype, types.Complex)
-        any_complex = (
-            xi_complex
-            or isinstance(mdot, types.Complex)
-            or isinstance(p, types.Complex)
-            or isinstance(ht, types.Complex)
-            or isinstance(area, types.Complex)
-        )
-        if any_complex:
-
-            def impl(frozen, tf, ti, xi, mdot, p, ht, area, cache, h_s, st):
-                _ke_state_complex(frozen, tf, ti, xi, mdot, p, ht, area, cache, h_s, st)
-
-            return impl
-
-        def impl(frozen, tf, ti, xi, mdot, p, ht, area, cache, h_s, st):
-            _ke_inner_state(frozen, tf, ti, xi, h_s, p, cache, st)
-
-        return impl
+        _ke_inner_state(frozen, tf, ti, xi, h_s, p, cache, st)
 
 
 def _ke_solve(frozen, tf, ti, xi, mdot, p, ht, area, cache, st):
@@ -752,15 +717,9 @@ jit_kernels(
         "eq_kernel_state_ke_warm",
         "eq_frozen_state_ke",
         "eq_marker_state_ke_warm",
+        "_attach_ke_state",
     ),
 )
-
-# ``_attach_ke_state`` picks between two kernels that take different argument types, which
-# no single call can express once the module is compiled.  Reaching them through these
-# names keeps that one call generic, and binding the names after the decoration above is
-# what makes them the compiled forms rather than the bodies.
-_KE_SEEDED = _ke_state_complex
-_KE_PLAIN = _ke_inner_state
 
 if cython.compiled:
     # These are C constants when compiled, and a C constant cannot be read from

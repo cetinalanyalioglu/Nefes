@@ -102,6 +102,7 @@ module = [
     "nefes.shell.network",
     "nefes.perturbation.operator.boundary_bc",
     "nefes.perturbation.response.response",
+    "nefes.perturbation.stability.eigenmodes",
     "nefes.thermo.species",
 ]
 ignore_errors = false

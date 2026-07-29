@@ -54,7 +54,7 @@ nefes.perturbation.fields.power : the acoustic-power/energy diagnostics on a res
 
 import warnings
 from dataclasses import dataclass, field
-from typing import List, Optional
+from typing import TYPE_CHECKING, Any, Callable, List, Optional, Sequence, Tuple, Union, cast
 
 import numpy as np
 import scipy.sparse as sp
@@ -69,6 +69,13 @@ from ..operator.operator import assemble_acoustic, build_acoustic_blocks
 from ..operator.stamps import storage_stamps_from_est
 from ..operator.terminals import find_terminals
 from .contour import Contour, beyn, ellipse_contour, lu_logdet_phase, winding_count
+
+if TYPE_CHECKING:  # imported inside the methods that need them, so the arrow runs one way
+    import plotly.graph_objects as go
+
+    from ..fields.modeshape import PathField
+    from ..fields.power import BoundaryPower, ModalEnergyBalance
+    from .sensitivity import EigenmodeSensitivityResult
 
 # Below this Mach number a duct's entropy wave is treated as decoupled (stationary) in the
 # stability assembly: its transit time tau_0 = L/u diverges as u -> 0, so for a complex omega
@@ -152,7 +159,16 @@ class EigenmodeWarning(UserWarning):
     """Diagnostic from the eigenmode search (no frequency dependence, saturated probes, ...)."""
 
 
-def build_operator(prob, x_bar, *, eps=None, eps_fb=1e-6, u_floor=1e-8, isentropic=False, convected=None):
+def build_operator(
+    prob: Any,
+    x_bar: np.ndarray,
+    *,
+    eps: Optional[float] = None,
+    eps_fb: float = 1e-6,
+    u_floor: float = 1e-8,
+    isentropic: bool = False,
+    convected: Optional[str] = None,
+) -> Tuple[Callable[[complex], sp.spmatrix], Any, np.ndarray, List[np.ndarray]]:
     """Assemble the frozen perturbation operator ``A(omega)`` about a mean state.
 
     The returned ``A_of`` is the *same* boundary-stamped operator that :func:`eigenmodes`
@@ -198,13 +214,13 @@ def build_operator(prob, x_bar, *, eps=None, eps_fb=1e-6, u_floor=1e-8, isentrop
         prob, x_bar, eps=eps, eps_fb=eps_fb, u_floor=u_floor, isentropic=isentropic, convected=convected
     )
 
-    def A_of(omega):
+    def A_of(omega: complex) -> sp.spmatrix:
         return assemble_acoustic(omega, blocks, with_boundaries=True)
 
     return A_of, blocks, est, L
 
 
-def _max_tau(blocks) -> float:
+def _max_tau(blocks: Any) -> float:
     """Largest finite delay across the network: duct transit times + source FTF lags.
 
     The contour clamp uses this so ``e^{-i omega tau}`` (duct phases and an ``n-tau``
@@ -222,7 +238,7 @@ def _max_tau(blocks) -> float:
     return max(taus) if taus else 0.0
 
 
-def _estimate_mode_count(blocks, w_lo, w_hi) -> int:
+def _estimate_mode_count(blocks: Any, w_lo: float, w_hi: float) -> int:
     """Rough acoustic-mode count in ``[w_lo, w_hi]`` summed over the ducts.
 
     Each duct of round-trip time ``tau_+ + tau_-`` has its acoustic modes spaced
@@ -236,7 +252,7 @@ def _estimate_mode_count(blocks, w_lo, w_hi) -> int:
     return int(np.ceil(total))
 
 
-def _tile(c_re, c_im, rx, ry, n_sub, n_nodes):
+def _tile(c_re: float, c_im: float, rx: float, ry: float, n_sub: int, n_nodes: int) -> List[Contour]:
     """``n_sub`` overlapping search ellipses whose union covers the region ellipse ``(rx, ry)``.
 
     Each tile spans ``sub_rx = rx / n_sub`` of the real axis but is drawn
@@ -258,7 +274,13 @@ def _tile(c_re, c_im, rx, ry, n_sub, n_nodes):
     ]
 
 
-def _band_subcontours(freq_band, growth_band, n_nodes, blocks, n_probe):
+def _band_subcontours(
+    freq_band: Tuple[float, float],
+    growth_band: Optional[Tuple[float, float]],
+    n_nodes: int,
+    blocks: Any,
+    n_probe: Optional[int],
+) -> Tuple[List[Contour], Contour, int, Tuple[float, float, float, float]]:
     """Tile the search region (rad/s) into Beyn sub-contours from Hz/(1/s) bands.
 
     The real axis spans ``2*pi*freq_band`` and the imaginary axis the growth-rate band
@@ -331,19 +353,19 @@ class _Factorizer:
     :data:`_LU_CACHE_MAX_DIM`, where one LU per node would dominate memory.
     """
 
-    def __init__(self, A_of, n=None):
+    def __init__(self, A_of: Callable[[complex], sp.spmatrix], n: Optional[int] = None) -> None:
         self._A_of = A_of
-        self._cache = {} if n is not None and int(n) <= _LU_CACHE_MAX_DIM else None
+        self._cache: Optional[dict] = {} if n is not None and int(n) <= _LU_CACHE_MAX_DIM else None
 
-    def clear(self):
+    def clear(self) -> None:
         """Drop the cached factorizations (called between tiles)."""
         if self._cache is not None:
             self._cache.clear()
 
-    def _factor(self, z):
+    def _factor(self, z: complex) -> Any:
         if self._cache is not None and z in self._cache:
             return self._cache[z]
-        last = None
+        last: Optional[BaseException] = None
         for k in range(5):
             zz = z if k == 0 else z + (_FACTOR_NUDGE_REL * (k + 1)) * abs(z) * (1.0 + 1.0j)
             try:
@@ -354,18 +376,18 @@ class _Factorizer:
             if self._cache is not None:
                 self._cache[z] = lu
             return lu
-        raise last
+        raise last  # type: ignore[misc]  # set by the loop above before it can fall through
 
-    def solve(self, z, B):
+    def solve(self, z: complex, B: np.ndarray) -> np.ndarray:
         """``A(z)^{-1} B`` for Beyn (matches its ``solve(z, B)`` interface)."""
         return self._factor(z).solve(B)
 
-    def det_phase(self, z):
+    def det_phase(self, z: complex) -> float:
         """``arg(det A(z))`` mod ``2*pi`` for the winding count."""
         return lu_logdet_phase(self._factor(z))
 
 
-def _equilibrate(A, sweeps=_EQUIL_SWEEPS):
+def _equilibrate(A: sp.spmatrix, sweeps: int = _EQUIL_SWEEPS) -> Tuple[np.ndarray, np.ndarray]:
     """Diagonal scalings ``d_r``, ``d_c`` driving every row and column of ``|A|`` to unit max-norm.
 
     A Sinkhorn-style iteration on the magnitudes.  Empty rows/columns are left alone.
@@ -420,13 +442,13 @@ class _ResidualScale:
         Reference frequency at which the scalings are frozen (the band centre).
     """
 
-    def __init__(self, A_of, omega_ref):
+    def __init__(self, A_of: Callable[[complex], sp.spmatrix], omega_ref: complex) -> None:
         d_r, d_c = _equilibrate(A_of(complex(omega_ref)))
         self.d_c = d_c
         self._D_r = sp.diags(d_r)
         self._D_c = sp.diags(d_c)
 
-    def __call__(self, A_of, omega, x):
+    def __call__(self, A_of: Callable[[complex], sp.spmatrix], omega: complex, x: np.ndarray) -> float:
         """Residual of the unit-norm ``x`` at ``omega``, in the equilibrated metric."""
         A_s = self._D_r @ A_of(omega) @ self._D_c
         y = x / self.d_c
@@ -437,7 +459,15 @@ class _ResidualScale:
         return float(np.linalg.norm(A_s @ (y / nrm))) / max(scale, 1e-300)
 
 
-def _refine(A_of, residual, omega, x, *, rtol=_REFINE_RTOL, maxit=_REFINE_MAXIT):
+def _refine(
+    A_of: Callable[[complex], sp.spmatrix],
+    residual: Any,
+    omega: complex,
+    x: np.ndarray,
+    *,
+    rtol: float = _REFINE_RTOL,
+    maxit: int = _REFINE_MAXIT,
+) -> Tuple[complex, np.ndarray, float]:
     """Polish ``(omega, x)`` by Newton on the bordered system ``[A(omega) x; x^H x - 1] = 0``.
 
     Beyn returns each eigenpair only to quadrature accuracy; this refines it to a true
@@ -507,10 +537,12 @@ def _refine(A_of, residual, omega, x, *, rtol=_REFINE_RTOL, maxit=_REFINE_MAXIT)
     return w, x, r
 
 
-def _dedup(omegas, modes, residuals, rtol=1e-4):
+def _dedup(
+    omegas: Sequence[complex], modes: Sequence[Any], residuals: Sequence[float], rtol: float = 1e-4
+) -> List[int]:
     """Merge eigenvalues that coincide to ``rtol`` (Beyn can return repeats), keeping the best residual."""
     order = sorted(range(len(omegas)), key=lambda i: residuals[i])
-    kept = []
+    kept: List[int] = []
     for i in order:
         w = omegas[i]
         scale = max(abs(w), 1.0)
@@ -520,7 +552,7 @@ def _dedup(omegas, modes, residuals, rtol=1e-4):
     return kept
 
 
-def _winding_certifiable(cert_info) -> bool:
+def _winding_certifiable(cert_info: Any) -> bool:
     """Whether an argument-principle winding is resolved finely enough to certify completeness.
 
     The winding is a sum of per-step det-phase increments, each wrapped into ``(-pi, pi]``.  Once
@@ -546,26 +578,26 @@ def _winding_certifiable(cert_info) -> bool:
 
 @accepts_solution
 def eigenmodes(
-    prob,
-    x_bar,
-    freq_band=None,
+    prob: Any,
+    x_bar: np.ndarray,
+    freq_band: Optional[Tuple[float, float]] = None,
     *,
-    growth_band=None,
-    n_nodes=128,
-    n_probe=None,
-    eps=None,
-    eps_fb=1e-6,
-    u_floor=1e-8,
-    isentropic=False,
-    convected=None,
-    svd_tol=1e-10,
-    residual_tol=_RESIDUAL_TOL,
-    refine=True,
-    certify=True,
-    max_refine_rounds=_MAX_REFINE_ROUNDS,
-    rng=None,
-    contour=None,
-):
+    growth_band: Optional[Tuple[float, float]] = None,
+    n_nodes: int = 128,
+    n_probe: Optional[int] = None,
+    eps: Optional[float] = None,
+    eps_fb: float = 1e-6,
+    u_floor: float = 1e-8,
+    isentropic: bool = False,
+    convected: Optional[str] = None,
+    svd_tol: float = 1e-10,
+    residual_tol: float = _RESIDUAL_TOL,
+    refine: bool = True,
+    certify: bool = True,
+    max_refine_rounds: int = _MAX_REFINE_ROUNDS,
+    rng: Any = None,
+    contour: Optional[Contour] = None,
+) -> "EigenmodeResult":
     """Free-oscillation eigenmodes of the perturbation network in a region of the complex plane.
 
     Finds the complex frequencies ``omega`` at which ``A(omega)`` (the assembled
@@ -783,7 +815,7 @@ def eigenmodes(
     # uncertified afterwards, since the region completeness count is then untrustworthy too.
     ill_conditioned = [False]
 
-    def _tile_rank(sub):
+    def _tile_rank(sub: Contour) -> Optional[int]:
         """Eigenvalues enclosed by ``sub`` from the argument principle, or ``None`` if untrustworthy."""
         k, info = winding_count(factorizer.det_phase, sub)
         if k is None:
@@ -821,7 +853,7 @@ def eigenmodes(
             return None
         return k
 
-    def _search(subcontours, probe):
+    def _search(subcontours: Sequence[Contour], probe: int) -> tuple:
         """Beyn over each sub-contour, at the rank the argument principle dictates.
 
         A tile that encloses nothing is skipped: its moment matrix is analytically zero, and a
@@ -845,7 +877,7 @@ def eigenmodes(
         factorizer.clear()
         return cand_w, cand_v, sat
 
-    def _validate(cand_w, cand_v):
+    def _validate(cand_w: np.ndarray, cand_v: np.ndarray) -> tuple:
         """Polish, residual-filter, region-clip and de-duplicate the Beyn candidates."""
         oms, mds, res = [], [], []
         for w0, v0 in zip(cand_w, cand_v):
@@ -1016,7 +1048,7 @@ class EigenmodeResult:
         """Boolean mask of growing (unstable) modes (``Im(omega) < 0``)."""
         return self.omega.imag < 0.0
 
-    def _search_band(self):
+    def _search_band(self) -> Optional[Tuple[float, float, float, float]]:
         """Frequency/growth extent of the search contour.
 
         Returns
@@ -1035,7 +1067,7 @@ class EigenmodeResult:
         g_hi = -c.center.imag + c.ry
         return f_lo, f_hi, g_lo, g_hi
 
-    def _status(self):
+    def _status(self) -> Tuple[int, str]:
         """``(n_unstable, certification_text)`` for the repr headers."""
         n_unst = int(np.count_nonzero(self.unstable))
         if self.expected is None:
@@ -1133,7 +1165,7 @@ class EigenmodeResult:
         )
         return header + table
 
-    def mode_waves(self, i, edge):
+    def mode_waves(self, i: int, edge: int) -> np.ndarray:
         """Characteristic amplitudes ``(f, g, h)`` of mode ``i`` at ``edge``.
 
         Parameters
@@ -1152,7 +1184,7 @@ class EigenmodeResult:
         xe = self.modes[i, ns * edge : ns * edge + self.L[edge].shape[0]]
         return self.L[edge] @ xe
 
-    def mode_shape(self, i, basis="char"):
+    def mode_shape(self, i: int, basis: str = "char") -> np.ndarray:
         """Mode ``i`` projected onto every edge, shape ``(n_edges, n_char)``.
 
         Parameters
@@ -1176,7 +1208,7 @@ class EigenmodeResult:
             out[e] = w
         return out
 
-    def summary(self):
+    def summary(self) -> List[dict]:
         """List of per-mode dicts: frequency (Hz), growth rate (1/s), damping ratio, residual.
 
         Returns
@@ -1195,7 +1227,7 @@ class EigenmodeResult:
             for i in range(self.n_modes)
         ]
 
-    def sensitivities(self, solution=None, **kwargs):
+    def sensitivities(self, solution: Any = None, **kwargs: Any) -> "EigenmodeSensitivityResult":
         """Differentiate every mode of this spectrum with respect to the network's parameters.
 
         A bound form of :func:`sensitivity.eigenvalue_sensitivities`: the assembly settings
@@ -1240,7 +1272,7 @@ class EigenmodeResult:
         opts.update(kwargs)
         return eigenvalue_sensitivities(sol, self, **opts)
 
-    def plot_spectrum(self, **kwargs):
+    def plot_spectrum(self, **kwargs: Any) -> "go.Figure":
         """Plot the spectrum: growth rate vs modal frequency, with the stability boundary.
 
         The eigenvalues are markers in the ``(frequency, growth rate)`` plane (split about the
@@ -1258,7 +1290,7 @@ class EigenmodeResult:
         kwargs.setdefault("contour", self.contour)
         return _plot(self.freqs, self.growth_rates, residuals=self.residuals, **kwargs)
 
-    def plot_mode(self, i, basis="char", **kwargs):
+    def plot_mode(self, i: int, basis: str = "char", **kwargs: Any) -> "go.Figure":
         """Plot the shape of mode ``i`` (wave magnitude and phase along the edges).
 
         Parameters
@@ -1284,7 +1316,15 @@ class EigenmodeResult:
         )
         return _plot(shape, labels=labels, title=title, **kwargs)
 
-    def field_along_network(self, i, *, variable="p", spec=None, root=None, n_x=160):
+    def field_along_network(
+        self,
+        i: int,
+        *,
+        variable: str = "p",
+        spec: Any = None,
+        root: Optional[int] = None,
+        n_x: int = 160,
+    ) -> List["PathField"]:
         """Reconstruct mode ``i``'s spatial field along every root->leaf path.
 
         The continuous perturbation field *inside* every duct, recovered analytically
@@ -1329,7 +1369,9 @@ class EigenmodeResult:
             n_x=n_x,
         )
 
-    def intensity_along_network(self, i, *, energy_density=False, root=None, n_x=160):
+    def intensity_along_network(
+        self, i: int, *, energy_density: bool = False, root: Optional[int] = None, n_x: int = 160
+    ) -> List["PathField"]:
         """Acoustic intensity (or energy density) along the developed length, for mode ``i``.
 
         The spatial companion of :meth:`field_along_network`: reconstructs the **Myers
@@ -1368,17 +1410,17 @@ class EigenmodeResult:
 
     def animate_mode(
         self,
-        i,
+        i: Union[int, Sequence[int]],
         *,
-        variable="p",
-        basis=None,
-        root=None,
-        n_x=160,
-        n_frames=60,
-        normalize=True,
-        envelope=True,
-        **layout,
-    ):
+        variable: Union[str, Sequence[str]] = "p",
+        basis: Optional[str] = None,
+        root: Optional[int] = None,
+        n_x: int = 160,
+        n_frames: int = 60,
+        normalize: bool = True,
+        envelope: bool = True,
+        **layout: Any,
+    ) -> "go.Figure":
         """Animate one or more modes' spatial shapes over one phase cycle (slider + play).
 
         Draws the instantaneous physical perturbation ``Re{psi(x) e^{i theta}}`` along
@@ -1429,7 +1471,7 @@ class EigenmodeResult:
         from ...plotting import animate_mode_shape as _animate
         from ..fields.modeshape import resolve_specs
 
-        modes = [int(i)] if np.isscalar(i) else [int(m) for m in i]
+        modes = [int(cast(int, i))] if np.isscalar(i) else [int(m) for m in cast(Sequence[int], i)]
         specs = resolve_specs(variable, basis)
         multi_mode = len(modes) > 1
         multi_quantity = len(specs) > 1
@@ -1474,7 +1516,7 @@ class EigenmodeResult:
             **layout,
         )
 
-    def boundary_power(self, i=0):
+    def boundary_power(self, i: int = 0) -> "BoundaryPower":
         """Acoustic-power budget across the boundaries for mode ``i``.
 
         Attributes a mode's growth to the boundaries that feed or drain its acoustic
@@ -1500,7 +1542,7 @@ class EigenmodeResult:
 
         return _bp(self, i, terminals=self.terminals)
 
-    def energy_balance(self, i=0):
+    def energy_balance(self, i: int = 0) -> "ModalEnergyBalance":
         """Acoustic-energy budget and energy-derived growth rate of mode ``i``.
 
         Forms the node-wise ledger (interior generation, boundary flux, stored duct energy) and
@@ -1525,7 +1567,7 @@ class EigenmodeResult:
 
         return _meb(self, i)
 
-    def plot_boundary_power(self, i=0, **kwargs):
+    def plot_boundary_power(self, i: int = 0, **kwargs: Any) -> "go.Figure":
         """Bar chart of each boundary's signed acoustic-power share for mode ``i``.
 
         Returns

@@ -20,6 +20,7 @@ where the temperature jump rides on the composition change alone.
 
 import numpy as np
 
+from ..assembly.assemble import _warm_cache
 from ..assembly.recover import ES_HT, ES_MDOT, NS_EST, recover_all
 from ..elements.composite import is_composite
 from ..elements.ids import STREAM_INTRODUCING
@@ -54,11 +55,14 @@ def product_moles(prob, x):
     if prob.ti.shape[0] <= 6:  # not an equilibrium bundle (perfect gas / passive scalars)
         return np.zeros((prob.n_edges, 0))
     Np = int(prob.ti[6])
-    cache = np.zeros((prob.n_edges, Np + 1))  # [moles_0..moles_{Np-1}, T]
+    # The full per-edge layout, not merely the moles: a recovery writes its working
+    # space and the state it produces into the same row, and reads the moles back out
+    # of the front of it.
+    cache = _warm_cache(prob)
     est = np.zeros((NS_EST, prob.n_edges))
     mr = int(getattr(prob, "marker_row", -1))
     recover_all(prob.edge_model, prob.tf, prob.ti, np.ascontiguousarray(x), prob.area, prob.n_elem, mr, est, cache)
-    return cache[:, :Np]
+    return np.ascontiguousarray(cache[:, :Np])
 
 
 def stream_mass_fractions(elements, species_set):

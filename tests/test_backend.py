@@ -181,7 +181,11 @@ def test_a_real_state_stays_real_through_every_reacting_entry_point():
         (eq_marker_state_ke_warm, (tf, ti, xi, 0.5, mdot, p, ht, area, np.zeros(64))),
     )
     for fn, args in calls:
-        for value in fn(*args):
+        # A producer writes its state into space the caller owns, so the buffer is real
+        # here and a complex form reached by mistake would refuse to write into it.
+        st = np.zeros(4)
+        fn(*args, st)
+        for value in st:
             assert not np.iscomplexobj(np.asarray(value)), f"{fn.__name__} returned a complex state"
 
 

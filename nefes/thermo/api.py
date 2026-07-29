@@ -66,18 +66,19 @@ def thermo_update(model_id, tf, ti, Z_el, h, p, mode, out):
         raise ValueError("unknown thermo model_id")
 
 
-def thermo_state(model_id, tf, ti, Z_el, h, p):
-    """Return scalar ``(T, rho, c, W)`` from a thermodynamic point (hot path)."""
+def thermo_state(model_id, tf, ti, Z_el, h, p, st):
+    """Write scalar ``(T, rho, c, W)`` for a thermodynamic point into ``st`` (hot path)."""
     if model_id == PERFECT_GAS:
-        return pg_state(tf, h, p)
-    if model_id == EQ_KERNEL:
-        return eq_kernel_state(tf, ti, _packed(Z_el), h, p)
-    if model_id == EQ_FROZEN:
-        return eq_frozen_state(tf, ti, _packed(Z_el), h, p)
-    raise ValueError("unknown thermo model_id")
+        pg_state(tf, h, p, st)
+    elif model_id == EQ_KERNEL:
+        eq_kernel_state(tf, ti, _packed(Z_el), h, p, st)
+    elif model_id == EQ_FROZEN:
+        eq_frozen_state(tf, ti, _packed(Z_el), h, p, st)
+    else:
+        raise ValueError("unknown thermo model_id")
 
 
-def thermo_state_warm(model_id, tf, ti, Z_el, h, p, cache):
+def thermo_state_warm(model_id, tf, ti, Z_el, h, p, cache, st):
     """:func:`thermo_state`, seeding the equilibrium from a per-edge ``cache``.
 
     Same result as :func:`thermo_state` -- the equilibrium is unique, so ``cache`` only
@@ -91,12 +92,13 @@ def thermo_state_warm(model_id, tf, ti, Z_el, h, p, cache):
     thermo_state : the same states without a warm start.
     """
     if model_id == PERFECT_GAS:
-        return pg_state(tf, h, p)
-    if model_id == EQ_KERNEL:
-        return eq_kernel_state_warm(tf, ti, _packed(Z_el), h, p, cache)
-    if model_id == EQ_FROZEN:
-        return eq_frozen_state(tf, ti, _packed(Z_el), h, p)
-    raise ValueError("unknown thermo model_id")
+        pg_state(tf, h, p, st)
+    elif model_id == EQ_KERNEL:
+        eq_kernel_state_warm(tf, ti, _packed(Z_el), h, p, cache, st)
+    elif model_id == EQ_FROZEN:
+        eq_frozen_state(tf, ti, _packed(Z_el), h, p, st)
+    else:
+        raise ValueError("unknown thermo model_id")
 
 
 def thermo_total_pressure(model_id, tf, M, p, T, c, W):

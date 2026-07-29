@@ -233,8 +233,11 @@ def _reacting_caloric(prob, x, est, e):
     ht = complex(x[2, e])
     p = float(est[ES_P, e])
     d = 1e-30
-    drho_dh = thermo_state(mid, prob.tf, prob.ti, xi, ht + 1j * d, complex(p))[1].imag / d
-    drho_dp = thermo_state(mid, prob.tf, prob.ti, xi, ht + 0j, p + 1j * d)[1].imag / d
+    probe = np.zeros(4, dtype=np.complex128)
+    thermo_state(mid, prob.tf, prob.ti, xi, ht + 1j * d, complex(p), probe)
+    drho_dh = probe[1].imag / d
+    thermo_state(mid, prob.tf, prob.ti, xi, ht + 0j, p + 1j * d, probe)
+    drho_dp = probe[1].imag / d
     return 1.0 / drho_dh, -drho_dp / drho_dh
 
 

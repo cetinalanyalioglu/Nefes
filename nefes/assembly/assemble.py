@@ -26,6 +26,7 @@ from .recover import ES_MDOT, NS_EST
 if not cython.compiled:  # a compiled build cimports these instead
     from ..assembly._prim import kview2, kviewi, kzeros
     from ..elements.kernels import node_donor, node_residual
+    from ..thermo.edge_state import KE_STATE_SLOTS
     from .recover import recover_all, recover_edge
     from .smooth import smooth_step
 
@@ -304,7 +305,7 @@ def _warm_cache(prob):
     composition, and the two slots after them seed the outer kinetic-energy density root, one
     per leg -- ``Np + 1`` for the equilibrium leg, ``Np + 2`` for the frozen one, since a
     marker-gated edge solves both at its own density.  Reacting models only; the perfect gas
-    gets the no-op ``(E, 0)``.
+    gets a row of ``KE_STATE_SLOTS`` alone, which carries the recovered state.
 
     After those comes the equilibrium engine's working space, one edge's worth per row.  An
     equilibrium solve wants about a dozen working arrays and converges in microseconds, so
@@ -321,9 +322,11 @@ def _warm_cache(prob):
     diverging the cold first solve.
     """
     if prob.model_id == PERFECT_GAS or np.size(prob.ti) <= 7:
-        return np.zeros((prob.n_edges, 0), dtype=np.float64)
+        # No chemistry to warm-start, but a row still carries the recovered state,
+        # which every model writes through rather than returning.
+        return np.zeros((prob.n_edges, KE_STATE_SLOTS), dtype=np.float64)
     Np = int(prob.ti[6])
-    width = Np + 3 + int(equil_scratch_len(Np, int(prob.ti[0]), int(prob.ti[7])))
+    width = Np + 3 + int(equil_scratch_len(Np, int(prob.ti[0]), int(prob.ti[7]))) + KE_STATE_SLOTS
     return np.zeros((prob.n_edges, width), dtype=np.float64)
 
 

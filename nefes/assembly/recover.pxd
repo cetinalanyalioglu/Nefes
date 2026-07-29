@@ -17,7 +17,7 @@
 
 cimport cython
 
-from nefes.assembly._prim cimport prim_t
+from nefes.assembly._prim cimport kscratch, kzeros, prim_t
 from nefes.assembly.closure cimport closure_solve
 # ``thermo_state_warm`` is deliberately not among these.  Its only callers here are in
 # ``enrich_caloric``, which runs once per converged solution rather than per residual and
@@ -25,8 +25,8 @@ from nefes.assembly.closure cimport closure_solve
 from nefes.thermo.api cimport (EQ_FROZEN, EQ_KERNEL, EQ_MARKER, EQ_TABLE,
                                PERFECT_GAS)
 from nefes.thermo.api cimport thermo_state, thermo_total_pressure
-from nefes.thermo.edge_state cimport (eq_frozen_state_ke, eq_kernel_state_ke_warm,
-                                      eq_marker_state_ke_warm)
+from nefes.thermo.edge_state cimport (KE_STATE_SLOTS, eq_frozen_state_ke,
+                                      eq_kernel_state_ke_warm, eq_marker_state_ke_warm)
 
 # ``cython.locals`` cannot spell a multi-word type, so the one used here gets a name.
 ctypedef long long i64
@@ -40,7 +40,10 @@ cdef long PERFECT_GAS, EQ_KERNEL, EQ_FROZEN, EQ_MARKER
 cdef long ES_MDOT, ES_P, ES_HT, ES_RHO, ES_U, ES_T, ES_C, ES_M, ES_PT, ES_AREA
 cdef long ES_W, ES_CP, ES_DHDRHO, ES_DHDP, NS_EST
 
-@cython.locals(rho=prim_t, h=prim_t, _rho2=prim_t, T=prim_t, c=prim_t, W=prim_t,
+cpdef prim_t[::1] _state_slot(double[::1] cache, prim_t z)
+
+
+@cython.locals(rho=prim_t, h=prim_t, T=prim_t, c=prim_t, W=prim_t, st=prim_t[::1],
                u=prim_t, M=prim_t, pt=prim_t, gamma=prim_t)
 cpdef void recover_edge(long model_id, double[::1] tf, i64[::1] ti, prim_t mdot, prim_t p,
                         prim_t ht, double area, prim_t[:] Z_el, prim_t marker,

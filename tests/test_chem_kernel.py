@@ -16,6 +16,7 @@ import pytest
 
 from nefes.thermo.configure import equilibrium
 from nefes.thermo.edge_state import eq_kernel_state_from_Z
+from tests._probe import state_of
 
 DATA = os.path.join(os.path.dirname(os.path.dirname(__file__)), "nefes", "thermo", "data")
 H2O2 = os.path.join(DATA, "h2o2.yaml")
@@ -60,7 +61,7 @@ def test_public_and_solver_paths_agree(which, phi, p):
 
     ref = gas.equilibrate_HP(Z, h, p, T_guess=2200.0)
     assert ref.converged
-    T, rho, c, W = eq_kernel_state_from_Z(cfg.tf, cfg.ti, np.ascontiguousarray(Z), h, p)
+    T, rho, c, W = state_of(eq_kernel_state_from_Z, cfg.tf, cfg.ti, np.ascontiguousarray(Z), h, p)
 
     assert T == pytest.approx(ref.T, rel=1e-6)
     assert c == pytest.approx(ref.a_equilibrium, rel=1e-6)
@@ -81,19 +82,19 @@ def test_kernel_complex_step_matches_fd():
     eps = 1e-20
 
     # d/dh
-    cs = eq_kernel_state_from_Z(cfg.tf, cfg.ti, Zc.astype(complex), complex(h, eps), complex(p, 0.0))
+    cs = state_of(eq_kernel_state_from_Z, cfg.tf, cfg.ti, Zc.astype(complex), complex(h, eps), complex(p, 0.0))
     dh = 1e-2
-    fp = eq_kernel_state_from_Z(cfg.tf, cfg.ti, Zc, h + dh, p)
-    fm = eq_kernel_state_from_Z(cfg.tf, cfg.ti, Zc, h - dh, p)
+    fp = state_of(eq_kernel_state_from_Z, cfg.tf, cfg.ti, Zc, h + dh, p)
+    fm = state_of(eq_kernel_state_from_Z, cfg.tf, cfg.ti, Zc, h - dh, p)
     for k in range(3):
         fd = (fp[k] - fm[k]) / (2 * dh)
         assert cs[k].imag / eps == pytest.approx(fd, rel=1e-5, abs=1e-10)
 
     # d/dp
-    cs = eq_kernel_state_from_Z(cfg.tf, cfg.ti, Zc.astype(complex), complex(h, 0.0), complex(p, eps))
+    cs = state_of(eq_kernel_state_from_Z, cfg.tf, cfg.ti, Zc.astype(complex), complex(h, 0.0), complex(p, eps))
     dp = 1.0
-    fp = eq_kernel_state_from_Z(cfg.tf, cfg.ti, Zc, h, p + dp)
-    fm = eq_kernel_state_from_Z(cfg.tf, cfg.ti, Zc, h, p - dp)
+    fp = state_of(eq_kernel_state_from_Z, cfg.tf, cfg.ti, Zc, h, p + dp)
+    fm = state_of(eq_kernel_state_from_Z, cfg.tf, cfg.ti, Zc, h, p - dp)
     for k in range(3):
         fd = (fp[k] - fm[k]) / (2 * dp)
         assert cs[k].imag / eps == pytest.approx(fd, rel=1e-5, abs=1e-10)
@@ -101,14 +102,14 @@ def test_kernel_complex_step_matches_fd():
     # d/dZ[0]
     Zci = Zc.astype(complex)
     Zci[0] = complex(Z[0], eps)
-    cs = eq_kernel_state_from_Z(cfg.tf, cfg.ti, Zci, complex(h, 0.0), complex(p, 0.0))
+    cs = state_of(eq_kernel_state_from_Z, cfg.tf, cfg.ti, Zci, complex(h, 0.0), complex(p, 0.0))
     dz = 1e-7
     Zp = Zc.copy()
     Zp[0] += dz
     Zm = Zc.copy()
     Zm[0] -= dz
-    fp = eq_kernel_state_from_Z(cfg.tf, cfg.ti, Zp, h, p)
-    fm = eq_kernel_state_from_Z(cfg.tf, cfg.ti, Zm, h, p)
+    fp = state_of(eq_kernel_state_from_Z, cfg.tf, cfg.ti, Zp, h, p)
+    fm = state_of(eq_kernel_state_from_Z, cfg.tf, cfg.ti, Zm, h, p)
     for k in range(3):
         fd = (fp[k] - fm[k]) / (2 * dz)
         assert cs[k].imag / eps == pytest.approx(fd, rel=1e-5, abs=1e-8)
@@ -140,7 +141,7 @@ def test_kernel_masks_condensed_feed_from_products():
     ref = equilibrate_HP(lib, {lib.elements[i]: float(Z[i]) for i in range(len(Z))}, h, p, T_guess=2300.0)
     assert ref.converged
     assert float(np.real(ref.X[lib.species_index["Jet-A(L)"]])) == 0.0  # masked from the products
-    T, rho, c, W = eq_kernel_state_from_Z(cfg.tf, cfg.ti, np.ascontiguousarray(Z), h, p)
+    T, rho, c, W = state_of(eq_kernel_state_from_Z, cfg.tf, cfg.ti, np.ascontiguousarray(Z), h, p)
     assert T == pytest.approx(ref.T, rel=1e-6)
     assert float(np.real(T)) > 2200.0  # not the ~1984 K spurious-product result
 
@@ -176,7 +177,7 @@ def test_kernel_drops_absent_element():
     for sp in ["CO2", "CO", "CH4"]:  # carbon products absent from the compacted solve
         assert float(np.real(ref.X[lib.species_index[sp]])) == pytest.approx(0.0, abs=1e-12)
 
-    T, rho, c, W = eq_kernel_state_from_Z(cfg.tf, cfg.ti, np.ascontiguousarray(Z), h, p)
+    T, rho, c, W = state_of(eq_kernel_state_from_Z, cfg.tf, cfg.ti, np.ascontiguousarray(Z), h, p)
     assert T == pytest.approx(ref.T, rel=1e-6)
     assert c == pytest.approx(ref.a_equilibrium, rel=1e-6)
     assert rho == pytest.approx(ref.rho, rel=3e-5)
@@ -184,9 +185,9 @@ def test_kernel_drops_absent_element():
     # complex-step through h stays finite and matches FD despite the dropped element
     eps, dh = 1e-20, 1e-2
     Zc = np.ascontiguousarray(Z).astype(complex)
-    cs = eq_kernel_state_from_Z(cfg.tf, cfg.ti, Zc, complex(h, eps), complex(p, 0.0))
-    fp = eq_kernel_state_from_Z(cfg.tf, cfg.ti, np.ascontiguousarray(Z), h + dh, p)
-    fm = eq_kernel_state_from_Z(cfg.tf, cfg.ti, np.ascontiguousarray(Z), h - dh, p)
+    cs = state_of(eq_kernel_state_from_Z, cfg.tf, cfg.ti, Zc, complex(h, eps), complex(p, 0.0))
+    fp = state_of(eq_kernel_state_from_Z, cfg.tf, cfg.ti, np.ascontiguousarray(Z), h + dh, p)
+    fm = state_of(eq_kernel_state_from_Z, cfg.tf, cfg.ti, np.ascontiguousarray(Z), h - dh, p)
     for k in range(3):
         assert np.isfinite(cs[k].imag)
         assert cs[k].imag / eps == pytest.approx((fp[k] - fm[k]) / (2 * dh), rel=1e-5, abs=1e-10)
@@ -220,7 +221,7 @@ def test_kernel_cold_near_inert_mixture_stays_finite():
     h = enthalpy_mass(lib, Y, 400.0)
 
     cfg = equilibrium(lib)
-    T, rho, c, W = eq_kernel_state_from_Z(cfg.tf, cfg.ti, np.ascontiguousarray(Z), h, p)
+    T, rho, c, W = state_of(eq_kernel_state_from_Z, cfg.tf, cfg.ti, np.ascontiguousarray(Z), h, p)
 
     assert np.isfinite(T) and np.isfinite(rho) and np.isfinite(c) and np.isfinite(W)
     assert float(T) == pytest.approx(400.0, abs=1.0)  # cold air barely reacts
@@ -266,7 +267,7 @@ def test_frozen_from_xi_matches_properties():
     Y = _blend(lib, streams, xi)
     Tin, p = 400.0, 2.0e5
     h = enthalpy_mass(lib, Y, Tin)
-    T, rho, c, W = eq_frozen_state(cfg.tf, cfg.ti, np.ascontiguousarray(xi), h, p)
+    T, rho, c, W = state_of(eq_frozen_state, cfg.tf, cfg.ti, np.ascontiguousarray(xi), h, p)
 
     props = gas.properties(Y, T, p)
     assert T == pytest.approx(Tin, abs=1e-2)  # frozen recovers the feed temperature
@@ -292,14 +293,14 @@ def test_frozen_from_xi_complex_step():
     for i in range(len(xi)):
         xci = xc.astype(complex)
         xci[i] = complex(xi[i], eps)
-        cs = eq_frozen_state(cfg.tf, cfg.ti, xci, complex(h, 0.0), complex(p, 0.0))
+        cs = state_of(eq_frozen_state, cfg.tf, cfg.ti, xci, complex(h, 0.0), complex(p, 0.0))
         dz = 1e-7
         xp = xc.copy()
         xp[i] += dz
         xm = xc.copy()
         xm[i] -= dz
-        fp = eq_frozen_state(cfg.tf, cfg.ti, xp, h, p)
-        fm = eq_frozen_state(cfg.tf, cfg.ti, xm, h, p)
+        fp = state_of(eq_frozen_state, cfg.tf, cfg.ti, xp, h, p)
+        fm = state_of(eq_frozen_state, cfg.tf, cfg.ti, xm, h, p)
         for k in (0, 1):
             fd = (fp[k] - fm[k]) / (2 * dz)
             if abs(fd) > 1e-6:
@@ -324,7 +325,7 @@ def test_comixed_fuels_are_resolvable():
     Y = _blend(lib, streams, xi)
     Tin, p = 350.0, 1.5e5
     h = enthalpy_mass(lib, Y, Tin)
-    T, rho, c, W = eq_frozen_state(cfg.tf, cfg.ti, np.ascontiguousarray(xi), h, p)
+    T, rho, c, W = state_of(eq_frozen_state, cfg.tf, cfg.ti, np.ascontiguousarray(xi), h, p)
     props = gas.properties(Y, T, p)
     assert T == pytest.approx(Tin, abs=1e-2)
     assert rho == pytest.approx(props.rho, rel=3e-5)

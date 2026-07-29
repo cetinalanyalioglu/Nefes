@@ -64,6 +64,12 @@ if not cython.compiled:  # a compiled build cimports these instead
 
 _OFF_BLOCKS = 3  # p_ref, T_init, T_init_frozen precede the flat data blocks
 
+# The tail of a per-edge row carries three states the closures write through rather than
+# return: the one the caller asked for, one for a blended leg, and one for the inner
+# evaluations of the kinetic-energy root.  Four values each, at two floats a value so the
+# complex path fits the same room, and each distinct because they are live together.
+KE_STATE_SLOTS = 24
+
 # Transition width of the burnt-marker blend gate (nefes.smooth.marker_gate).  Gentle (so the
 # coupled solve stays Newton-friendly); the gate's zero-leak normalization makes the converged
 # accuracy independent of it -- a frozen edge is pure frozen, a burnt edge pure equilibrium.
@@ -203,7 +209,7 @@ def _feed_blocks(tf, ti):
     return Nfeed, feed_coeffs, feed_Tint
 
 
-def eq_kernel_state_from_Z(tf, ti, Z_el, h, p):
+def eq_kernel_state_from_Z(tf, ti, Z_el, h, p, st):
     """HP-equilibrium state ``(T, rho, c_eq, W)`` for an explicit elemental ``Z_el``.
 
     The stream-free entry point: ``Z_el`` is the gram-fraction elemental vector
@@ -230,12 +236,16 @@ def eq_kernel_state_from_Z(tf, ti, Z_el, h, p):
     # once rather than per edge per Newton step, so the allocations do not signify.  Spelled
     # as an empty slice rather than an empty buffer, which is not a thing a compiled build
     # can allocate.
-    st = kzeros(6, h)
-    equil_state_cs(coeffs, Tint, Af, b0, h, p, p_ref, T_init, ng, nj_init, tf[0:0], st)
-    return st[0], st[1], st[2], 1.0 / st[3]
+    # The solve reports six values; the state is the first three and the molar mass.
+    full = kzeros(6, h)
+    equil_state_cs(coeffs, Tint, Af, b0, h, p, p_ref, T_init, ng, nj_init, tf[0:0], full)
+    st[0] = full[0]
+    st[1] = full[1]
+    st[2] = full[2]
+    st[3] = 1.0 / full[3]
 
 
-def eq_kernel_state_from_Z_warm(tf, ti, Z_el, h, p, cache):
+def eq_kernel_state_from_Z_warm(tf, ti, Z_el, h, p, cache, st):
     """HP-equilibrium state ``(T, rho, c_eq, W)``, warm-started from ``cache``.
 
     Identical to :func:`eq_kernel_state_from_Z`, but the element-potential Newton seeds
@@ -302,13 +312,16 @@ def eq_kernel_state_from_Z_warm(tf, ti, Z_el, h, p, cache):
         for j in range(Np):
             cache[j] = kreal(nj[j])
         cache[Np] = kreal(T)
-    return T, rho, c, 1.0 / ntot
+    st[0] = T
+    st[1] = rho
+    st[2] = c
+    st[3] = 1.0 / ntot
 
 
-def eq_kernel_state_warm(tf, ti, xi, h, p, cache):
+def eq_kernel_state_warm(tf, ti, xi, h, p, cache, st):
     """Warm-started :func:`eq_kernel_state`: maps ``xi`` to ``Z`` then seeds from ``cache``."""
     Z = _xi_to_Z(tf, ti, xi)
-    return eq_kernel_state_from_Z_warm(tf, ti, Z, h, p, cache)
+    eq_kernel_state_from_Z_warm(tf, ti, Z, h, p, cache, st)
 
 
 def _xi_to_Z(tf, ti, xi):
@@ -329,17 +342,17 @@ def _xi_to_Z(tf, ti, xi):
     return Z
 
 
-def eq_kernel_state(tf, ti, xi, h, p):
+def eq_kernel_state(tf, ti, xi, h, p, st):
     """HP-equilibrium state ``(T, rho, c_eq, W)`` for transported mixture fractions ``xi``.
 
     Maps ``xi`` to the elemental composition (a linear, complex-analytic blend of
     the feed streams) and delegates to :func:`eq_kernel_state_from_Z`.
     """
     Z = _xi_to_Z(tf, ti, xi)
-    return eq_kernel_state_from_Z(tf, ti, Z, h, p)
+    eq_kernel_state_from_Z(tf, ti, Z, h, p, st)
 
 
-def eq_frozen_state(tf, ti, xi, h, p):
+def eq_frozen_state(tf, ti, xi, h, p, st):
     """Frozen real-gas state ``(T, rho, c_frozen, W)`` of the unburnt mixture ``xi``.
 
     The unburnt species moles are the forward blend ``n_feed = xi @ Nfeed`` of the
@@ -358,10 +371,13 @@ def eq_frozen_state(tf, ti, xi, h, p):
         n_feed[f] = acc
 
     T, rho, c, ntot = frozen_state_from_moles_cs(feed_coeffs, feed_Tint, n_feed, h, p, T_init_fr)
-    return T, rho, c, 1.0 / ntot
+    st[0] = T
+    st[1] = rho
+    st[2] = c
+    st[3] = 1.0 / ntot
 
 
-def eq_marker_state(tf, ti, xi, marker, h, p):
+def eq_marker_state(tf, ti, xi, marker, h, p, st):
     """Marker-gated blend of the frozen and equilibrium states ``(T, rho, c, W)``.
 
     Runs **both** closures at the transported point ``(xi, h, p)`` and blends each recovered
@@ -375,13 +391,14 @@ def eq_marker_state(tf, ti, xi, marker, h, p):
     cold ``T``, the burnt mixture to the flame ``T`` -- so both solves always converge and the
     gate selects the physical one.  Complex-step-safe (smooth gate, complex-analytic closures).
     """
-    Tf, rf, cf, Wf = eq_frozen_state(tf, ti, xi, h, p)
-    Te, re, ce, We = eq_kernel_state(tf, ti, xi, h, p)
+    leg = kzeros(4, h)  # the stream-free path, called once rather than per edge
+    eq_frozen_state(tf, ti, xi, h, p, leg)
+    eq_kernel_state(tf, ti, xi, h, p, st)
     g = marker_gate(marker, MARKER_GATE_WIDTH)
-    return (1.0 - g) * Tf + g * Te, (1.0 - g) * rf + g * re, (1.0 - g) * cf + g * ce, (1.0 - g) * Wf + g * We
+    _blend_into(st, leg, g)
 
 
-def eq_marker_state_warm(tf, ti, xi, marker, h, p, cache):
+def eq_marker_state_warm(tf, ti, xi, marker, h, p, cache, st):
     """Warm-started :func:`eq_marker_state`: the equilibrium leg seeds from ``cache``.
 
     Identical to :func:`eq_marker_state`, but the (dominant-cost) burnt equilibrium solve is
@@ -390,10 +407,31 @@ def eq_marker_state_warm(tf, ti, xi, marker, h, p, cache):
     (its blend weight may be ~0), so the cache stays populated and the burnt product moles are
     available for post-processing on any reacting edge.
     """
-    Tf, rf, cf, Wf = eq_frozen_state(tf, ti, xi, h, p)
-    Te, re, ce, We = eq_kernel_state_warm(tf, ti, xi, h, p, cache)
+    leg = _blend_slot(cache, h)
+    eq_frozen_state(tf, ti, xi, h, p, leg)
+    eq_kernel_state_warm(tf, ti, xi, h, p, cache, st)
     g = marker_gate(marker, MARKER_GATE_WIDTH)
-    return (1.0 - g) * Tf + g * Te, (1.0 - g) * rf + g * re, (1.0 - g) * cf + g * ce, (1.0 - g) * Wf + g * We
+    _blend_into(st, leg, g)
+
+
+def _blend_slot(cache, z):
+    """The row's blended-leg state, at ``z``'s dtype, or a buffer of its own if too narrow."""
+    if cache.shape[0] >= KE_STATE_SLOTS:
+        return kscratch(cache, cache.shape[0] - 16, 4, z)
+    return kzeros(4, z)
+
+
+def _inner_slot(cache, z):
+    """The row's inner-evaluation state, at ``z``'s dtype, or a buffer of its own."""
+    if cache.shape[0] >= KE_STATE_SLOTS:
+        return kscratch(cache, cache.shape[0] - 8, 4, z)
+    return kzeros(4, z)
+
+
+def _blend_into(st, leg, g):
+    """Weight ``st`` towards ``leg`` by ``1 - g``, in place: ``st = (1-g) leg + g st``."""
+    for i in range(4):
+        st[i] = (1.0 - g) * leg[i] + g * st[i]
 
 
 def eq_total_pressure(M, p, T, c, W):
@@ -412,11 +450,19 @@ def eq_total_pressure(M, p, T, c, W):
 # and hence its own ``u`` and ``h``.
 
 
-def _ke_inner_state(frozen, tf, ti, xi, h, p, cache):
-    """Static reacting state ``(T, rho, c, W)`` at ``(xi, h, p)`` for the selected leg."""
+def _ke_inner_state(frozen, tf, ti, xi, h, p, cache, st):
+    """Static reacting state at ``(xi, h, p)`` for the selected leg, into ``st``."""
     if frozen == 0:
-        return eq_kernel_state_warm(tf, ti, xi, h, p, cache)
-    return eq_frozen_state(tf, ti, xi, h, p)
+        eq_kernel_state_warm(tf, ti, xi, h, p, cache, st)
+    else:
+        eq_frozen_state(tf, ti, xi, h, p, st)
+
+
+def _ke_inner_rho(frozen, tf, ti, xi, h, p, cache):
+    """Just the density of the inner state, which is all the root iteration reads."""
+    st = _inner_slot(cache, h)
+    _ke_inner_state(frozen, tf, ti, xi, h, p, cache, st)
+    return st[1]
 
 
 def _ke_secant(frozen, tf, ti, xi_r, k, p_r, ht_r, cache, a, fa, b, fb):
@@ -429,7 +475,7 @@ def _ke_secant(frozen, tf, ti, xi_r, k, p_r, ht_r, cache, a, fa, b, fb):
     rho = 0.5 * (a + b)
     for _ in range(KE_ROOT_MAX_STEPS):
         h = ht_r - k / (rho * rho)
-        f = rho - _ke_inner_state(frozen, tf, ti, xi_r, h, p_r, cache)[1]
+        f = rho - _ke_inner_rho(frozen, tf, ti, xi_r, h, p_r, cache)
         if f < 0.0:
             a = rho
             fa = f
@@ -483,7 +529,7 @@ def _ke_root_real(frozen, tf, ti, xi_r, mdot_r, p_r, ht_r, area_r, cache):
     if cache.shape[0] > slot and cache[slot] > 0.0:
         rho_seed = cache[slot]
         h = ht_r - k / (rho_seed * rho_seed)
-        f_seed = rho_seed - _ke_inner_state(frozen, tf, ti, xi_r, h, p_r, cache)[1]
+        f_seed = rho_seed - _ke_inner_rho(frozen, tf, ti, xi_r, h, p_r, cache)
         # Step off the seed on the side the root must lie, widening until the pair straddles.
         step = KE_WARM_PROBE
         for attempt in range(KE_WARM_TRIES):
@@ -492,13 +538,13 @@ def _ke_root_real(frozen, tf, ti, xi_r, mdot_r, p_r, ht_r, area_r, cache):
                 fb = f_seed
                 a = rho_seed / (1.0 + step)
                 h = ht_r - k / (a * a)
-                fa = a - _ke_inner_state(frozen, tf, ti, xi_r, h, p_r, cache)[1]
+                fa = a - _ke_inner_rho(frozen, tf, ti, xi_r, h, p_r, cache)
             else:  # root above the seed
                 a = rho_seed
                 fa = f_seed
                 b = rho_seed * (1.0 + step)
                 h = ht_r - k / (b * b)
-                fb = b - _ke_inner_state(frozen, tf, ti, xi_r, h, p_r, cache)[1]
+                fb = b - _ke_inner_rho(frozen, tf, ti, xi_r, h, p_r, cache)
             if fa < 0.0 <= fb:
                 if b - a <= KE_ROOT_TOL * (a + 1.0):  # already pinned to tolerance
                     rho = 0.5 * (a + b)
@@ -509,13 +555,13 @@ def _ke_root_real(frozen, tf, ti, xi_r, mdot_r, p_r, ht_r, area_r, cache):
             step = KE_WARM_COARSE if attempt == 0 else step * KE_WARM_GROWTH
 
     # Zero-velocity density (all total enthalpy is static): the lower bracket.
-    rho_lo = _ke_inner_state(frozen, tf, ti, xi_r, ht_r, p_r, cache)[1]
+    rho_lo = _ke_inner_rho(frozen, tf, ti, xi_r, ht_r, p_r, cache)
     if k / (rho_lo * rho_lo) <= 1e-300:  # quiescent / vanishing flux: h_s = h_t
         return ht_r
 
     # F(rho_lo) < 0: the implied static state h_t - k/rho_lo^2 is colder, hence denser than rho_lo.
     h = ht_r - k / (rho_lo * rho_lo)
-    f_lo = rho_lo - _ke_inner_state(frozen, tf, ti, xi_r, h, p_r, cache)[1]
+    f_lo = rho_lo - _ke_inner_rho(frozen, tf, ti, xi_r, h, p_r, cache)
     if f_lo >= 0.0:  # degenerate closure response; fall back to the quiescent state
         return ht_r
 
@@ -525,7 +571,7 @@ def _ke_root_real(frozen, tf, ti, xi_r, mdot_r, p_r, ht_r, area_r, cache):
     bracketed = False
     for _ in range(KE_BRACKET_MAX_DOUBLES):
         h = ht_r - k / (rho_hi * rho_hi)
-        fb = rho_hi - _ke_inner_state(frozen, tf, ti, xi_r, h, p_r, cache)[1]
+        fb = rho_hi - _ke_inner_rho(frozen, tf, ti, xi_r, h, p_r, cache)
         if fb > 0.0:
             bracketed = True
             break
@@ -539,7 +585,7 @@ def _ke_root_real(frozen, tf, ti, xi_r, mdot_r, p_r, ht_r, area_r, cache):
     return ht_r - k / (rho * rho)
 
 
-def _ke_state_complex(frozen, tf, ti, xi, mdot, p, ht, area, cache, h_s):
+def _ke_state_complex(frozen, tf, ti, xi, mdot, p, ht, area, cache, h_s, st):
     """Static state at ``h_s`` carrying the root's imaginary response to every seed.
 
     The kinetic-energy root ``G(h) = h_t - 1/2 (mdot/(rho(h) A))^2 - h`` is solved on the
@@ -567,19 +613,19 @@ def _ke_state_complex(frozen, tf, ti, xi, mdot, p, ht, area, cache, h_s):
         xr[i] = xc[i].real
     # d rho / d h at the converged point (complex step on the static enthalpy)
     eps = 1e-30
-    inner_h = _ke_inner_state(frozen, tf, ti, xr, complex(h_s, eps), complex(p_r, 0.0), cache)[1]
+    inner_h = _ke_inner_rho(frozen, tf, ti, xr, complex(h_s, eps), complex(p_r, 0.0), cache)
     rho_h = inner_h.imag / eps
     rho_r = kreal(inner_h)
     gp = (mdot_r * mdot_r / (rho_r * rho_r * rho_r * area_r * area_r)) * rho_h - 1.0
     # input-seed contribution to G at the fixed real root (rho carries the p / xi seeds)
-    rho0 = _ke_inner_state(frozen, tf, ti, xc, complex(h_s, 0.0), p, cache)[1]
+    rho0 = _ke_inner_rho(frozen, tf, ti, xc, complex(h_s, 0.0), p, cache)
     u0 = mdot / (rho0 * area)
     g0 = ht - 0.5 * u0 * u0 - h_s
     im_hs = -g0.imag / gp
-    return _ke_inner_state(frozen, tf, ti, xc, complex(h_s, im_hs), p, cache)
+    _ke_inner_state(frozen, tf, ti, xc, complex(h_s, im_hs), p, cache, st)
 
 
-def _attach_ke_state(frozen, tf, ti, xi, mdot, p, ht, area, cache, h_s):
+def _attach_ke_state(frozen, tf, ti, xi, mdot, p, ht, area, cache, h_s, st):
     """Recover ``(T, rho, c, W)`` at the converged static enthalpy ``h_s`` (dtype-dispatched).
 
     Real inputs give the bare static state at ``h_s``; a complex-step seed on any input
@@ -594,8 +640,9 @@ def _attach_ke_state(frozen, tf, ti, xi, mdot, p, ht, area, cache, h_s):
         or np.iscomplexobj(ht)
         or np.iscomplexobj(area)
     ):
-        return _KE_SEEDED(frozen, tf, ti, xi, mdot, p, ht, area, cache, h_s)
-    return _KE_PLAIN(frozen, tf, ti, xi, h_s, p, cache)
+        _KE_SEEDED(frozen, tf, ti, xi, mdot, p, ht, area, cache, h_s, st)
+    else:
+        _KE_PLAIN(frozen, tf, ti, xi, h_s, p, cache, st)
 
 
 if not cython.compiled and BACKEND == "numba":
@@ -605,7 +652,7 @@ if not cython.compiled and BACKEND == "numba":
     from numba.extending import overload
 
     @overload(_attach_ke_state, inline="always")
-    def _attach_ke_state_ovl(frozen, tf, ti, xi, mdot, p, ht, area, cache, h_s):
+    def _attach_ke_state_ovl(frozen, tf, ti, xi, mdot, p, ht, area, cache, h_s, st):
         xi_complex = getattr(xi, "dtype", None) is not None and isinstance(xi.dtype, types.Complex)
         any_complex = (
             xi_complex
@@ -616,18 +663,18 @@ if not cython.compiled and BACKEND == "numba":
         )
         if any_complex:
 
-            def impl(frozen, tf, ti, xi, mdot, p, ht, area, cache, h_s):
-                return _ke_state_complex(frozen, tf, ti, xi, mdot, p, ht, area, cache, h_s)
+            def impl(frozen, tf, ti, xi, mdot, p, ht, area, cache, h_s, st):
+                _ke_state_complex(frozen, tf, ti, xi, mdot, p, ht, area, cache, h_s, st)
 
             return impl
 
-        def impl(frozen, tf, ti, xi, mdot, p, ht, area, cache, h_s):
-            return _ke_inner_state(frozen, tf, ti, xi, h_s, p, cache)
+        def impl(frozen, tf, ti, xi, mdot, p, ht, area, cache, h_s, st):
+            _ke_inner_state(frozen, tf, ti, xi, h_s, p, cache, st)
 
         return impl
 
 
-def _ke_solve(frozen, tf, ti, xi, mdot, p, ht, area, cache):
+def _ke_solve(frozen, tf, ti, xi, mdot, p, ht, area, cache, st):
     """KE-coupled reacting state ``(T, rho, c, W)``; dtype-generic, complex-step-safe."""
     # The composition arrives as a column of the solve state, a row apart; everything
     # below wants it contiguous, so it is laid out once here rather than at each step.
@@ -641,39 +688,40 @@ def _ke_solve(frozen, tf, ti, xi, mdot, p, ht, area, cache):
         xi_c[i] = xi[i]
         xi_r[i] = kreal(xi[i])
     h_s = _ke_root_real(frozen, tf, ti, xi_r, kreal(mdot), kreal(p), kreal(ht), kreal(area), cache)
-    return _attach_ke_state(frozen, tf, ti, xi_c, mdot, p, ht, area, cache, h_s)
+    _attach_ke_state(frozen, tf, ti, xi_c, mdot, p, ht, area, cache, h_s, st)
 
 
-def eq_kernel_state_ke_warm(tf, ti, xi, mdot, p, ht, area, cache):
+def eq_kernel_state_ke_warm(tf, ti, xi, mdot, p, ht, area, cache, st):
     """Burnt (HP-equilibrium) state with the kinetic-energy coupling ``h = h_t - u^2/2``.
 
     Warm-started from ``cache`` (moles + temperature); the outer KE root reuses it on
     every inner evaluation so the bracketed solve stays cheap.
     """
-    return _ke_solve(0, tf, ti, xi, mdot, p, ht, area, cache)
+    _ke_solve(0, tf, ti, xi, mdot, p, ht, area, cache, st)
 
 
-def eq_frozen_state_ke(tf, ti, xi, mdot, p, ht, area, cache):
+def eq_frozen_state_ke(tf, ti, xi, mdot, p, ht, area, cache, st):
     """Unburnt (frozen) state with the kinetic-energy coupling ``h = h_t - u^2/2``.
 
     The frozen closure needs no composition warm start, but the outer kinetic-energy root
     does: ``cache`` supplies and receives this leg's converged density (see
     :func:`_ke_root_real`).
     """
-    return _ke_solve(1, tf, ti, xi, mdot, p, ht, area, cache)
+    _ke_solve(1, tf, ti, xi, mdot, p, ht, area, cache, st)
 
 
-def eq_marker_state_ke_warm(tf, ti, xi, marker, mdot, p, ht, area, cache):
+def eq_marker_state_ke_warm(tf, ti, xi, marker, mdot, p, ht, area, cache, st):
     """Marker-gated blend of the KE-coupled frozen and equilibrium states.
 
     Each leg solves its **own** kinetic-energy root (its own density, hence its own
     ``u`` and static enthalpy), so the weighted-out leg always sits at a physical
     state -- the frozen leg never inherits the burnt edge's large kinetic energy.
     """
-    Tf, rf, cf, Wf = _ke_solve(1, tf, ti, xi, mdot, p, ht, area, cache)
-    Te, re, ce, We = _ke_solve(0, tf, ti, xi, mdot, p, ht, area, cache)
+    leg = _blend_slot(cache, mdot)
+    _ke_solve(1, tf, ti, xi, mdot, p, ht, area, cache, leg)
+    _ke_solve(0, tf, ti, xi, mdot, p, ht, area, cache, st)
     g = marker_gate(marker, MARKER_GATE_WIDTH)
-    return (1.0 - g) * Tf + g * Te, (1.0 - g) * rf + g * re, (1.0 - g) * cf + g * ce, (1.0 - g) * Wf + g * We
+    _blend_into(st, leg, g)
 
 
 # See :func:`nefes._backend.jit_kernels`.  ``_attach_ke_state`` is absent: it is the base
@@ -693,6 +741,10 @@ jit_kernels(
         "eq_marker_state_warm",
         "eq_total_pressure",
         "_ke_inner_state",
+        "_ke_inner_rho",
+        "_blend_slot",
+        "_inner_slot",
+        "_blend_into",
         "_ke_secant",
         "_ke_root_real",
         "_ke_state_complex",
@@ -711,6 +763,8 @@ _KE_SEEDED = _ke_state_complex
 _KE_PLAIN = _ke_inner_state
 
 if cython.compiled:
-    # The gate width is a C constant when compiled, and a C constant cannot be read from
-    # outside the module.  Publishing it again keeps it importable, as it is elsewhere.
+    # These are C constants when compiled, and a C constant cannot be read from
+    # outside the module.  Publishing them again keeps them importable, as they are
+    # elsewhere -- the row width the assembly allocates depends on the second.
     globals()["MARKER_GATE_WIDTH"] = MARKER_GATE_WIDTH
+    globals()["KE_STATE_SLOTS"] = KE_STATE_SLOTS

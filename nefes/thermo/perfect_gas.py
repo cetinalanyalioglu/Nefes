@@ -104,7 +104,7 @@ def pg_solve_density(m, p, ht, K):
     return _attach_density_imag(rho_r, f_rho, f_m, f_p, f_h, m, p, ht)
 
 
-def pg_state(tf, h, p):
+def pg_state(tf, h, p, st):
     """Return scalar band-2 fields ``(T, rho, c, W)`` from static ``(h, p)``.
 
     The scalar-tuple sibling of ``pg_update`` for the hot recover path (avoids
@@ -116,7 +116,10 @@ def pg_state(tf, h, p):
     rho = p / (R * T)
     gamma = cp / (cp - R)
     c = ksqrt(gamma * R * T)
-    return T, rho, c, tf[2]
+    st[0] = T
+    st[1] = rho
+    st[2] = c
+    st[3] = tf[2]
 
 
 def pg_total_pressure(tf, M, p):

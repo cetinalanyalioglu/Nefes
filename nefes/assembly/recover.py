@@ -24,6 +24,8 @@ from ..thermo.kernel import RU
 
 if not cython.compiled:  # a compiled build cimports these instead
     from ..thermo.api import thermo_state, thermo_total_pressure
+    from ..thermo.edge_state import KE_STATE_SLOTS
+    from ._prim import kscratch, kzeros
     from .closure import closure_solve
 
 # edge-state table (est) slot layout
@@ -44,6 +46,17 @@ ES_DHDP = 13  # caloric partial (dh/dp)_rho [m^3/kg] (filled by enrich_caloric)
 NS_EST = 14
 
 
+def _state_slot(cache, z):
+    """The row's edge-state slot, at ``z``'s dtype, or a buffer of its own if too narrow.
+
+    Every row is allocated wide enough for it -- the perfect-gas rows too, which carry
+    nothing else -- so the fallback is for a caller that brought no row at all.
+    """
+    if cache.shape[0] >= KE_STATE_SLOTS:
+        return kscratch(cache, cache.shape[0] - KE_STATE_SLOTS, 4, z)
+    return kzeros(4, z)
+
+
 def recover_edge(model_id, tf, ti, mdot, p, ht, area, Z_el, marker, out, nj_io):
     """Recover one edge's full state into ``out[0:NS_EST]`` (dtype-generic).
 
@@ -62,18 +75,28 @@ def recover_edge(model_id, tf, ti, mdot, p, ht, area, Z_el, marker, out, nj_io):
     converges fast.  It only hints the solver -- the equilibrium is unique -- and is
     ignored (any size) by the perfect-gas and frozen branches.
     """
+    # The state comes back through space the caller owns rather than in a tuple: this runs
+    # for every edge of every residual evaluation, and the row already has room for it.
+    st = _state_slot(nj_io, mdot)
     if model_id == PERFECT_GAS:
         rho, h = closure_solve(model_id, tf, ti, mdot, p, ht, Z_el, area)
-        T, _rho2, c, W = thermo_state(model_id, tf, ti, Z_el, h, p)
+        # The closure already converged the density; the state fills in the rest.
+        thermo_state(model_id, tf, ti, Z_el, h, p, st)
     elif model_id == EQ_KERNEL:
         # reacting (equilibrium): warm-started solve with the outer kinetic-energy root
-        T, rho, c, W = eq_kernel_state_ke_warm(tf, ti, Z_el, mdot, p, ht, area, nj_io)
+        eq_kernel_state_ke_warm(tf, ti, Z_el, mdot, p, ht, area, nj_io, st)
+        rho = st[1]
     elif model_id == EQ_MARKER:
         # reacting (marker-gated): blend frozen (b=0) and equilibrium (b=1), each with its own KE root
-        T, rho, c, W = eq_marker_state_ke_warm(tf, ti, Z_el, marker, mdot, p, ht, area, nj_io)
+        eq_marker_state_ke_warm(tf, ti, Z_el, marker, mdot, p, ht, area, nj_io, st)
+        rho = st[1]
     else:
         # reacting (frozen): frozen solve with the outer kinetic-energy root
-        T, rho, c, W = eq_frozen_state_ke(tf, ti, Z_el, mdot, p, ht, area, nj_io)
+        eq_frozen_state_ke(tf, ti, Z_el, mdot, p, ht, area, nj_io, st)
+        rho = st[1]
+    T = st[0]
+    c = st[2]
+    W = st[3]
     u = mdot / (rho * area)
     M = u / c
     pt = thermo_total_pressure(model_id, tf, M, p, T, c, W)
@@ -181,15 +204,18 @@ def enrich_caloric(edge_model, tf, ti, x, est, n_elem, marker_row, nj_cache=None
         xi = np.ascontiguousarray(x[3 : 3 + n_elem, e]).astype(np.complex128)
         h_static = complex(float(x[2, e]) - 0.5 * u * u)
         seed = no_cache if nj_cache is None else nj_cache[e]
-        drho_dh = thermo_state_warm(eff, tf, ti, xi, h_static + 1j * d, complex(p), seed)[1].imag / d
-        drho_dp = thermo_state_warm(eff, tf, ti, xi, h_static + 0j, p + 1j * d, seed)[1].imag / d
+        probe = kzeros(4, 1j)
+        thermo_state_warm(eff, tf, ti, xi, h_static + 1j * d, complex(p), seed, probe)
+        drho_dh = probe[1].imag / d
+        thermo_state_warm(eff, tf, ti, xi, h_static + 0j, p + 1j * d, seed, probe)
+        drho_dp = probe[1].imag / d
         est[ES_DHDRHO, e] = 1.0 / drho_dh
         est[ES_DHDP, e] = -drho_dp / drho_dh
 
 
 # See :func:`nefes._backend.jit_kernels`.  ``enrich_caloric`` is absent: it runs once per
 # converged solution rather than once per residual, and is numpy work rather than kernel work.
-jit_kernels(__name__, ("recover_edge", "recover_all"))
+jit_kernels(__name__, ("_state_slot", "recover_edge", "recover_all"))
 
 if cython.compiled:
     # The table's row indices are C constants when compiled, and a C constant cannot be read

@@ -30,7 +30,7 @@ cpdef prim_t _attach_density_imag(double rho_r, double f_rho, double f_m, double
 cpdef prim_t pg_solve_density(prim_t m, prim_t p, prim_t ht, double K) except *
 
 @cython.locals(cp=double, R=double, T=prim_t, rho=prim_t, gamma=double, c=prim_t)
-cpdef tuple pg_state(double[::1] tf, prim_t h, prim_t p)
+cpdef void pg_state(double[::1] tf, prim_t h, prim_t p, prim_t[::1] st)
 
 @cython.locals(cp=double, R=double, gamma=double)
 cpdef prim_t pg_total_pressure(double[::1] tf, prim_t M, prim_t p) noexcept nogil

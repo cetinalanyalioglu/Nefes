@@ -20,6 +20,7 @@ import pytest
 
 from nefes.thermo.configure import equilibrium
 from nefes.thermo.edge_state import eq_frozen_state_ke, eq_kernel_state_ke_warm, eq_marker_state_ke_warm
+from tests._probe import state_of
 
 DATA = os.path.join(os.path.dirname(os.path.dirname(__file__)), "nefes", "thermo", "data")
 H2O2 = os.path.join(DATA, "h2o2.yaml")
@@ -50,7 +51,7 @@ def test_ke_burnt_static_matches_oracle(mdot):
     xi = np.array([1.0])
     p, area = 1.0e5, 2.0e-2
     cache = np.zeros(Np + 1)
-    T, rho, c, W = eq_kernel_state_ke_warm(cfg.tf, cfg.ti, xi, mdot, p, h_t, area, cache)
+    T, rho, c, W = state_of(eq_kernel_state_ke_warm, cfg.tf, cfg.ti, xi, mdot, p, h_t, area, cache)
 
     u = mdot / (rho * area)
     h_static = h_t - 0.5 * u * u
@@ -76,10 +77,12 @@ def test_ke_complex_step_matches_fd_warm_cache():
 
     # warm the cache at the operating point, then perturb from the warm state
     cache = np.zeros(Np + 1)
-    eq_kernel_state_ke_warm(tf, ti, xi, mdot, p, h_t, area, cache)
+    state_of(eq_kernel_state_ke_warm, tf, ti, xi, mdot, p, h_t, area, cache)
 
     def state(md, pp, hh):
-        return np.array(eq_kernel_state_ke_warm(tf, ti, xi.astype(complex), md, pp, hh, complex(area), cache.copy()))
+        return np.array(
+            state_of(eq_kernel_state_ke_warm, tf, ti, xi.astype(complex), md, pp, hh, complex(area), cache.copy())
+        )
 
     for name, seed_mdot, seed_p, seed_h, step, var in [
         ("mdot", eps, 0.0, 0.0, 1e-4, 0),
@@ -106,13 +109,13 @@ def test_ke_frozen_leg_self_consistent():
     xi = np.array([1.0])
     p, area, mdot = 1.0e5, 2.0e-2, 1.0
     cache = np.zeros(Np + 1)
-    T, rho, c, W = eq_frozen_state_ke(tf, ti, xi, mdot, p, h_t, area, cache)
+    T, rho, c, W = state_of(eq_frozen_state_ke, tf, ti, xi, mdot, p, h_t, area, cache)
     u = mdot / (rho * area)
     # frozen is cold and dense, so its velocity (hence KE) is small: static T ~ stagnation
     assert T < 305.0
     # energy balance holds for the frozen leg's own density
     h_static = h_t - 0.5 * u * u
-    Tb, rb, cb, Wb = eq_frozen_state_ke(tf, ti, xi, 0.0, p, h_static, area, cache)
+    Tb, rb, cb, Wb = state_of(eq_frozen_state_ke, tf, ti, xi, 0.0, p, h_static, area, cache)
     # solving the frozen state directly at h_static (no KE, mdot=0) reproduces (T, rho)
     assert T == pytest.approx(Tb, rel=1e-9)
     assert rho == pytest.approx(rb, rel=1e-9)
@@ -125,10 +128,10 @@ def test_ke_marker_blend_is_per_leg():
     xi = np.array([1.0])
     p, area, mdot = 1.0e5, 2.0e-2, 1.0
 
-    frozen = np.array(eq_frozen_state_ke(tf, ti, xi, mdot, p, h_t, area, np.zeros(Np + 1)))
-    burnt = np.array(eq_kernel_state_ke_warm(tf, ti, xi, mdot, p, h_t, area, np.zeros(Np + 1)))
-    at0 = np.array(eq_marker_state_ke_warm(tf, ti, xi, 0.0, mdot, p, h_t, area, np.zeros(Np + 1)))
-    at1 = np.array(eq_marker_state_ke_warm(tf, ti, xi, 1.0, mdot, p, h_t, area, np.zeros(Np + 1)))
+    frozen = np.array(state_of(eq_frozen_state_ke, tf, ti, xi, mdot, p, h_t, area, np.zeros(Np + 1)))
+    burnt = np.array(state_of(eq_kernel_state_ke_warm, tf, ti, xi, mdot, p, h_t, area, np.zeros(Np + 1)))
+    at0 = np.array(state_of(eq_marker_state_ke_warm, tf, ti, xi, 0.0, mdot, p, h_t, area, np.zeros(Np + 1)))
+    at1 = np.array(state_of(eq_marker_state_ke_warm, tf, ti, xi, 1.0, mdot, p, h_t, area, np.zeros(Np + 1)))
     np.testing.assert_allclose(at0, frozen, rtol=1e-10)
     np.testing.assert_allclose(at1, burnt, rtol=1e-10)
     # the two legs are genuinely different states (per-leg KE, not one shared h)

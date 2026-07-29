@@ -37,11 +37,11 @@ cpdef prim_t[::1] _packed(prim_t[:] Z_el)
 cpdef void thermo_update(int model_id, double[::1] tf, i64[::1] ti, prim_t[:] Z_el,
                          prim_t h, prim_t p, int mode, prim_t[::1] out) except *
 
-cpdef tuple thermo_state(int model_id, double[::1] tf, i64[::1] ti, prim_t[:] Z_el,
-                         prim_t h, prim_t p)
+cpdef void thermo_state(int model_id, double[::1] tf, i64[::1] ti, prim_t[:] Z_el,
+                         prim_t h, prim_t p, prim_t[::1] st)
 
-cpdef tuple thermo_state_warm(int model_id, double[::1] tf, i64[::1] ti, prim_t[:] Z_el,
-                              prim_t h, prim_t p, double[::1] cache)
+cpdef void thermo_state_warm(int model_id, double[::1] tf, i64[::1] ti, prim_t[:] Z_el,
+                              prim_t h, prim_t p, double[::1] cache, prim_t[::1] st)
 
 cpdef prim_t thermo_total_pressure(int model_id, double[::1] tf, prim_t M, prim_t p,
                                    prim_t T, prim_t c, prim_t W) except *

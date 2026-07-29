@@ -24,7 +24,9 @@ from nefes.shell import Network
 from nefes.thermo import edge_state
 from nefes.thermo.api import EQ_FROZEN, EQ_KERNEL
 from nefes.thermo.configure import equilibrium
+from nefes.thermo.edge_state import KE_STATE_SLOTS
 from nefes.thermo.kernel import equil_scratch_len
+from tests._probe import state_of
 
 thermo = pytest.importorskip("nefes.thermo")
 
@@ -87,7 +89,9 @@ def test_cache_carries_moles_temperature_and_a_density_per_leg(reacting_solution
     cache = assemble._warm_cache(prob)
     seeds = int(prob.ti[6]) + 3
     scratch = int(equil_scratch_len(int(prob.ti[6]), int(prob.ti[0]), int(prob.ti[7])))
-    assert cache.shape == (prob.n_edges, seeds + scratch)
+    # ...and the tail the recovered states are written through, since a producer
+    # writes into its caller's space rather than returning a tuple.
+    assert cache.shape == (prob.n_edges, seeds + scratch + KE_STATE_SLOTS)
     assert scratch > 0
 
 
@@ -95,7 +99,7 @@ def _burnt(prob, cache, sol, e=0):
     """One equilibrium state of edge ``e``, solved through ``cache``."""
     xi, _mdot, p, ht, _area = _edge_inputs(sol, e)
     Z = np.ascontiguousarray(edge_state._xi_to_Z(prob.tf, prob.ti, np.ascontiguousarray(xi)))
-    return edge_state.eq_kernel_state_from_Z_warm(prob.tf, prob.ti, Z, ht, p, cache)
+    return state_of(edge_state.eq_kernel_state_from_Z_warm, prob.tf, prob.ti, Z, ht, p, cache)
 
 
 def test_the_state_does_not_depend_on_who_owns_the_working_space(reacting_solution):

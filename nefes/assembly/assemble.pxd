@@ -31,6 +31,7 @@ from nefes.assembly._prim cimport kview2, kviewi, kzeros, prim_t
 # per-edge loops below, and read from the module dictionary each one is a lookup
 # per edge per scalar.  `recover.pxd` declares them; this is where they are used.
 from nefes.assembly.recover cimport ES_MDOT, NS_EST, recover_all, recover_edge
+from nefes.thermo.edge_state cimport KE_STATE_SLOTS
 from nefes.assembly.smooth cimport smooth_step
 from nefes.elements.kernels cimport node_donor, node_residual
 

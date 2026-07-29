@@ -22,6 +22,7 @@ from nefes.thermo.edge_state import (
     eq_marker_state_warm,
     pack_equilibrium,
 )
+from tests._probe import state_of
 
 MECH = os.path.join(os.path.dirname(os.path.dirname(__file__)), "nefes", "thermo", "data", "h2o2.yaml")
 
@@ -74,13 +75,13 @@ def test_gate_complex_step_matches_fd():
 def test_blend_endpoints_match_pure_closures():
     tf, ti, xi, h = _bundle()
     p = 101325.0
-    frozen = np.array(eq_frozen_state(tf, ti, xi, h, p))
-    burnt = np.array(eq_kernel_state(tf, ti, xi, h, p))
+    frozen = np.array(state_of(eq_frozen_state, tf, ti, xi, h, p))
+    burnt = np.array(state_of(eq_kernel_state, tf, ti, xi, h, p))
     # the flame genuinely ignites: equilibrium is much hotter than the cold reactant
     assert burnt[0] > frozen[0] + 800.0
 
-    at0 = np.array(eq_marker_state(tf, ti, xi, 0.0, h, p))
-    at1 = np.array(eq_marker_state(tf, ti, xi, 1.0, h, p))
+    at0 = np.array(state_of(eq_marker_state, tf, ti, xi, 0.0, h, p))
+    at1 = np.array(state_of(eq_marker_state, tf, ti, xi, 1.0, h, p))
     assert np.allclose(at0, frozen, rtol=1e-12)
     assert np.allclose(at1, burnt, rtol=1e-12)
 
@@ -88,10 +89,10 @@ def test_blend_endpoints_match_pure_closures():
 def test_blend_is_convex_interpolation():
     tf, ti, xi, h = _bundle()
     p = 101325.0
-    frozen = np.array(eq_frozen_state(tf, ti, xi, h, p))
-    burnt = np.array(eq_kernel_state(tf, ti, xi, h, p))
+    frozen = np.array(state_of(eq_frozen_state, tf, ti, xi, h, p))
+    burnt = np.array(state_of(eq_kernel_state, tf, ti, xi, h, p))
     g = marker_gate(0.5, MARKER_GATE_WIDTH)
-    mid = np.array(eq_marker_state(tf, ti, xi, 0.5, h, p))
+    mid = np.array(state_of(eq_marker_state, tf, ti, xi, 0.5, h, p))
     assert np.allclose(mid, (1.0 - g) * frozen + g * burnt, rtol=1e-12)
 
 
@@ -101,8 +102,8 @@ def test_blend_warm_matches_cold():
     Np = int(ti[6])
     cache = np.zeros(Np + 1)
     for b in (0.0, 0.3, 1.0):
-        cold = np.array(eq_marker_state(tf, ti, xi, b, h, p))
-        warm = np.array(eq_marker_state_warm(tf, ti, xi, b, h, p, cache))
+        cold = np.array(state_of(eq_marker_state, tf, ti, xi, b, h, p))
+        warm = np.array(state_of(eq_marker_state_warm, tf, ti, xi, b, h, p, cache))
         assert np.allclose(cold, warm, rtol=1e-9)
 
 
@@ -115,11 +116,15 @@ def test_blend_complex_step_matches_fd():
     # need it spelled out (see docs/design/compiled-backends.md).
     xc = np.asarray(xi, dtype=complex)
     # d(rho)/d(marker): complex step vs central difference
-    cs = eq_marker_state(tf, ti, xc, complex(b, 1e-30), complex(h), complex(p))[1].imag / 1e-30
-    fd = (eq_marker_state(tf, ti, xi, b + d, h, p)[1] - eq_marker_state(tf, ti, xi, b - d, h, p)[1]) / (2 * d)
+    cs = state_of(eq_marker_state, tf, ti, xc, complex(b, 1e-30), complex(h), complex(p))[1].imag / 1e-30
+    fd = (
+        state_of(eq_marker_state, tf, ti, xi, b + d, h, p)[1] - state_of(eq_marker_state, tf, ti, xi, b - d, h, p)[1]
+    ) / (2 * d)
     assert cs == pytest.approx(fd, rel=1e-5)
     # d(T)/d(h_t): the blended caloric coupling is complex-step-clean
     dh = 1.0
-    cs_h = eq_marker_state(tf, ti, xc, complex(b), complex(h, 1e-30), complex(p))[0].imag / 1e-30
-    fd_h = (eq_marker_state(tf, ti, xi, b, h + dh, p)[0] - eq_marker_state(tf, ti, xi, b, h - dh, p)[0]) / (2 * dh)
+    cs_h = state_of(eq_marker_state, tf, ti, xc, complex(b), complex(h, 1e-30), complex(p))[0].imag / 1e-30
+    fd_h = (
+        state_of(eq_marker_state, tf, ti, xi, b, h + dh, p)[0] - state_of(eq_marker_state, tf, ti, xi, b, h - dh, p)[0]
+    ) / (2 * dh)
     assert cs_h == pytest.approx(fd_h, rel=1e-5)

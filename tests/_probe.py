@@ -11,6 +11,8 @@ what numba was doing implicitly.  The derivative read back is unchanged, and the
 then reads alike on every backend.
 """
 
+import numpy as np
+
 CS_H = 1e-30  # complex-step perturbation, as the assembly uses
 
 __all__ = ["CS_H", "seed"]
@@ -38,3 +40,17 @@ def seed(args, k):
         d = f(*seed((a, b, eps), 1)).imag / CS_H
     """
     return [complex(v, CS_H if i == k else 0.0) for i, v in enumerate(args)]
+
+
+def state_of(producer, *args):
+    """A state producer's ``(T, rho, c, W)`` as an array, for tests that want the values.
+
+    The producers write into space their caller owns rather than returning a tuple --
+    they run for every edge of every residual evaluation, where a tuple is a Python
+    object built and thrown away.  A test is not that caller, so this makes the buffer,
+    at whichever dtype the arguments carry.
+    """
+    seeded = any(isinstance(a, complex) or (hasattr(a, "dtype") and np.iscomplexobj(a)) for a in args)
+    st = np.zeros(4, dtype=np.complex128 if seeded else np.float64)
+    producer(*args, st)
+    return st

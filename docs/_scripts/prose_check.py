@@ -717,6 +717,8 @@ SUBORDINATORS = (
 _LEADING_CLAUSE = re.compile(rf"^({SUBORDINATORS})\b[^,]{{0,90}},\s+", re.IGNORECASE)
 
 # Rule 5: a roadmap sentence stays in prose, so it is not a candidate for a vertical list.
+_PARENTHESIS = re.compile(r"\([^()]*\)")
+
 _ROADMAP = re.compile(r"^(this|the) (document|section|page|chapter|notebook|module|guide)\b", re.IGNORECASE)
 
 
@@ -726,6 +728,8 @@ def _series_items(sentence: str) -> list[str]:
         return []
     core = re.split(r":\s", sentence, maxsplit=1)[-1]
     core = _LEADING_CLAUSE.sub("", core)
+    # A series inside a parenthesis is an aside, not the sentence's own enumeration.
+    core = _PARENTHESIS.sub("X", core)
     if ";" in core:
         return [p.strip() for p in core.split(";") if p.strip()]
     if re.search(r",\s+(and|or)\s+", core):

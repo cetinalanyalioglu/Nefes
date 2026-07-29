@@ -7,47 +7,62 @@ execute:
 
 # Dynamic sources
 
-Of all the blocks that build the acoustic operator, one carries physics that is *prescribed* rather than derived from the mean-flow residuals: the unsteady feedback an element injects into the acoustics, of which a flame's heat-release response is the archetype.
-This is the source block $\mathbf{S}(\omega)$ of the [perturbation network](perturbation-network.md#sec-perturb-source-block), and it is what closes the loop of a thermoacoustic instability — the acoustics perturb the flame, and the flame's modulated heat release perturbs the acoustics in return.
-Whether that loop grows or decays is the stability question of [analyses](analyses.qmd); this document supplies the source models it feeds on.
+One block of the acoustic operator carries physics that is *prescribed* rather than derived from the mean-flow residuals.
+That block is the unsteady feedback an element adds to the acoustics, of which a flame's heat-release response is the archetype.
+It is the source block $\mathbf{S}(\omega)$ of the [perturbation network](perturbation-network.md#sec-perturb-source-block), and it closes the loop of a thermoacoustic instability.
+The acoustics perturb the flame, and the flame's modulated heat release perturbs the acoustics in return.
+Whether that loop grows or decays is the stability question of [analyses](analyses.qmd), and this document supplies the source models that question needs.
 
 **A dynamic source is specified, not solved:** the analyst provides a transfer function describing how a heat-release (or mass-injection) fluctuation follows a reference fluctuation in the flow.
 
 ## The general form of a dynamic source {#sec-source-general-form}
 
-A dynamic source is the statement that a source quantity carried by one element — the heat release of a flame, or the injected mass flow of a fuel port — fluctuates in response to the unsteady flow elsewhere in the network.
-Neither the *quantity* that drives the response nor the *location* at which it is read is fixed by the construction: the response is a superposition of terms, each reading its own reference quantity on its own reference edge, and is given as:
+A dynamic source is the statement that a source quantity carried by one element fluctuates in response to the unsteady flow elsewhere in the network.
+That quantity is the heat release of a flame, or the injected mass flow of a fuel port.
+Neither the *quantity* that drives the response nor the *location* at which it is read is fixed by the construction.
+Instead the response is a superposition of terms, each reading its own reference quantity on its own reference edge, and is given as:
 
 $$
-\frac{\widehat{\omega}}{\overline{\omega}} \;=\; \sum_{k=1}^{K} \mathcal{F}_k(\omega)\;\frac{\widehat{\phi}_k\big|_{e_k}}{\overline{\phi}_k\big|_{e_k}},
+\frac{\widehat{q}}{\overline{q}} \;=\; \sum_{k=1}^{K} \mathcal{F}_k(\omega)\;\frac{\widehat{\phi}_k\big|_{e_k}}{\overline{\phi}_k\big|_{e_k}},
 $$
 
 where $\widehat{q}$ is the complex amplitude of the modulated source quantity and $\overline{q}$ its mean, $K$ is the number of terms, $\mathcal{F}_k$ is the complex transfer function of term $k$ evaluated at the angular frequency $\omega = 2\pi f$, and $\widehat{\phi}_k/\overline{\phi}_k$ is the *fractional* fluctuation of its reference quantity $\phi_k$, evaluated on its reference edge $e_k$ and normalized by the mean of that quantity on that same edge.
-The modulated quantity $\omega$ is the unsteady heat release $\dot{Q}$ [W] for a flame and the unsteady injected mass flow $\dot{m}_{\text{src}}$ [kg/s] for a mass source; the reference quantity $\phi_k$ may be a velocity, a static pressure, a density, a mass flow, or any transported composition scalar.
-Each term can be interpreted as a *sensor* placed on edge $e_k$ that reads the fractional fluctuation of $\phi_k$ there, and $\mathcal{F}_k(\omega)$ as the frequency response through which the source follows that sensor.
+The modulated quantity $q$ is the unsteady heat release $\dot{Q}$ [W] for a flame, and the unsteady injected mass flow $\dot{m}_{\text{src}}$ [kg/s] for a mass source.
+Its reference quantity $\phi_k$ may be a velocity, a static pressure, a density, a mass flow, or any transported composition scalar.
+Each term reads the fractional fluctuation of $\phi_k$ on edge $e_k$, and $\mathcal{F}_k(\omega)$ is the frequency response through which the source follows that reading.
 
 An important remark is that the reference edge $e_k$ is an arbitrary edge of the network.
-It need not be adjacent to the element carrying the source, it need not lie upstream of it, and the $K$ terms need not share an edge: a source may respond simultaneously to the velocity on one edge, the pressure on another, and a composition scalar on a third, each through a transfer function of its own (test: `test_descriptor_analytic_and_max_delay`, two terms on two distinct edges).
-This is what makes the source block $\mathbf{S}(\omega)$ structurally a *feedback* across the graph rather than a local element property: term $k$ places its coefficients in the columns of edge $e_k$, on the residual row of the element that owns the source, so the two may be arbitrarily far apart in the network.
+It need not be adjacent to the element carrying the source, nor lie upstream of it, and the $K$ terms need not share an edge.
+A source may respond simultaneously to the velocity on one edge, the pressure on another, and a composition scalar on a third, each through a transfer function of its own (test: `test_descriptor_analytic_and_max_delay`, two terms on two distinct edges).
+The source block $\mathbf{S}(\omega)$ is therefore a *feedback* across the graph rather than a local element property.
+Term $k$ places its coefficients in the columns of edge $e_k$, on the residual row of the element that carries the source, so the two may be arbitrarily far apart in the network.
 
 A less obvious but equally important point concerns what the summation presumes about its terms.
-The terms are superposed as though each carried a *distinct* physical sensitivity, yet the construction places no constraint on the references: nothing prevents two terms from reading quantities that the acoustics themselves relate, and the assembled operator is well defined either way.
-The responsibility for keeping the terms non-redundant therefore rests with the analyst, and two consequences deserve to be stated plainly.
+Superposition treats each term as though it carried a *distinct* physical sensitivity, yet the construction constrains the references not at all.
+Nothing prevents two terms from reading quantities that the acoustics themselves relate, and the assembled operator is well defined either way.
+Keeping the terms non-redundant is therefore the analyst's responsibility, and two consequences follow.
 
-First, two terms that share both a reference edge and a reference quantity are *exactly* degenerate: their coefficients coincide, so the operator receives only the sum $\mathcal{F}_1 + \mathcal{F}_2$ of their transfer functions and cannot distinguish them from a single term carrying that sum.
+First, two terms that share both a reference edge and a reference quantity are *exactly* degenerate, since their coefficients coincide.
+The operator then receives only the sum $\mathcal{F}_1 + \mathcal{F}_2$ of their transfer functions, which it cannot distinguish from a single term carrying that sum.
 Second, and more generally, the individual $\mathcal{F}_k$ acquire a separate physical meaning only insofar as their reference fluctuations are *dynamically independent*.
-Where two references are constrained to co-vary — the velocity and the mass flow on the same edge, say, which the linearized state relations tie together — the network response determines only their combined effect, and the split between the two terms is a modeling assumption rather than a consequence of the physics.
-The practical hazard is double counting: a gain calibrated from data in which a second reference quantity was free to co-vary already contains that second sensitivity, and adding an explicit term for it counts the same physics twice.
+Two references may be constrained to co-vary, as the velocity and the mass flow on one edge are, which the linearized state relations tie together.
+The network response then determines only their combined effect, so the split between the two terms is a modeling assumption rather than a consequence of the physics.
+The practical error is double counting.
+A gain calibrated from data in which a second reference quantity was free to co-vary already contains that second sensitivity, so adding an explicit term for it counts the same physics twice.
 
-**This distinction is exactly what makes the terms recoverable or not.** In the forward problem the degeneracy is silent, since prescribed $\mathcal{F}_k$ always assemble into a definite operator; in the inverse problem it is not, where separating several sensitivities from one measurement requires the excitation to render their reference fluctuations sufficiently independent, and the resulting condition number is the diagnostic that guards it (see [identification](identification.md#sec-ident-identifiability)).
+**This distinction is exactly what makes the terms recoverable or not.** In the forward problem the degeneracy is silent, since prescribed $\mathcal{F}_k$ always assemble into a definite operator.
+In the inverse problem it is not silent: separating several sensitivities from one measurement requires the excitation to render their reference fluctuations sufficiently independent.
+The resulting condition number is the diagnostic for that (see [identification](identification.md#sec-ident-identifiability)).
 
 Working with fractional rather than absolute fluctuations is what renders each $\mathcal{F}_k$ dimensionless, and with it the model portable between operating points.
-The normalization carries one further restriction: the mean $\overline{\phi}_k$ on the reference edge must be nonzero, since the fractional fluctuation is otherwise undefined, and a source referencing a quiescent edge is rejected at assembly rather than silently producing an infinite gain.
+The normalization carries one further restriction: the mean $\overline{\phi}_k$ on the reference edge must be nonzero, since the fractional fluctuation is otherwise undefined.
+The assembly therefore rejects a source that references a quiescent edge, rather than producing an infinite gain without comment.
 In practice most flames are represented adequately by the single velocity term of the next section, and the form above is the general case that admits, for example, a separate pressure sensitivity or an equivalence-ratio term read at the injector.
 
 ## The flame transfer function {#sec-source-flame-transfer-function}
 
-The archetype of the general form, and by a wide margin its most common use, is the *flame transfer function* [@lieuwen_2012]: a single term, $K = 1$, whose reference quantity is the velocity and whose reference edge is the one immediately upstream of the flame.
+By far the most common use of the general form is the *flame transfer function* [@lieuwen_2012].
+It is a single term, $K = 1$, whose reference quantity is the velocity and whose reference edge is the one immediately upstream of the flame.
 Under this specialization the heat-release fluctuation is that upstream velocity fluctuation, scaled by a frequency response, given as:
 
 $$
@@ -55,7 +70,8 @@ $$
 $$
 
 where $\widehat{u}/\overline{u}$ is the fractional velocity fluctuation on the upstream edge, and $\mathcal{F}$ is the single transfer function that remains once the term index is dropped.
-It should be noted that the restriction to a single upstream velocity term is a *modeling* choice about the flame, not a limitation of the framework; it is adopted here because the closures of the $n$–$\tau$ section below are stated for it.
+The restriction to a single upstream velocity term is a *modeling* choice about the flame, not a limitation of the framework.
+It is adopted here because the closures of the $n$–$\tau$ section below are stated for it.
 
 ## The mass-source response {#sec-source-mass-response}
 
@@ -67,20 +83,30 @@ $$
 $$
 
 where $\widehat{\dot{m}}_{\text{src}}$ is the complex amplitude of the injected mass flow and $\overline{\dot{m}}_{\text{src}}$ the mean the element delivers, the remaining symbols carrying the meanings assigned above.
-A fuel feed whose delivery responds to the pressure fluctuation across its injection holes is the physically natural case, taking $\phi = p$ on the feed-side edge; a velocity-modulated feed is written just as readily, and is what the shipped builder assumes by default.
+The physically natural case is a fuel feed whose delivery responds to the pressure fluctuation across its injection holes, taking $\phi = p$ on the feed-side edge.
+A velocity-modulated feed is written just as readily, and it is what the shipped builder assumes by default.
 
-The consequences of a modulated injector are richer than those of a modulated flame, which perturbs the acoustics through a single energy balance.
-An injected mass pulse perturbs three balances at once: it adds mass, it adds the axial momentum $\overline{\dot{m}}_{\text{src}}\,u_{\text{inj}}$ that the injected stream carries, and it modulates the mass-weighted mixing of the injected total enthalpy and composition into the outflow (the row placement is given in the [stamping section](#sec-source-stamping); test: `test_mass_source_feedback_on_node_rows`).
-The momentum contribution is proportional to the injection velocity $u_{\text{inj}}$ and therefore vanishes for transverse injection, $u_{\text{inj}} = 0$, which adds mass with no axial momentum.
-The mixing contribution is proportional to the *contrast* between the injected stream and the local mixture, $\phi_{\text{src}} - \overline{\phi}_{\text{out}}$, so an injector delivering a stream that already matches the outflow composition and enthalpy modulates neither, however strongly its mass flow fluctuates.
+A modulated injector has more consequences than a modulated flame, which perturbs the acoustics through a single energy balance.
+An injected mass pulse perturbs three balances at once:
+
+- it adds mass;
+- it adds the axial momentum $\overline{\dot{m}}_{\text{src}}\,u_{\text{inj}}$ that the injected stream carries;
+- it modulates the mass-weighted mixing of the injected total enthalpy and composition into the outflow.
+
+The row placement is given in the [stamping section](#sec-source-stamping) (test: `test_mass_source_feedback_on_node_rows`).
+Because the momentum contribution is proportional to the injection velocity $u_{\text{inj}}$, it vanishes for transverse injection, $u_{\text{inj}} = 0$, which adds mass with no axial momentum.
+The mixing contribution is proportional to the *contrast* between the injected stream and the local mixture, $\phi_{\text{src}} - \overline{\phi}_{\text{out}}$.
+An injector delivering a stream that already matches the outflow composition and enthalpy therefore modulates neither, however strongly its mass flow fluctuates.
 
 Intuitively, a fluctuating injector converts an acoustic fluctuation into *convected* waves: an equivalence-ratio wave and an enthalpy (entropy) spot, both carried downstream at the mean flow speed rather than at the speed of sound.
-These are the forward path to the fuel-flow-driven instabilities in which a downstream flame burns the modulated mixture and closes the loop through its own heat release, and, when such a spot reaches a compact nozzle, the origin of indirect combustion noise.
+Those waves are the forward path to the fuel-flow-driven instabilities, in which a downstream flame burns the modulated mixture and closes the loop through its own heat release.
+When such a spot instead reaches a compact nozzle, it is the origin of indirect combustion noise.
 We emphasize that the injector itself performs no reaction: it sets the mixture that a downstream flame element subsequently burns.
 
 ## The $n$–$\tau$ model and its roll-off {#sec-source-ntau-model}
 
-The canonical closure is the interaction-index / time-lag model, due to Crocco, who introduced it as the *sensitive time-lag* theory of combustion instability in liquid-propellant rocket motors [@crocco_cheng_1956], and in which the flame responds with a fixed gain after a fixed delay, given as:
+The canonical closure is the interaction-index and time-lag model, in which the flame responds with a fixed gain after a fixed delay.
+Crocco introduced it as the *sensitive time-lag* theory of combustion instability in liquid-propellant rocket motors [@crocco_cheng_1956], and it is given as:
 
 $$
 \mathcal{F}(\omega) \;=\; n\,e^{-\mathrm{i}\omega\tau},
@@ -88,15 +114,17 @@ $$
 $$
 
 where $n$ is the interaction index (the gain) and $\tau$ is the flame time lag, with $f$ the frequency in hertz.
-Under the $e^{+\mathrm{i}\omega t}$ convention of the acoustics, the factor $e^{-\mathrm{i}\omega\tau}$ is the causal delay of the response behind the driving fluctuation, so the model has constant gain $n$ and a phase that falls linearly with frequency at slope $-\tau$; both features are visible in @fig-ftf-bode (tests: `test_ntau_value_and_phase`, `test_ntau_complex_frequency_is_analytic`).
+Under the $e^{+\mathrm{i}\omega t}$ convention of the acoustics, the factor $e^{-\mathrm{i}\omega\tau}$ is the causal delay of the response behind the driving fluctuation.
+The model therefore has constant gain $n$, and a phase that falls linearly with frequency at slope $-\tau$; @fig-ftf-bode shows both (tests: `test_ntau_value_and_phase`, `test_ntau_complex_frequency_is_analytic`).
 
-A pure $n$–$\tau$ gain that never rolls off makes every high frequency equally excitable, which is unphysical and complicates the stability count; a first-order low-pass variant, the shape a kinematic model of a conical flame predicts [@fleifil_1996; @dowling_1997], bounds the unstable band, given as:
+A pure $n$–$\tau$ gain never rolls off, which makes every high frequency equally excitable; that is unphysical, and it complicates the stability count.
+A first-order low-pass variant bounds the unstable band, and it is the shape a kinematic model of a conical flame predicts [@fleifil_1996; @dowling_1997]:
 
 $$
 \mathcal{F}(\omega) \;=\; \frac{n\,e^{-\mathrm{i}\omega\tau}}{1 + \mathrm{i} f/f_c},
 $$
 
-where $f_c$ is the cutoff frequency, and its pole sits at $f = \mathrm{i} f_c$ in the *upper* half-plane — the stable side under the sign convention — so the roll-off adds damping at high frequency without introducing an instability of its own.
+where $f_c$ is the cutoff frequency, and its pole lies at $f = \mathrm{i} f_c$ in the *upper* half-plane, the stable side under the sign convention, so the roll-off adds damping at high frequency without introducing an instability of its own.
 
 The first-order roll-off is monotone in gain, which suits a conical flame but not a V-shaped or swirl-stabilized one, whose measured response overshoots below the cutoff before falling off more steeply above it [@palies_2011].
 A second-order roll-off reproduces that shape [@dowling_1997], given as:
@@ -106,7 +134,8 @@ $$
 $$
 
 where $\zeta$ is the damping ratio: below $1/\sqrt{2}$ the gain peaks near $f_c$, and the phase swings through a further half turn on top of the pure lag.
-Both poles again lie in the upper half-plane, at $f = f_c\big(\mathrm{i}\zeta \pm \sqrt{1 - \zeta^2}\big)$, so the model stays analytically continuable for the eigenproblem as long as the search region does not reach up to the nearer of them (tests: `test_lowpass2_matches_the_delayed_second_order_filter`, `test_lowpass2_is_analytic_below_its_poles`, `test_lowpass2_overshoots_where_the_first_order_form_cannot`).
+Both poles again lie in the upper half-plane, at $f = f_c\big(\mathrm{i}\zeta \pm \sqrt{1 - \zeta^2}\big)$.
+The model therefore stays analytically continuable for the eigenproblem, provided the search region does not reach the nearer of them (tests: `test_lowpass2_matches_the_delayed_second_order_filter`, `test_lowpass2_is_analytic_below_its_poles`, `test_lowpass2_overshoots_where_the_first_order_form_cannot`).
 This is the form OSCILOS prescribes for the flame of the [EM2C combustor benchmark](../validation/benchmarks.md#sec-bench-em2c-oscilos) [@li_oscilos_2017].
 
 ```{python}
@@ -146,8 +175,9 @@ fig
 
 ## How the source stamps into the operator {#sec-source-stamping}
 
-The source enters the operator by *adding* to the rows the base Jacobian already populates, never overwriting them — so the element keeps its mean-flow relation and gains an unsteady term on top.
-For a flame the term lands on the downstream edge's total-enthalpy transport row with a factor $-\delta$, given as the residual contribution:
+The source enters the operator by *adding* to the rows the base Jacobian already populates, never overwriting them.
+An element therefore keeps its mean-flow relation and gains an unsteady term in addition.
+For a flame the term enters the downstream edge's total-enthalpy transport row with a factor $-\delta$, given as the residual contribution:
 
 $$
 \widehat{h}_{t} - \widehat{H}_{\text{donor}} - \frac{\widehat{q}}{\dot m} = 0,
@@ -156,19 +186,29 @@ $$
 $$
 
 where $\widehat{H}_{\text{donor}}$ is the inherited donor enthalpy (see [transport](transport.qmd)), $\widehat{q}$ the heat-release fluctuation of the transfer-function form above, $\dot m$ the through-flow, and $\delta$ the mean specific enthalpy rise across the flame.
-An important consequence of the $\omega = 0$ value $\mathcal{F}(0) = n \neq 0$ is that the source block has a nonzero direct-current gain, so $\mathbf{S}(0) \neq 0$; this does not disturb the mean flow, because the steady solve ignores the source entirely and treats the flame as passive, but it means the acoustic operator at zero frequency is $\overline{\mathbf{J}} + \mathbf{S}(0)$ rather than $\overline{\mathbf{J}}$ alone (see [perturbation network](perturbation-network.md#sec-perturb-one-operator)).
-A mass-injection source stamps analogously but onto the node's mass and momentum rows and onto the scalar-mixing rows, modulating the enthalpy and composition waves a fuel pulse drags with it — the forward path to fuel-flow-driven instabilities (tests: `test_heat_release_lands_on_downstream_energy_row_with_correct_sign`, `test_q_mean_override_scales_the_coupling`).
+Because $\mathcal{F}(0) = n \neq 0$, the source block has a nonzero gain at zero frequency, so $\mathbf{S}(0) \neq 0$.
+This does not disturb the mean flow, since the steady solve ignores the source entirely and treats the flame as passive.
+It does mean that the acoustic operator at zero frequency is $\overline{\mathbf{J}} + \mathbf{S}(0)$ rather than $\overline{\mathbf{J}}$ alone (see [perturbation network](perturbation-network.md#sec-perturb-one-operator)).
+A mass-injection source stamps analogously, onto the node's mass and momentum rows and onto the scalar-mixing rows.
+It modulates the enthalpy and composition waves a fuel pulse carries downstream, which is the forward path to fuel-flow-driven instabilities (tests: `test_heat_release_lands_on_downstream_energy_row_with_correct_sign`, `test_q_mean_override_scales_the_coupling`).
 
 ## Tabulated and continued transfer functions {#sec-source-tabulated-continued}
 
-A measured or simulated flame response arrives not as a formula but as a table of complex samples $\mathcal{F}(f)$ on the real-frequency axis, and using such a table correctly requires care about *where in the complex plane* it will be evaluated.
+A measured or simulated flame response arrives not as a formula but as a table of complex samples $\mathcal{F}(f)$ on the real-frequency axis.
+Using such a table correctly requires care about *where in the complex plane* it will be evaluated.
 As a raw table it is defined only on the real axis, interpolating magnitude and phase between its samples, and it deliberately refuses a complex-frequency argument.
-This is sufficient for a forced response and for the real-axis Nyquist stability driver, both of which evaluate only on the real axis, but it is *not* sufficient for the contour eigensolver of [analyses](analyses.qmd#sec-analyses-modal-stability), which searches the complex plane for the roots of $\det\mathbf{A}(\omega)$ and therefore needs an analytic function (tests: `test_tabulated_recovers_samples_and_rejects_complex`, `test_stability_rejects_nonanalytic_transfer`).
+That suffices for a forced response and for the real-axis Nyquist stability map, both of which evaluate only on the real axis.
+It does not suffice for the contour eigensolver of [analyses](analyses.qmd#sec-analyses-modal-stability), which searches the complex plane for the roots of $\det\mathbf{A}(\omega)$ and therefore needs an analytic function (tests: `test_tabulated_recovers_samples_and_rejects_complex`, `test_stability_rejects_nonanalytic_transfer`).
 
-The bridge is analytic continuation, and its correct form follows from the physics of the response rather than from a fitting preference.
-A table of numbers does not determine its own extension off the real axis; one must first say what *kind* of function the response is, and the two physically meaningful answers give the two continuations below.
-If the response to a brief disturbance dies out after a finite time — true of a flame, which forgets a velocity disturbance after a finite convective time, and of any compact element without an internal resonator — the transfer function is a finite sum of pure delays, entire in the complex plane, and the impulse-response fit of the next subsection is the faithful continuation; this is the recommended default.
-If instead the response *rings* — a cavity damper, a resonant end plate — its transfer function genuinely has poles, and the rational fit further below is the honest description.
+Analytic continuation supplies what the table lacks, and its correct form follows from the physics of the response rather than from a fitting preference.
+A table of numbers does not determine its own extension off the real axis.
+One must first say what *kind* of function the response is, since the two physically meaningful answers give the two continuations below.
+Suppose the response to an impulse decays to zero after a finite time.
+That is true of a flame, whose response to a velocity fluctuation ends after a finite convective time, and of any compact element without an internal resonator.
+The transfer function is then a finite sum of pure delays, entire in the complex plane.
+Hence the impulse-response fit of the next subsection is the faithful continuation, and it is the recommended default.
+Should the response instead persist as a decaying oscillation, as it does for a cavity damper or a resonant end plate, its transfer function genuinely has poles.
+The rational fit further below is then the correct description.
 
 ## The impulse-response model {#sec-source-impulse-response}
 
@@ -180,38 +220,56 @@ $$
 $$ {#eq-fir}
 
 whose zero-frequency gain is $\sum_j h_j$ and whose longest lag is $J\,\Delta t$.
-A finite sum of exponentials is *entire*: it has no poles anywhere in the complex-frequency plane, so it continues into the eigensolver's search region exactly, at any growth rate, with no fitted poles to place and none to avoid.
+A finite sum of exponentials is *entire*: it has no poles anywhere in the complex-frequency plane.
+It therefore continues into the eigensolver's search region exactly, at any growth rate, with no fitted poles to place and none to avoid.
 The $n$–$\tau$ model is its one-coefficient limit (tests: `test_fir_single_spike_is_an_n_tau`, `test_fir_is_entire_and_matches_its_definition_off_the_real_axis`).
 
-When the data arrive as frequency samples rather than as an impulse response, the coefficients $h_j$ are recovered by `fit_impulse_response`: a least squares on the samples with a penalty on the second difference of $h_j$, so the fit follows the trend of the data rather than every measurement wiggle, over a memory length the user states from the physics (a few times the largest transport delay, readable as the slope of the phase).
+When the data arrive as frequency samples rather than as an impulse response, `fit_impulse_response` recovers the coefficients $h_j$.
+It solves a least squares on the samples with a penalty on the second difference of $h_j$, so the fit follows the trend of the data rather than every measurement fluctuation.
+The user states the memory length from the physics, as a few times the largest transport delay, which the slope of the phase makes readable.
 By default the sample spacing is set from the top of the tabulated band, $\Delta t = 1/(2 f_{\max})$, so the fit carries no frequency content the data cannot constrain (tests: `test_fit_impulse_response_recovers_a_known_response_exactly`, `test_fit_impulse_response_continues_off_the_real_axis_exactly`, `test_fit_impulse_response_smooths_noisy_data`).
 
 Because the response is sampled, @eq-fir repeats with period $1/\Delta t$, and only frequencies below the Nyquist limit $1/(2\Delta t)$ are resolved (test: `test_fir_is_periodic_at_the_sampling_rate`).
-The [BRS combustor benchmark](../validation/benchmarks.md#sec-bench-brs-combustor) uses this form: its flame response is published only as a figure, and reconstructing the impulse response behind that figure, rather than fitting a rational function to it, is what makes the intrinsic mode of the rig computable [@emmert_2017].
+The [BRS combustor benchmark](../validation/benchmarks.md#sec-bench-brs-combustor) uses this form, because its flame response is published only as a figure.
+Reconstructing the impulse response behind that figure, rather than fitting a rational function to it, is what makes the intrinsic mode of the rig computable [@emmert_2017].
 
 The same reasoning extends to measured transfer and scattering *matrices*.
-The entries of a scattering matrix are causal responses of outgoing waves to incoming ones, so for a compact element they are finite-memory and continue entry by entry with the impulse-response fit.
-The entries of a *transfer* matrix are an algebraic rearrangement of those responses and do not share the property: they mix delays of both signs (a plain duct already has $\cosh$/$\sinh$ entries that grow off the real axis in both directions), and the rearrangement divides by the transmission response, creating genuine poles.
-Measured matrix data should therefore be converted to scattering form, continued there, and converted back — the conversions preserve analyticity (test: `test_impulse_continuation_of_a_finite_memory_scattering_matrix_is_exact`).
+Within a scattering matrix, each entry is a causal response of an outgoing wave to an incoming one, so for a compact element the entries are finite-memory and continue one by one with the impulse-response fit.
+The entries of a *transfer* matrix are an algebraic rearrangement of those responses, and they do not share the property.
+They mix delays of both signs, as a plain duct already does with $\cosh$ and $\sinh$ entries that grow off the real axis in both directions.
+The rearrangement also divides by the transmission response, which creates genuine poles.
+One should therefore convert measured matrix data to scattering form, continue it there, and convert it back; the conversions preserve analyticity (test: `test_impulse_continuation_of_a_finite_memory_scattering_matrix_is_exact`).
 
 ## The rational alternative {#sec-source-rational-alternative}
 
-For a response with a genuine resonance, the barycentric rational fit given by the AAA algorithm [@nakatsukasa_2018] represents the samples as a rational function — analytic everywhere except at its isolated poles — so that the same object serves both the real-axis sweep and the complex-plane search.
-Two refinements make the fit trustworthy near the real axis: the pure transport lag is estimated and *peeled* before fitting, since a delay $e^{-\mathrm{i}\omega\tau}$ is entire and carries no poles, and re-applied analytically on evaluation — the descriptor form of an analytic delay times a low-order rational remainder — and spurious Froissart-doublet poles introduced by the fit are detected and removed.
-The resulting continuation exposes its poles and zeros for diagnosis, and warns when a pole falls inside the frequency–growth window the stability search will scan (tests: `test_descriptor_analytic_and_max_delay`, `test_fit_is_analytic_and_feeds_dynamic_sources`).
+For a response with a genuine resonance, the barycentric rational fit of the AAA algorithm [@nakatsukasa_2018] represents the samples as a rational function.
+Such a function is analytic everywhere except at its isolated poles, so the same object serves both the real-axis sweep and the complex-plane search.
+Two refinements make the fit trustworthy near the real axis.
+The first estimates the pure transport lag and removes it before fitting, since a delay $e^{-\mathrm{i}\omega\tau}$ is entire and carries no poles, then re-applies it analytically on evaluation.
+What is fitted is therefore an analytic delay multiplying a low-order rational remainder.
+The second detects the spurious Froissart-doublet poles the fit introduces, and removes them.
+The resulting continuation reports its poles and zeros for diagnosis, and it warns when a pole falls inside the frequency–growth window the stability search will scan (tests: `test_descriptor_analytic_and_max_delay`, `test_fit_is_analytic_and_feeds_dynamic_sources`).
 
 That warning is not a formality, and it is why the rational fit is the second choice rather than the default.
-A rational fit of samples taken on the real axis places its poles near the sampled interval, because that is where the data constrains it; a mode sitting ten or twenty hertz off the real axis is then read out of the region where the fit is least trustworthy, and a fit of noisy data can scatter artificial poles into the search window outright.
-A finite-memory response has no such hazard — its continuation has no poles to place — which is why the impulse-response route is preferred whenever the physics permits it.
+A rational fit of samples taken on the real axis places its poles near the sampled interval, because that is where the data constrains it.
+Reading a mode ten or twenty hertz off the real axis therefore draws on the region where the fit is least trustworthy.
+Worse, a fit of noisy data can place artificial poles inside the search window outright.
+A finite-memory response carries no such risk, since its continuation has no poles to place, which is why the impulse-response route is preferred whenever the physics permits it.
 
 ## The reacting-acoustics caveat {#sec-source-reacting-caveat}
 
-One modeling gap must be kept in view when the flow carries composition, and stating it precisely is the point of this section.
-The coupling by which a composition fluctuation generates sound — the *compositional* or *indirect* noise [@magri_2016], captured by a coefficient $R_\xi$ — is retained everywhere the acoustic linearization is *inherited* from the mean-flow kernel: at a flame, an area change, a resolved nozzle, and even the compact choked-nozzle *element*, whose critical-mass-flux row is complex-stepped through its composition dependence and so carries $R_\xi$ automatically.
-It is dropped in exactly one place: the hand-written analytic *terminal* closures for a choked nozzle or a constant-mass-flow outlet, which overwrite the terminal row with a three-wave $(f, g, h)$ relation that retains the entropy coupling $R_s$ but has no composition column.
-Accordingly the solver raises a compositional-noise warning precisely when reacting scalars are present *and* the flow is terminated by one of those analytic closures, so the gap is surfaced rather than silent (test: `test_inherited_nozzle_carries_compositional_noise_analytic_closure_drops_it`).
+One modeling gap remains when the flow carries composition, and stating it precisely is the point of this section.
+A composition fluctuation generates sound through a coupling known as *compositional* or *indirect* noise [@magri_2016], carried by a coefficient $R_\xi$.
+That coupling is retained everywhere the acoustic linearization is *inherited* from the mean-flow kernel: at a flame, an area change, and a resolved nozzle.
+It is retained at the compact choked-nozzle *element* too, whose critical-mass-flux row is complex-stepped through its composition dependence and so carries $R_\xi$ automatically.
+The coupling is dropped in exactly one place: the hand-written analytic *terminal* closures for a choked nozzle or a constant-mass-flow outlet.
+Those closures overwrite the terminal row with a three-wave $(f, g, h)$ relation, which retains the entropy coupling $R_s$ but has no composition column.
+Accordingly the solver raises a compositional-noise warning precisely when reacting scalars are present *and* one of those analytic closures terminates the flow.
+The gap is therefore reported rather than silent (test: `test_inherited_nozzle_carries_compositional_noise_analytic_closure_drops_it`).
 The mean heat release $\overline{Q}$ that de-normalizes the transfer function may be supplied explicitly (`q_mean`) or left to be inferred, and the inference is exact in both flame forms.
-The perfect-gas heat-release flame carries its power as an element parameter; every other element reads it off the converged mean state as the sensible total-enthalpy rise of its through-flow, which for the equilibrium flame — whose absolute total enthalpy is conserved — is the formation-enthalpy drop from frozen reactants to equilibrium products at the converged composition.
+A perfect-gas heat-release flame carries its power as an element parameter.
+Every other element reads it off the converged mean state, as the sensible total-enthalpy rise of its through-flow.
+For the equilibrium flame, whose absolute total enthalpy is conserved, that rise is the formation-enthalpy drop from frozen reactants to equilibrium products at the converged composition.
 This is the same number `Solution.heat_release()` reports, so the de-normalization can always be inspected as a post-processing value.
 
 The network's stability is a computable property of the operator — whether the flame–acoustic loop grows (see [analyses](analyses.qmd)).

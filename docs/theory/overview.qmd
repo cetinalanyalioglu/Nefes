@@ -16,11 +16,23 @@ flowchart LR
 
 ## What the method computes {#sec-overview-what-computes}
 
-Given connectivity, element parameters, and boundary data, a mean-flow solve returns how mass divides among branches, the pressure, temperature, and Mach number on each connection, and whether a throat chokes — in a fraction of the cost of a full field simulation.
+Given connectivity, element parameters, and boundary data, a mean-flow solve returns three things:
 
-A compressible network carries mass, momentum, and energy together, so density can vary along a path, streams can mix and burn, and mass flow can saturate at a sonic throat ([choking](choking.qmd)).
+- how the mass divides among the branches;
+- the pressure, temperature, and Mach number on each connection;
+- whether a throat chokes.
+
+It returns them at a small fraction of the cost of a full field simulation.
+
+A compressible network carries mass, momentum, and energy together, which has three consequences:
+
+- the density can vary along a path;
+- streams can mix and burn;
+- the mass flow can saturate at a sonic throat ([choking](choking.qmd)).
+
 Because every steady element relation is algebraic, its linearization about the converged point is the corresponding jump condition for small waves.
-On that linear network the tool computes forced response and scattering, eigenmodes and growth rates, compact dynamic sources (for example a flame), and — inverting the forced problem — identification of an unknown element's response ([analyses](analyses.qmd), [identification](identification.md)).
+On that linear network the tool computes forced response and scattering, eigenmodes and growth rates, and compact dynamic sources such as a flame.
+Inverting the forced problem gives the identification of an unknown element's response ([analyses](analyses.qmd), [identification](identification.md)).
 
 What it does *not* compute is the spatial field inside a component.
 An element is a lumped relation between port states; interior flow, boundary layers, and turbulence enter only through constitutive models.

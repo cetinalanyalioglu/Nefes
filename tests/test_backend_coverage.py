@@ -218,3 +218,98 @@ def test_the_engines_constants_are_c_globals():
     declared = (ROOT / "nefes" / "thermo" / "kernel.pxd").read_text()
     for name in ("RU", "TOL", "MAX_ITER", "TRACE", "LN_TRACE_CAP", "MOLE_FRAC_FLOOR"):
         assert f" {name}\n" in declared, f"{name} should be a C global, not a module attribute"
+
+
+# --------------------------------------------------------------------------- #
+# What the compiled kernels do besides arithmetic
+# --------------------------------------------------------------------------- #
+# A declared function still crosses into Python whenever it reaches a name the
+# declarations do not cover, fetches a module attribute, or hands a value back as an
+# object.  None of that is reported anywhere: the module compiled, the coverage report
+# says so, and the call costs a few hundred nanoseconds instead of a few.
+#
+# So the routines a reacting assembly runs per edge or per iteration are held to doing
+# none of it.  The check reads the generated C, which is the only place that says what
+# was emitted; where there is no build tree it skips rather than passing vacuously.
+
+ACCEL_C = ROOT / "nefes" / "_accel"
+
+# Per module, the routines a solve runs per edge or oftener.
+HOT_CHAIN = {
+    "thermo/kernel.c": (
+        "species_thermo9",
+        "_cea_lambda",
+        "_mix_cp_h",
+        "equilibrate_hp",
+        "_attach_equil_imag",
+        "equil_state_cs",
+    ),
+    "thermo/edge_state.c": (
+        "eq_kernel_state_from_Z_warm",
+        "_ke_root_real",
+        "_ke_inner_state",
+        "_ke_secant",
+        "eq_kernel_state_ke_warm",
+        "eq_frozen_state_ke",
+        "eq_marker_state_ke_warm",
+        "_xi_to_Z",
+    ),
+    "thermo/api.c": ("thermo_state", "thermo_state_warm", "thermo_total_pressure"),
+    "assembly/recover.c": ("recover_edge", "recover_all"),
+    "assembly/closure.c": ("closure_solve",),
+}
+
+# What none of them may do.  Each is a crossing into Python: a name resolved through the
+# module dictionary, a call to something the declarations do not cover, or a typed buffer
+# turned into an object to be passed as one.
+FORBIDDEN = {
+    "reads a name through the module dictionary": "GetModuleGlobalName",
+    "calls out into Python": "__Pyx_PyObject_Call",
+    "builds a memoryview object": "memoryview_fromslice",
+}
+
+
+def _c_body(source: str, brace: int) -> str:
+    """The function body starting at ``brace``, by matching braces."""
+    depth = 0
+    for i in range(brace, len(source)):
+        if source[i] == "{":
+            depth += 1
+        elif source[i] == "}":
+            depth -= 1
+            if depth == 0:
+                return source[brace : i + 1]
+    return source[brace:]
+
+
+def _compiled_bodies(rel: str, wanted):
+    """Each named function's generated C, however many specializations it has."""
+    import re
+
+    source = (ACCEL_C / rel).read_text()
+    for match in re.finditer(r"\nstatic [^\n;]*?(__pyx_(?:fuse_\d+__pyx_)?f_\w+)\([^;{]*?\)\s*\{", source, re.S):
+        name = next((w for w in wanted if match.group(1).endswith("_" + w)), None)
+        if name is not None:
+            yield name, _c_body(source, source.index("{", match.start()))
+
+
+@pytest.mark.skipif(not ACCEL_C.exists(), reason="no ahead-of-time build to read")
+@pytest.mark.parametrize("rel", sorted(HOT_CHAIN))
+def test_the_hot_chain_stays_in_c(rel):
+    if not (ACCEL_C / rel).is_file():
+        pytest.skip(f"{rel} not built")
+
+    crossings = []
+    seen = set()
+    for name, body in _compiled_bodies(rel, HOT_CHAIN[rel]):
+        seen.add(name)
+        for description, marker in FORBIDDEN.items():
+            if marker in body:
+                crossings.append(f"{rel}::{name} {description} ({body.count(marker)}x)")
+
+    missing = set(HOT_CHAIN[rel]) - seen
+    assert not missing, f"not found in the generated C, so nothing was checked: {sorted(missing)}"
+    assert not crossings, (
+        "these run per edge or oftener and must stay in C; each crossing below costs "
+        "hundreds of nanoseconds where a C call costs two:\n  " + "\n  ".join(crossings)
+    )

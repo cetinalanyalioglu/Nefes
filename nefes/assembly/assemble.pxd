@@ -22,6 +22,10 @@
 
 cimport cython
 
+# The gas-model ids, as C constants: this module dispatches on them per edge.
+from nefes.thermo.api cimport (EQ_FROZEN, EQ_KERNEL, EQ_MARKER, EQ_TABLE,
+                               PERFECT_GAS)
+
 from nefes.assembly._prim cimport kzeros, prim_t
 from nefes.assembly.recover cimport recover_all, recover_edge
 from nefes.assembly.smooth cimport smooth_step

@@ -19,6 +19,10 @@
 
 cimport cython
 
+# The gas-model ids, as C constants: this module dispatches on them per edge.
+from nefes.thermo.api cimport (EQ_FROZEN, EQ_KERNEL, EQ_MARKER, EQ_TABLE,
+                               PERFECT_GAS)
+
 from nefes.thermo.perfect_gas cimport pg_solve_density, prim_t
 
 @cython.locals(K=double, m=prim_t, rho=prim_t, u=prim_t, h=prim_t)

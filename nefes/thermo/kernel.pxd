@@ -127,6 +127,23 @@ cpdef tuple _equil_sens(double T_r, double[:] nj_r, double ntot_r, double[:, ::1
                         double[:] b0_imag, double h_imag, double p_r, double p_imag,
                         long long ng, double[::1] scr_in)
 
+# What the compiled kernels here still do besides arithmetic, and why each is left:
+#
+#   `_equil_sens` and `equilibrate_hp_cs` each turn one buffer into an object, because
+#   they hand a vector back inside a tuple.  One per solve, at a layer boundary that
+#   exists for the reader; out-parameters would move the cost rather than remove it, as
+#   the splice below showed -- what it saved on the call it spent on the views.
+#
+#   `equilibrium_sound_speed` reads `np` three times: twice to allocate when the caller's
+#   working space is too narrow, once to name the error raised on a singular matrix.
+#   Neither is reached on a solve that hands over space, which every assembly pass does.
+#
+#   `equilibrate_tp` allocates its own arrays through numpy.  It is the fixed-temperature
+#   entry point, called once by a user rather than per edge, and has no caller wanting to
+#   own its space.
+#
+# `tests/test_backend_coverage.py` holds the routines that may do none of this.
+
 # The splice, declared: which of the two solves it is on comes from ``kiscomplex``, which
 # the compiler answers, so every argument below can carry a C type and the call is a C
 # call.  Results go into space the caller owns rather than back as a tuple.

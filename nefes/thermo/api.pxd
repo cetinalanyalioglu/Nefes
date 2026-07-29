@@ -13,6 +13,17 @@
 
 cimport cython
 
+# The gas-model ids, as C globals.  Every dispatch below compares against them, and a
+# dispatch runs for every edge of every residual evaluation -- left Python each comparison
+# is an integer boxed, a lookup in the module dictionary and a comparison of two objects,
+# four of them to reach the last branch.  Published again at the foot of the body, since
+# they are part of the model vocabulary and are imported all over.
+cdef long long PERFECT_GAS
+cdef long long EQ_KERNEL
+cdef long long EQ_TABLE
+cdef long long EQ_FROZEN
+cdef long long EQ_MARKER
+
 from nefes.assembly._prim cimport kzeros, prim_t
 from nefes.thermo.edge_state cimport eq_frozen_state, eq_kernel_state, eq_kernel_state_warm, eq_total_pressure
 from nefes.thermo.perfect_gas cimport pg_state, pg_total_pressure, pg_update

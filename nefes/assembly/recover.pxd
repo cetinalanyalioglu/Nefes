@@ -22,6 +22,8 @@ from nefes.assembly.closure cimport closure_solve
 # ``thermo_state_warm`` is deliberately not among these.  Its only callers here are in
 # ``enrich_caloric``, which runs once per converged solution rather than per residual and
 # is left uncompiled; a C declaration cannot be reached from a body with no types in it.
+from nefes.thermo.api cimport (EQ_FROZEN, EQ_KERNEL, EQ_MARKER, EQ_TABLE,
+                               PERFECT_GAS)
 from nefes.thermo.api cimport thermo_state, thermo_total_pressure
 from nefes.thermo.edge_state cimport (eq_frozen_state_ke, eq_kernel_state_ke_warm,
                                       eq_marker_state_ke_warm)

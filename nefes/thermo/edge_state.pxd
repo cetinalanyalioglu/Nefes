@@ -154,6 +154,17 @@ cpdef tuple _ke_state_complex(int frozen, double[::1] tf, i64[::1] ti, object xi
 # compiled: the bracketing root, the secant and the closure evaluations are where a
 # recovery spends its time.
 
+# What is left crossing into Python here, and why:
+#
+#   `_ke_solve` reaches the dispatcher by name and hands it four buffers as objects.
+#   That is the one crossing the dtype question genuinely needs -- see `_attach_ke_state`
+#   above -- and declaring the layers around it is what reduced three of these to one.
+#
+#   `_product_blocks` and `_feed_blocks` return their views in a tuple, which makes an
+#   object of each.  Four and three per closure respectively, against a closure of some
+#   thousands of nanoseconds; splitting each into one function per view would remove them
+#   and cost more in repetition than it saves.
+
 # The layers above the dispatcher, declared.  They are on the per-edge path -- a recovery
 # runs for every edge of every residual evaluation -- and left undeclared each call boxed
 # four memoryviews and five scalars on the way in, three times over for one recovery.

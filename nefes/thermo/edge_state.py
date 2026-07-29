@@ -62,15 +62,6 @@ if not cython.compiled:  # a compiled build cimports these instead
     from ..assembly._prim import kreal, kview2, kview3, kzeros
     from ..assembly.smooth import marker_gate
 
-    _GATE = marker_gate
-else:
-    # Compiled, ``marker_gate`` is a name the compiler resolves rather than a value, and it
-    # is generic: asked to pick a form for an argument whose type it cannot see, it picks the
-    # complex one, and a real state comes back complex.  The one caller that is ordinary
-    # Python therefore reaches the gate through the module, where the choice is made on the
-    # argument itself.  Every other caller is compiled and hands it a typed marker.
-    from ..assembly.smooth import marker_gate as _GATE
-
 _OFF_BLOCKS = 3  # p_ref, T_init, T_init_frozen precede the flat data blocks
 
 # Transition width of the burnt-marker blend gate (nefes.smooth.marker_gate).  Gentle (so the
@@ -673,7 +664,7 @@ def eq_marker_state_ke_warm(tf, ti, xi, marker, mdot, p, ht, area, cache):
     """
     Tf, rf, cf, Wf = _ke_solve(1, tf, ti, xi, mdot, p, ht, area, cache)
     Te, re, ce, We = _ke_solve(0, tf, ti, xi, mdot, p, ht, area, cache)
-    g = _GATE(marker, MARKER_GATE_WIDTH)
+    g = marker_gate(marker, MARKER_GATE_WIDTH)
     return (1.0 - g) * Tf + g * Te, (1.0 - g) * rf + g * re, (1.0 - g) * cf + g * ce, (1.0 - g) * Wf + g * We
 
 

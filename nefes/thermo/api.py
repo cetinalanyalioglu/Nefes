@@ -136,3 +136,16 @@ jit_kernels(
     __name__,
     ("_packed", "thermo_update", "thermo_state", "thermo_state_warm", "thermo_total_pressure"),
 )
+
+
+if cython.compiled:
+    # C constants cannot be read from outside the module, and these are the model
+    # vocabulary -- named in model files, in the catalog and by anyone building a network.
+    for _name, _value in (
+        ("PERFECT_GAS", PERFECT_GAS),
+        ("EQ_KERNEL", EQ_KERNEL),
+        ("EQ_TABLE", EQ_TABLE),
+        ("EQ_FROZEN", EQ_FROZEN),
+        ("EQ_MARKER", EQ_MARKER),
+    ):
+        globals()[_name] = _value

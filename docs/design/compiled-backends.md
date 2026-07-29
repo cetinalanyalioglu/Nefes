@@ -275,6 +275,29 @@ So a kernel function must be either declared or explained, and `tests/test_backe
 
 Naming the reason in the `.pxd` rather than in a list beside the test is deliberate: it keeps the account next to the declarations it is about, where the next person to add one will be reading.
 
+## What a compiled kernel does besides arithmetic {#sec-backends-crossings}
+
+Declaring a function is not the end of it.
+A declared body still crosses into Python whenever it reaches a name the declarations do not cover, fetches a constant from the module dictionary, or hands a value back as an object, and none of that is reported anywhere.
+
+Reading the generated C for every kernel found three hundred and thirty-three such operations, most of them on paths a solve takes for every edge:
+
+- the equilibrium engine's constants, `RU` among them, fetched from the dictionary per use;
+- the kinetic-energy root's control constants, fetched inside a bracket-and-bisect loop;
+- the gas-model ids, so that each per-edge dispatch boxed an integer and compared two objects, four times over to reach the last branch;
+- the scratch sizers, declared but never cimported, so each call boxed three integers and went out by name;
+- three layers of the kinetic-energy path left undeclared alongside the one dispatcher that needs to be.
+
+Two hundred and two remain, and each is either cold or structural: an error path, an allocation taken only when the caller supplies no space, the dtype dispatcher, or a vector handed back inside a tuple at a layer boundary.
+Both `.pxd` files record which is which beside the declarations.
+
+What this is worth is smaller than the count suggests, and the reason is worth stating: **a count says what the compiler emitted, not what the processor runs**.
+Some of the three hundred sat on branches a warm solve never takes.
+The per-iteration constants were worth 1.54x to 1.12x on the Newton loop; the rest of it moved a fifteen-element reacting solve from 23.1 ms to 22.2, against 7.3 under numba.
+
+`tests/test_backend_coverage.py` holds the routines that may do none of it, by reading the same generated C.
+That is the part meant to last: everything above was found by looking once, and without a test the next one goes unnoticed exactly as these did.
+
 ## Selecting and building {#sec-backends-building}
 
 `NEFES_BACKEND` selects the backend and `nefes.backend()` reports it; naming one that is not installed is an error rather than a silent downgrade, so a run never quietly loses the speed it asked for.

@@ -14,6 +14,7 @@
 ## To verify
 
 - [ ] Read the figures in the example notebooks after the junction consolidation: all 39 execute, every saved case round-trips to an identical mean flow, and the junction closures and their prose have been audited, but the plots and acoustic sweeps have not been looked at.
+- [ ] Add a test workflow: `.github/workflows` runs the linter and builds the docs, but the suite has never run anywhere but a development machine, which is what let a moved example case, a stale notebook call and three packaging faults sit unnoticed.
 
 ## To brainstorm
 

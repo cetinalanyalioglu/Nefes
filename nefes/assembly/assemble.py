@@ -24,7 +24,7 @@ from ..thermo.kernel import equil_scratch_len
 from .recover import ES_MDOT, NS_EST
 
 if not cython.compiled:  # a compiled build cimports these instead
-    from ..assembly._prim import kzeros
+    from ..assembly._prim import kview2, kviewi, kzeros
     from ..elements.kernels import node_donor, node_residual
     from .recover import recover_all, recover_edge
     from .smooth import smooth_step
@@ -140,15 +140,30 @@ def jacobian_fill(
     H = CS_H
     has_marker = marker_row >= 0
 
-    xc = np.asarray(x).astype(np.complex128)
-    est = np.zeros((NS_EST, E), dtype=np.complex128)
-    recover_all(edge_model, tf, ti, xc, area, n_elem, marker_row, est, nj_cache)
-    Rc = np.zeros(n_eq, dtype=np.complex128)
-    # Per-node donor values for the current column, and the column each was last filled in
-    # (no column is -1, so the first pass always fills).
+    # One complex buffer read at the widths this wants, rather than five calls out to
+    # numpy: the seeded state, the edge-state table, the residual, and the per-node donor
+    # values with the column each was last filled in.
     N_nodes = node_rid.shape[0]
-    donor_val = np.zeros((N_nodes, n_scalars), dtype=np.complex128)
-    donor_col = np.full(N_nodes, -1, dtype=np.int64)
+    n_row = x.shape[0]
+    cplx = 1j  # names the dtype for the allocator; its value is unused
+    at_est = n_row * E
+    at_R = at_est + NS_EST * E
+    at_donor = at_R + n_eq
+    blk = kzeros(at_donor + N_nodes * n_scalars, cplx)
+    xc = kview2(blk, 0, n_row, E)
+    for r in range(n_row):
+        for e in range(E):
+            xc[r, e] = x[r, e]
+    est = kview2(blk, at_est, NS_EST, E)
+    recover_all(edge_model, tf, ti, xc, area, n_elem, marker_row, est, nj_cache)
+    Rc = blk[at_R : at_R + n_eq]
+    donor_val = kview2(blk, at_donor, N_nodes, n_scalars)
+    # A column index is a whole number, so it is read as one off a real buffer of its
+    # own.  No column is -1, so the first pass always fills.
+    col_block = kzeros(N_nodes, 0.0)
+    donor_col = kviewi(col_block, 0, N_nodes)
+    for i in range(N_nodes):
+        donor_col[i] = -1
 
     # one complex-step column per (edge e, band-1 unknown v): seed x[v, e] += i*H,
     # re-recover only edge e, then read Im/H off just the rows that edge feeds.

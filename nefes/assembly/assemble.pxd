@@ -26,7 +26,7 @@ cimport cython
 from nefes.thermo.api cimport (EQ_FROZEN, EQ_KERNEL, EQ_MARKER, EQ_TABLE,
                                PERFECT_GAS)
 
-from nefes.assembly._prim cimport kzeros, prim_t
+from nefes.assembly._prim cimport kview2, kviewi, kzeros, prim_t
 # The edge-state slot indices, as C constants: they index the table inside the
 # per-edge loops below, and read from the module dictionary each one is a lookup
 # per edge per scalar.  `recover.pxd` declares them; this is where they are used.
@@ -65,6 +65,8 @@ cpdef Py_ssize_t _find_slot(Py_ssize_t c, Py_ssize_t row, i64[::1] indptr,
                xc=c128[:, ::1], est=c128[:, ::1], Rc=c128[::1], est_base=c128[::1],
                donor_val=c128[:, ::1], donor_col=i64[::1], Z_col=c128[:], out=c128[:],
                seed=double[::1], phi_c=c128[::1], mdot_e=c128[::1],
+               cplx=c128, n_row=Py_ssize_t, at_est=Py_ssize_t, at_R=Py_ssize_t,
+               at_donor=Py_ssize_t, blk=c128[::1], col_block=double[::1],
                marker=c128, theta=c128, val=c128)
 cpdef void jacobian_fill(i64[::1] edge_model, double[::1] tf, i64[::1] ti, long n_elem,
                          double[:, ::1] x, double[::1] area, i64[::1] row_ptr,

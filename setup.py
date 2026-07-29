@@ -125,7 +125,7 @@ if os.environ.get("NEFES_BUILD_ACCEL", "").strip() not in ("", "0", "false", "no
             _accel_extensions(),
             compiler_directives=DIRECTIVES,
             include_path=[str(HERE)],
-        )
+        ),
     )
 else:
     setup()

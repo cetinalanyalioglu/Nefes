@@ -2,7 +2,10 @@
 # Cython is needed to build, never to run: the kernels are Cython sources whether or
 # not a given build compiles them, and NEFES_BUILD_ACCEL decides only whether it does.
 # A build runs in an environment of its own, so this costs an install nothing.
-requires = ["setuptools>=64", "Cython>=3.0"]
+# setuptools 77 is where the license expression below became a bare SPDX string; an older one
+# rejects it.  This is a build-time requirement resolved in an environment of its own, so the
+# floor costs an install nothing.
+requires = ["setuptools>=77", "Cython>=3.0"]
 build-backend = "setuptools.build_meta"
 
 [project]
@@ -56,9 +59,12 @@ exclude = ["nefes._accel*"]
 
 [tool.setuptools.package-data]
 "nefes.thermo" = ["data/*.inp", "data/*.yaml"]
-# The two markers a compiled install needs beside its extension modules: the top one carries
-# the module list the import redirect reads, and the per-directory ones make each a package.
-# Neither pattern matches anything in a build that compiled nothing.
+# The two markers a compiled install needs beside its extension modules: the top one carries the
+# module list the import redirect reads, the per-directory ones make each directory a package the
+# extensions sit in.  They are the one thing here that is build output rather than source, and
+# they have to be declared statically -- setuptools drops package data named in setup.py when the
+# directory holding it is excluded from the package list, as _accel is below.  Neither pattern
+# matches anything in a tree that has not compiled, which is what a release is cut from.
 "nefes" = ["_accel/__init__.py", "_accel/*/__init__.py"]
 
 [tool.black]

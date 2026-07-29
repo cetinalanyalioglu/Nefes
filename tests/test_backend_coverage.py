@@ -174,6 +174,52 @@ def test_a_source_distribution_carries_the_declarations_the_build_reads(tmp_path
     assert not [n for n in shipped if n.startswith("nefes/_accel")]
 
 
+@pytest.mark.slow
+def test_a_wheel_built_from_what_is_tracked_carries_nothing_else(tmp_path):
+    """A release is cut from a checkout, so a checkout is what the wheel must be built from here.
+
+    Building in a working tree instead sweeps up whatever earlier builds left inside the package
+    -- ``nefes/_accel`` above all, which every ahead-of-time build writes and git ignores.  A
+    wheel that picked those up would differ between a machine that had compiled once and one
+    that never had, with nothing in the sources to show why.  So this exports the tracked files,
+    builds there, and holds that what comes out is the package and its declared data alone.
+    """
+    import zipfile
+
+    export = tmp_path / "checkout"
+    export.mkdir()
+    tracked = subprocess.run(["git", "-C", str(ROOT), "ls-files", "-z"], capture_output=True, check=True).stdout.split(
+        b"\0"
+    )
+    for raw in tracked:
+        if not raw:
+            continue
+        rel = raw.decode()
+        dst = export / rel
+        dst.parent.mkdir(parents=True, exist_ok=True)
+        dst.write_bytes((ROOT / rel).read_bytes())
+
+    proc = subprocess.run(
+        [sys.executable, "-m", "pip", "wheel", ".", "--no-deps", "--no-build-isolation", "-w", "dist"],
+        cwd=export,
+        env={k: v for k, v in os.environ.items() if k != "NEFES_BUILD_ACCEL"},
+        capture_output=True,
+        text=True,
+        timeout=1800,
+    )
+    assert proc.returncode == 0, proc.stderr[-3000:]
+
+    built = list((export / "dist").glob("nefes-*.whl"))
+    assert len(built) == 1, built
+    with zipfile.ZipFile(built[0]) as whl:
+        names = whl.namelist()
+
+    assert not [n for n in names if n.startswith("nefes/_accel")]
+    assert not [n for n in names if n.endswith(".c")]
+    # The species data is declared rather than swept in, so its absence would be just as quiet.
+    assert "nefes/thermo/data/thermo.inp" in names
+
+
 # --------------------------------------------------------------------------- #
 # Coverage within a module, not merely of it
 # --------------------------------------------------------------------------- #

@@ -250,7 +250,9 @@ def equil_scratch_len(Ns, Ne, ng):
     >>> equil_scratch_len(12, 3, 12) > 0
     True
     """
-    return _cs_scratch_len(Ns, Ne, ng) + _sound_scratch_len(Ns, Ne)
+    # The trailing width is the state itself: the moles and the four scalars the solve
+    # hands back, at two floats a value so the complex path fits in the same room.
+    return _cs_scratch_len(Ns, Ne, ng) + _sound_scratch_len(Ns, Ne) + 2 * Ns + 8
 
 
 # ---------------------------------------------------------------------------
@@ -694,7 +696,7 @@ def _attach_equil_imag(T_r, nj_r, ntot_r, M, Af, coeffs, Tint, b0, h, p, ng, scr
         nj_out[j] = kcomplex(nj_r[j], sens_out[2 + j], h)
 
 
-def equilibrate_hp_cs(coeffs, Tint, Af, b0, h, p, p_ref, T_init, ng, nj_init, scr_in):
+def equilibrate_hp_cs(coeffs, Tint, Af, b0, h, p, p_ref, T_init, ng, nj_init, scr_in, nj_out, out):
     """Complex-step-capable HP equilibrium: real solve + IFT-spliced imaginary part.
 
     On the complex path ``(b0, h, p)`` are complex128, even where the imaginary part is
@@ -703,7 +705,9 @@ def equilibrate_hp_cs(coeffs, Tint, Af, b0, h, p, p_ref, T_init, ng, nj_init, sc
     number of gaseous species (``ng..Ns-1`` are condensed).  ``scr_in`` is working space of
     at least :func:`_cs_scratch_len` floats, covering this routine and the two it calls;
     anything shorter is ignored and each allocates its own.
-    Returns ``(T, nj, ntot, flag, nit)``.
+
+    ``nj_out`` takes the moles, one per product; ``out`` takes ``(T, ntot, flag, nit)``
+    and must be four long.  Both follow the dtype of ``(b0, h, p)``.
     """
     Ne = Af.shape[0]
     Ns = Af.shape[1]
@@ -737,20 +741,13 @@ def equilibrate_hp_cs(coeffs, Tint, Af, b0, h, p, p_ref, T_init, ng, nj_init, sc
     ntot_r = hp_out[1]
     flag = int(hp_out[2])
     nit = int(hp_out[3])
-    # The splice writes into the tail of the same buffer, read at the state's dtype: a
-    # complex value is two floats, which is what the sizing above already allows for.
-    njc = kscratch(scr, out_at, Ns, h)
-    outv = kscratch(scr, out_at + 2 * Ns, 2, h)
-    _attach_equil_imag(T_r, nj, ntot_r, M, Af, coeffs, Tint, b0, h, p, ng, scr[sens_at:out_at], njc, outv)
-    # The moles go back as they are.  Naming ``np.asarray`` here would be a module-global
-    # lookup, an attribute lookup and a call into numpy on every solve, and every caller in
-    # the hot path wants a buffer to read rather than an array to keep; the one caller that
-    # wants an array -- the public entry point, called once -- asks for it there.
-    return outv[0], njc, outv[1], flag, nit
+    _attach_equil_imag(T_r, nj, ntot_r, M, Af, coeffs, Tint, b0, h, p, ng, scr[sens_at:out_at], nj_out, out)
+    out[2] = flag
+    out[3] = nit
 
 
-def equil_state_cs(coeffs, Tint, Af, b0, h, p, p_ref, T_init, ng, nj_init, scr_in):
-    """HP equilibrium reduced to ``(T, rho, c_eq, ntot, flag, nit)``; dtype-generic.
+def equil_state_cs(coeffs, Tint, Af, b0, h, p, p_ref, T_init, ng, nj_init, scr_in, out):
+    """HP equilibrium reduced to ``(T, rho, c_eq, ntot, flag, nit)`` in ``out``; dtype-generic.
 
     ``scr_in`` is working space of at least :func:`equil_scratch_len` floats, covering both
     the solve and the sound speed; anything shorter is ignored.
@@ -765,10 +762,22 @@ def equil_state_cs(coeffs, Tint, Af, b0, h, p, p_ref, T_init, ng, nj_init, scr_i
     else:  # too short to divide; each callee allocates its own
         cs_scr = scr_in[0:0]
         snd_scr = scr_in[0:0]
-    T, nj, ntot, flag, nit = equilibrate_hp_cs(coeffs, Tint, Af, b0, h, p, p_ref, T_init, ng, nj_init, cs_scr)
-    rho = p / (RU * ntot * T)
-    c_eq = equilibrium_sound_speed(coeffs, Tint, Af, nj, ntot, T, p, ng, snd_scr)
-    return T, rho, c_eq, ntot, flag, nit
+    # The moles and the four scalars go into the tail of the same region, so nothing here
+    # reaches for space of its own either.
+    Ns = Af.shape[1]
+    if scr_in.shape[0] >= full + 2 * Ns + 8:
+        nj = kscratch(scr_in, full, Ns, h)
+        hp = kscratch(scr_in, full + 2 * Ns, 4, h)
+    else:
+        nj = kzeros(Ns, h)
+        hp = kzeros(4, h)
+    equilibrate_hp_cs(coeffs, Tint, Af, b0, h, p, p_ref, T_init, ng, nj_init, cs_scr, nj, hp)
+    out[0] = hp[0]
+    out[1] = p / (RU * hp[1] * hp[0])
+    out[2] = equilibrium_sound_speed(coeffs, Tint, Af, nj, hp[1], hp[0], p, ng, snd_scr)
+    out[3] = hp[1]
+    out[4] = hp[2]
+    out[5] = hp[3]
 
 
 # ---------------------------------------------------------------------------

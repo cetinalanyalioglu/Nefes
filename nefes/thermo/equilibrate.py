@@ -169,13 +169,15 @@ def equilibrate_HP(lib, Z_elem, h, p, T_guess=2000.0):
     else:
         b0 = np.ascontiguousarray(b0, dtype=np.float64)
 
-    T, nj_prod, ntot, flag, nit = equilibrate_hp_cs(
-        coeffs, Tint, Af, b0, h, p, lib.P_ref, float(T_guess), ng, nj_init, _NO_SCRATCH
-    )
-    # The kernel hands the moles back as whatever it was holding them in, which for a
-    # compiled build is a buffer.  Everything below wants an array, and this is the one call
-    # a user makes rather than one of the tens of thousands an assembly pass makes.
-    return _finalize(lib, prod_idx, coeffs, Tint, Af, np.asarray(nj_prod), ntot, T, p, ng, nit, flag == 1)
+    # The solve writes into space its caller owns, which on this path is one array made
+    # here: this is the one call a user makes rather than one of the tens of thousands an
+    # assembly pass makes, so the allocation does not signify.
+    nj_prod = np.zeros(prod_idx.size, dtype=b0.dtype)
+    state = np.zeros(4, dtype=b0.dtype)
+    equilibrate_hp_cs(coeffs, Tint, Af, b0, h, p, lib.P_ref, float(T_guess), ng, nj_init, _NO_SCRATCH, nj_prod, state)
+    T, ntot = state[0], state[1]
+    flag, nit = int(state[2].real), int(state[3].real)
+    return _finalize(lib, prod_idx, coeffs, Tint, Af, nj_prod, ntot, T, p, ng, nit, flag == 1)
 
 
 def equilibrate_TP(lib, Z_elem, T, p):

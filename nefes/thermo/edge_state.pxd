@@ -14,7 +14,7 @@
 
 cimport cython
 
-from nefes.assembly._prim cimport kreal, kview2, kview3, kzeros, prim_t
+from nefes.assembly._prim cimport kscratch, kreal, kview2, kview3, kzeros, prim_t
 from nefes.assembly.smooth cimport marker_gate
 
 # The equilibrium engine, reached as C functions rather than by name.  Without these the
@@ -79,6 +79,7 @@ cpdef tuple eq_kernel_state_from_Z(double[::1] tf, i64[::1] ti, prim_t[::1] Z_el
                coeffs=double[:, :, ::1], Tint=double[:, ::1], Af=double[:, ::1], ew=double[::1],
                nj=prim_t[::1],
                cut=Py_ssize_t, span=Py_ssize_t, solve_span=Py_ssize_t,
+               state_at=Py_ssize_t, hp=prim_t[::1], st=prim_t[::1],
                cs_scr=double[::1], snd_scr=double[::1])
 cpdef tuple eq_kernel_state_from_Z_warm(double[::1] tf, i64[::1] ti, prim_t[::1] Z_el,
                                         prim_t h, prim_t p, double[::1] cache)

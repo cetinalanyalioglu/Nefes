@@ -163,19 +163,19 @@ cpdef void _attach_equil_imag(double T_r, double[::1] nj_r, double ntot_r, doubl
                T_r=double, ntot_r=double, own=Py_ssize_t, need=Py_ssize_t,
                hp_at=Py_ssize_t, sens_at=Py_ssize_t, out_at=Py_ssize_t,
                hp_out=double[::1], T_r=double, ntot_r=double,
-               njc=prim_t[::1], outv=prim_t[::1],
                flag=Py_ssize_t, nit=Py_ssize_t)
-cpdef tuple equilibrate_hp_cs(double[:, :, ::1] coeffs, double[:, ::1] Tint, double[:, ::1] Af,
-                              prim_t[:] b0, prim_t h, prim_t p, double p_ref, double T_init,
-                              long long ng, double[:] nj_init, double[::1] scr_in)
+cpdef void equilibrate_hp_cs(double[:, :, ::1] coeffs, double[:, ::1] Tint, double[:, ::1] Af,
+                             prim_t[:] b0, prim_t h, prim_t p, double p_ref, double T_init,
+                             long long ng, double[:] nj_init, double[::1] scr_in,
+                             prim_t[::1] nj_out, prim_t[::1] out)
 
-@cython.locals(rho=prim_t, c_eq=prim_t, T=prim_t, nj=prim_t[::1], ntot=prim_t,
+@cython.locals(nj=prim_t[::1], hp=prim_t[::1], Ns=Py_ssize_t,
                Ne=Py_ssize_t, Ns=Py_ssize_t, cut=Py_ssize_t, full=Py_ssize_t,
                cs_scr=double[::1], snd_scr=double[::1],
                flag=Py_ssize_t, nit=Py_ssize_t)
-cpdef tuple equil_state_cs(double[:, :, ::1] coeffs, double[:, ::1] Tint, double[:, ::1] Af,
+cpdef void equil_state_cs(double[:, :, ::1] coeffs, double[:, ::1] Tint, double[:, ::1] Af,
                            prim_t[:] b0, prim_t h, prim_t p, double p_ref, double T_init,
-                           long long ng, double[:] nj_init, double[::1] scr_in)
+                           long long ng, double[:] nj_init, double[::1] scr_in, prim_t[::1] out)
 
 # The equilibrium sound speed re-equilibrates at fixed entropy: one factorization of the
 # sensitivity matrix serves both right-hand sides, so it is factored here rather than solved

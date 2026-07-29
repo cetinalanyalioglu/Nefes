@@ -59,7 +59,7 @@ from .kernel import (
 )
 
 if not cython.compiled:  # a compiled build cimports these instead
-    from ..assembly._prim import kreal, kview2, kview3, kzeros
+    from ..assembly._prim import kreal, kscratch, kview2, kview3, kzeros
     from ..assembly.smooth import marker_gate
 
 _OFF_BLOCKS = 3  # p_ref, T_init, T_init_frozen precede the flat data blocks
@@ -230,8 +230,9 @@ def eq_kernel_state_from_Z(tf, ti, Z_el, h, p):
     # once rather than per edge per Newton step, so the allocations do not signify.  Spelled
     # as an empty slice rather than an empty buffer, which is not a thing a compiled build
     # can allocate.
-    T, rho, c, ntot, _flag, _nit = equil_state_cs(coeffs, Tint, Af, b0, h, p, p_ref, T_init, ng, nj_init, tf[0:0])
-    return T, rho, c, 1.0 / ntot
+    st = kzeros(6, h)
+    equil_state_cs(coeffs, Tint, Af, b0, h, p, p_ref, T_init, ng, nj_init, tf[0:0], st)
+    return st[0], st[1], st[2], 1.0 / st[3]
 
 
 def eq_kernel_state_from_Z_warm(tf, ti, Z_el, h, p, cache):
@@ -279,15 +280,22 @@ def eq_kernel_state_from_Z_warm(tf, ti, Z_el, h, p, cache):
     cut = Np + 3
     span = equil_scratch_len(Np, Ne, ng)
     solve_span = _cs_scratch_len(Np, Ne, ng)
+    # The row's tail carries the state the solve hands back -- the moles and four
+    # scalars -- so the sound speed's own region stops short of it.
+    state_at = cut + span - 2 * Np - 8
     if cache.shape[0] >= cut + span:
         cs_scr = cache[cut : cut + solve_span]
-        snd_scr = cache[cut + solve_span : cut + span]
+        snd_scr = cache[cut + solve_span : state_at]
+        nj = kscratch(cache, state_at, Np, h)
+        hp = kscratch(cache, state_at + 2 * Np, 4, h)
     else:
         cs_scr = cache[0:0]
         snd_scr = cache[0:0]
-
-    # flag/nit are the solver's convergence diagnostics; unused on this path
-    T, nj, ntot, _flag, _nit = equilibrate_hp_cs(coeffs, Tint, Af, b0, h, p, p_ref, T_start, ng, nj_init, cs_scr)
+        nj = kzeros(Np, h)
+        hp = kzeros(4, h)
+    equilibrate_hp_cs(coeffs, Tint, Af, b0, h, p, p_ref, T_start, ng, nj_init, cs_scr, nj, hp)
+    T = hp[0]
+    ntot = hp[1]
     rho = p / (RU * ntot * T)
     c = equilibrium_sound_speed(coeffs, Tint, Af, nj, ntot, T, p, ng, snd_scr)
     if has_cache:  # store the converged (real) composition + temperature for the next solve

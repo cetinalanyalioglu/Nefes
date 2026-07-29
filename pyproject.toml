@@ -99,6 +99,7 @@ module = [
     "nefes.annotations",
     "nefes.elements.catalog",
     "nefes.shell.network",
+    "nefes.thermo.species",
 ]
 ignore_errors = false
 disallow_untyped_defs = true

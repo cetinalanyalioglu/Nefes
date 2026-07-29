@@ -32,12 +32,19 @@ __all__ = [
     "ElementRef",
     "Frequencies",
     "PipeFormulation",
+    "Quantity",
     "Response",
     "Scalar",
 ]
 
 #: A real number a user may give as an int; everything numeric is stored as a float.
 Scalar = float
+
+#: A value that may cross a routine on either solve.  The Jacobian comes from a complex step,
+#: so the same code runs on a real state and on the complex one a derivative column carries:
+#: anything a perturbed state reaches is this, never ``float``, and writing ``float`` there
+#: would be wrong on exactly the pass the derivative depends on.
+Quantity = Union[float, complex, np.ndarray]
 
 #: A real array the package returns: always ``float64``, never a nested list.
 Array = NDArray[np.float64]

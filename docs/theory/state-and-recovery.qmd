@@ -8,7 +8,8 @@ execute:
 # Solution variables and state recovery
 
 The framework places a small state vector on every edge, and the choice of *which* variables it holds governs the solver's robustness more than any other single decision.
-Robustness is the organizing aim of the mean-flow solver: it must locate the operating point from an uninformed cold start, follow the flow through reversal and up to choking, and never step onto a branch or a singularity of its own construction — all without hand-holding.
+Robustness is the organizing aim of the mean-flow solver.
+It must locate the operating point from an uninformed cold start, follow the flow through reversal and up to choking, and never step onto a branch or a singularity of its own construction, all without intervention.
 The variable set of this document, the recovery built on it, and the solution method of later documents are, in large part, consequences of that single requirement.
 
 Concretely, the variable set is chosen so that the mean-flow problem has the following properties, each established below or in the documents referenced:
@@ -157,11 +158,13 @@ fig
 
 For a chemical-equilibrium mixture the same two couplings hold, and only the equation of state changes: density and temperature no longer follow from $\varrho = p/(RT)$ with constant $c_p$, but from an equilibrium solve at the given pressure, composition, and static enthalpy.
 The scalar consistency root is then taken on the static enthalpy, wrapped around the equilibrium solve, and it likewise carries the kinetic-energy coupling exactly — so the reacting recovery returns the *exact* static state rather than the $\mathcal{O}(M^2)$ approximation $h \approx h_t$.
-The equilibrium closure, the transported mixture fractions it consumes, and the marker-gated frozen/burnt blend are the subject of [thermochemistry](thermochemistry.md); the point here is that the recovery's structure — a scalar root enforcing kinematic–thermodynamic consistency — is closure-independent, and the thermo model is confined to the equation of state and its derivatives.
+The equilibrium closure, the transported mixture fractions it reads, and the marker-gated frozen and burnt blend are the subject of [thermochemistry](thermochemistry.md).
+The point here is that the recovery's structure, a scalar root enforcing kinematic and thermodynamic consistency, is closure-independent, and that the thermo model is confined to the equation of state and its derivatives.
 
 ## Complex-step safety of the recovery {#sec-state-complex-step}
 
-The recovery is the one place in the solver where an iteration is unavoidable, and an iteration is not, in general, transparent to complex-step differentiation: a safeguarded Newton loop *branches* — on the bracket, on the sign of the residual — and a branch taken on the real part discards any imaginary derivative seed carried alongside it (see [complex-step](../design/complex-step.qmd#sec-cs-analyticity)).
+Recovery is the one place in the solver where an iteration is unavoidable, and an iteration is not in general transparent to complex-step differentiation.
+A safeguarded Newton loop *branches*, on the bracket and on the sign of the residual, and a branch taken on the real part discards any imaginary derivative seed carried alongside it (see [complex-step](../design/complex-step.qmd#sec-cs-analyticity)).
 The recovery is therefore split into a real solve and an analytic derivative.
 The root is found on the real parts of the carried variables alone; its sensitivity to a complex-step seed is then attached by the implicit function theorem applied to the consistency equation $F(\varrho; m, p, h_t) = 0$:
 
@@ -179,8 +182,10 @@ F_{h_t} = \frac{p\Gamma}{H^2},
 $$
 
 where the partial derivatives are evaluated at the converged real root and are furnished by the closure (here, the perfect gas).
-An important remark is that this introduces no approximation: the implicit-function relation is exact, so the recovered density carries the exact derivative even though the root itself was obtained by a branching iteration, and the complex-step Jacobian of the whole solver remains exact to machine precision.
-The construction is closure-independent — the reacting recovery splices its seed by the same theorem, using the equilibrium closure's derivatives — and the dtype-generic implementation returns the bare real root on the real path and adds the spliced imaginary part on the seeded path, from one source.
+This introduces no approximation.
+The implicit-function relation is exact, so the recovered density carries the exact derivative even though a branching iteration produced the root, and the complex-step Jacobian of the whole solver stays exact to machine precision.
+The construction is closure-independent, since the reacting recovery splices its seed by the same theorem, using the equilibrium closure's derivatives.
+One implementation serves both paths: it returns the bare real root on the real path, and adds the spliced imaginary part on the seeded path.
 
 ## Derived state {#sec-state-derived-state}
 
@@ -205,7 +210,8 @@ s_{\text{inv}} = \frac{p}{\varrho^\gamma},
 $$
 
 where $u$ is the signed velocity, $T$ the static temperature, $c$ the sound speed, $M$ the signed Mach number, $T_t$ and $p_t$ the total (stagnation) temperature and pressure, and $s_{\text{inv}} = p/\varrho^\gamma$ the entropy invariant.
-The implementation additionally records the mixture molar mass $W = \varrho R_u T / p$ (with $R_u$ the universal gas constant) and the local specific heat $c_p$, both constant for a perfect gas but carrying the equilibrium or frozen flavour on a reacting edge, where they feed the acoustic assembly.
+The implementation additionally records the mixture molar mass $W = \varrho R_u T / p$, with $R_u$ the universal gas constant, and the local specific heat $c_p$.
+Both are constant for a perfect gas, whereas on a reacting edge they take their equilibrium or frozen value, and there they supply the acoustic assembly.
 Since $p_t$ and $T_t$ depend on $M^2$, they are independent of the flow direction, as they must be.
 
 **Entropy lemma.**
@@ -231,7 +237,8 @@ $$
 = \sqrt{\frac{\gamma}{R}}\; M\left(1 + \tfrac{\gamma - 1}{2}M^2\right)^{-\frac{\gamma + 1}{2(\gamma - 1)}},
 $$
 
-which rises with Mach number, peaks at $M = 1$, and falls again (@fig-massflux), so it is not invertible: for a given mass flux there are two Mach numbers — one subsonic, one supersonic — no solution at all above the peak, and an infinite-slope inverse exactly at $M = 1$.
+which rises with Mach number, peaks at $M = 1$, and falls again (@fig-massflux), so it is not invertible.
+For a given mass flux there are two Mach numbers, one subsonic and one supersonic, no solution at all above the peak, and an infinite-slope inverse exactly at $M = 1$.
 
 ```{python}
 #|label: fig-massflux

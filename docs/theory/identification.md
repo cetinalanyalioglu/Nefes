@@ -83,7 +83,7 @@ The edges $a$ and $b$ supplied to the identification routine declare *where* the
 ## From data to the complex plane {#sec-ident-complex-plane}
 
 The identification returns a real-frequency table of the recovered response and, by default, its analytic continuation.
-That raw table is defined only on the real axis, which suffices for a forced response and for the real-axis Nyquist stability map of [analyses](analyses.qmd#sec-analyses-open-loop-stability), both of which evaluate only there.
+Defined only on the real axis, that raw table suffices for a forced response and for the real-axis Nyquist stability map of [analyses](analyses.qmd#sec-analyses-open-loop-stability), both of which evaluate only there.
 The stability eigensolver instead searches the complex plane for the roots of $\det\mathbf{A}(\omega)$, and therefore needs an analytic function.
 One of the two fits of [dynamic sources](dynamic-sources.qmd) continues the table.
 Where the recovered response decays in finite time, as a flame or a compact element does, the impulse-response fit is the recommended route.

@@ -784,8 +784,12 @@ def equil_state_cs(coeffs, Tint, Af, b0, h, p, p_ref, T_init, ng, nj_init, scr_i
 # ---------------------------------------------------------------------------
 # Fixed-temperature (TP) equilibrium
 # ---------------------------------------------------------------------------
-def equilibrate_tp(coeffs, Tint, Af, b0, T, p, p_ref, ng, nj):
-    """Solve TP equilibrium (gas + condensed) at fixed ``T`` in place; return ``(ntot, flag, nit)``.
+def equilibrate_tp(coeffs, Tint, Af, b0, T, p, p_ref, ng, nj, out):
+    """Solve TP equilibrium (gas + condensed) at fixed ``T`` in place.
+
+    ``out`` takes ``(ntot, flag, nit)`` and must be three long.  Written through rather
+    than returned, so that nothing in a compiled kernel builds a Python object: the
+    one caller is ordinary Python and makes the tuple there, where it was going anyway.
 
     The fixed-temperature companion of :func:`equilibrate_hp`: the reduced CEA system drops the
     energy row and the ``d ln T`` unknown, leaving the element-potential + total-mole block plus
@@ -1002,7 +1006,9 @@ def equilibrate_tp(coeffs, Tint, Af, b0, T, p, p_ref, ng, nj):
     ntot = 0.0
     for j in range(ng):
         ntot += nj[j]
-    return ntot, flag, nit
+    out[0] = ntot
+    out[1] = flag
+    out[2] = nit
 
 
 # ---------------------------------------------------------------------------

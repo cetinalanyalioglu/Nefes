@@ -209,5 +209,9 @@ def equilibrate_TP(lib, Z_elem, T, p):
     b0 = np.ascontiguousarray(np.real(elemental_abundance(lib, Z_elem)), dtype=np.float64)
     nj = _cold_start(b0, prod_idx.size, ng)
     Tr, pr = float(np.real(T)), float(np.real(p))
-    ntot, flag, nit = equilibrate_tp(coeffs, Tint, Af, b0, Tr, pr, lib.P_ref, ng, nj)
+    # The kernel writes into space this caller owns; the tuple, where one is wanted,
+    # is made here -- this module is ordinary Python and is the boundary itself.
+    report = np.zeros(3)
+    equilibrate_tp(coeffs, Tint, Af, b0, Tr, pr, lib.P_ref, ng, nj, report)
+    ntot, flag, nit = report[0], int(report[1]), int(report[2])
     return _finalize(lib, prod_idx, coeffs, Tint, Af, nj, ntot, Tr, pr, ng, nit, flag == 1)

@@ -310,6 +310,44 @@ def _compiled_bodies(rel: str, wanted):
 
 
 @pytest.mark.skipif(not ACCEL_C.exists(), reason="no ahead-of-time build to read")
+def test_no_compiled_kernel_builds_a_python_object():
+    """Not a list of routines that must stay in C, but all of them.
+
+    The curated set below says which ones are checked by name; this says the count is
+    zero, so a routine added later is covered without anyone remembering to list it.
+    Nothing in a kernel needs an object: the values that go to Python are written into
+    space the caller owns, and the caller -- which is Python -- makes whatever it wants
+    of them there.
+    """
+    import ast
+    import re
+
+    crossings = []
+    for py in sorted((ROOT / "nefes").rglob("*.py")):
+        if "_accel" in py.parts or not py.with_suffix(".pxd").exists():
+            continue
+        ours = {n.name for n in ast.parse(py.read_text()).body if isinstance(n, ast.FunctionDef)}
+        c = ACCEL_C / py.relative_to(ROOT / "nefes").with_suffix(".c")
+        if not c.is_file():
+            continue
+        source = c.read_text()
+        for match in re.finditer(r"\nstatic [^\n;]*?(__pyx_(?:fuse_\d+__pyx_)?f_\w+)\([^;{]*?\)\s*\{", source, re.S):
+            name = next((o for o in ours if match.group(1).endswith("_" + o)), None)
+            if name is None:
+                continue
+            body = _c_body(source, source.index("{", match.start()))
+            for description, marker in FORBIDDEN.items():
+                if marker in body:
+                    crossings.append(f"{py.stem}::{name} {description} ({body.count(marker)}x)")
+
+    assert not crossings, (
+        "a compiled kernel builds a Python object. Write the values into space the "
+        "caller owns instead, and let the caller -- which is Python -- make what it "
+        "wants of them:\n  " + "\n  ".join(sorted(set(crossings)))
+    )
+
+
+@pytest.mark.skipif(not ACCEL_C.exists(), reason="no ahead-of-time build to read")
 @pytest.mark.parametrize("rel", sorted(HOT_CHAIN))
 def test_the_hot_chain_stays_in_c(rel):
     if not (ACCEL_C / rel).is_file():

@@ -290,9 +290,13 @@ Reading the generated C for every kernel found three hundred and thirty-three su
 - the edge-state slot indices, declared as C constants where they are defined and not where the residual sweep reads them, so `est[ES_MDOT, e]` was a dictionary lookup for every edge of every scalar;
 - `for nd in (nt, nh)`, which builds a tuple of two boxed integers each time round, inside the Jacobian's column sweep.
 
-Four remain, in one routine, and it is Python's own boundary: `equilibrate_tp` reports `(ntot, flag, nit)` to a caller in Python, and a function callable from Python that reports three values has to build a tuple to do it.
-That is the floor rather than an omission.
-The two bundle accessors that read the whole packed bundle went to `nefes.chem.chemistry` instead -- ordinary Python, where reshaping an array is free and no object is made that was not going to Python anyway.
+None remain.
+The last of them looked like a floor and was not: `equilibrate_tp` reported `(ntot, flag, nit)` to a caller in Python, and a compiled function that reports three values to Python does have to build a tuple -- but only if it is the one reporting.
+It writes into space the caller owns, and `nefes.thermo.equilibrate`, which is ordinary Python, makes the tuple there.
+The two bundle accessors went the same way, to `nefes.chem.chemistry`, where reshaping an array is free.
+
+That is the general shape of it, and it is worth stating plainly because it was the thing repeatedly mistaken for a limit: **a kernel never needs a Python object.**
+The boundary is real but it is not inside the kernel -- it is in the module that calls it, which is Python already and pays nothing to be.
 
 Everything else went, and most of it was structural rather than accidental.
 The producers of a state -- the equilibrium solve, the frozen leg, the kinetic-energy root and the closures over them -- all returned `(T, rho, c, W)` or similar as a tuple, once per edge per residual evaluation.

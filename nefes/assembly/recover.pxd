@@ -23,6 +23,8 @@ from nefes.assembly.closure cimport closure_solve
 # ``enrich_caloric``, which runs once per converged solution rather than per residual and
 # is left uncompiled; a C declaration cannot be reached from a body with no types in it.
 from nefes.thermo.api cimport thermo_state, thermo_total_pressure
+from nefes.thermo.edge_state cimport (eq_frozen_state_ke, eq_kernel_state_ke_warm,
+                                      eq_marker_state_ke_warm)
 
 # ``cython.locals`` cannot spell a multi-word type, so the one used here gets a name.
 ctypedef long long i64

@@ -287,9 +287,10 @@ def eq_kernel_state_from_Z_warm(tf, ti, Z_el, h, p, cache):
     # perfect-gas placeholder) leaves each routine allocating exactly as it did.
     cut = Np + 3
     span = equil_scratch_len(Np, Ne, ng)
+    solve_span = _cs_scratch_len(Np, Ne, ng)
     if cache.shape[0] >= cut + span:
-        cs_scr = cache[cut : cut + _cs_scratch_len(Np, Ne, ng)]
-        snd_scr = cache[cut + _cs_scratch_len(Np, Ne, ng) : cut + span]
+        cs_scr = cache[cut : cut + solve_span]
+        snd_scr = cache[cut + solve_span : cut + span]
     else:
         cs_scr = cache[0:0]
         snd_scr = cache[0:0]
@@ -630,13 +631,18 @@ if not cython.compiled and BACKEND == "numba":
 def _ke_solve(frozen, tf, ti, xi, mdot, p, ht, area, cache):
     """KE-coupled reacting state ``(T, rho, c, W)``; dtype-generic, complex-step-safe."""
     # The composition arrives as a column of the solve state, a row apart; everything
-    # below wants it contiguous, so it is made so once here rather than at each step.
-    xi = np.ascontiguousarray(xi)
-    xi_r = np.empty(xi.shape[0])
-    for i in range(xi.shape[0]):
+    # below wants it contiguous, so it is laid out once here rather than at each step.
+    # Taken from the allocator rather than from numpy: this runs for every edge of every
+    # residual evaluation, where naming a numpy routine is a lookup and a call out of the
+    # module before any memory is reached.
+    n = xi.shape[0]
+    xi_c = kzeros(n, xi[0])
+    xi_r = kzeros(n, 0.0)
+    for i in range(n):
+        xi_c[i] = xi[i]
         xi_r[i] = kreal(xi[i])
     h_s = _ke_root_real(frozen, tf, ti, xi_r, kreal(mdot), kreal(p), kreal(ht), kreal(area), cache)
-    return _attach_ke_state(frozen, tf, ti, xi, mdot, p, ht, area, cache, h_s)
+    return _attach_ke_state(frozen, tf, ti, xi_c, mdot, p, ht, area, cache, h_s)
 
 
 def eq_kernel_state_ke_warm(tf, ti, xi, mdot, p, ht, area, cache):

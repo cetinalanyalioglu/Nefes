@@ -21,7 +21,10 @@ from nefes.assembly.smooth cimport marker_gate
 # innermost reacting call -- one per edge per Newton step per complex-step column -- would
 # go out through the module dictionary and box every argument on the way, which costs far
 # more than the solve behind it.
-from nefes.thermo.kernel cimport (equil_state_cs, equilibrate_hp_cs,
+# The sizers are here for the same reason, and are easy to overlook because they look
+# like arithmetic: each is three integers boxed and a call out through the dictionary.
+from nefes.thermo.kernel cimport (_cs_scratch_len, _sound_scratch_len, equil_scratch_len,
+                                  equil_state_cs, equilibrate_hp_cs,
                                   equilibrium_sound_speed, frozen_state_from_moles_cs)
 
 # ``cython.locals`` cannot spell a multi-word type, so the ones used here get names.
@@ -36,6 +39,19 @@ cdef double MARKER_GATE_WIDTH
 # Read inside a nogil kernel.  Imported from thermo.kernel, and re-exported by nobody, so
 # making it a C constant here is local.
 cdef double RU
+
+# The kinetic-energy root's own control, as C globals.  Left Python they are fetched from
+# the module dictionary and compared against boxed doubles -- inside a bracket-and-bisect
+# loop that runs for every edge of every residual evaluation, which is the hottest place
+# in the package for a dictionary lookup to sit.  None is read outside this module.
+cdef double KE_ROOT_TOL
+cdef long long KE_ROOT_MAX_STEPS
+cdef long long KE_BRACKET_MAX_DOUBLES
+cdef double KE_WARM_PROBE
+cdef double KE_WARM_COARSE
+cdef double KE_WARM_GROWTH
+cdef long long KE_WARM_TRIES
+cdef Py_ssize_t _OFF_BLOCKS
 
 # --- unpacking the packed bundle --------------------------------------------------
 @cython.locals(Ne=Py_ssize_t, Ns=Py_ssize_t, MI=Py_ssize_t, MIm1=Py_ssize_t, Nf=Py_ssize_t,
@@ -62,7 +78,8 @@ cpdef tuple eq_kernel_state_from_Z(double[::1] tf, i64[::1] ti, prim_t[::1] Z_el
                T_start=double, has_cache=bint, rho=prim_t, c=prim_t, T=prim_t, ntot=prim_t,
                coeffs=double[:, :, ::1], Tint=double[:, ::1], Af=double[:, ::1], ew=double[::1],
                nj=prim_t[::1],
-               cut=Py_ssize_t, span=Py_ssize_t, cs_scr=double[::1], snd_scr=double[::1])
+               cut=Py_ssize_t, span=Py_ssize_t, solve_span=Py_ssize_t,
+               cs_scr=double[::1], snd_scr=double[::1])
 cpdef tuple eq_kernel_state_from_Z_warm(double[::1] tf, i64[::1] ti, prim_t[::1] Z_el,
                                         prim_t h, prim_t p, double[::1] cache)
 
@@ -130,11 +147,29 @@ cpdef double _ke_root_real(int frozen, double[::1] tf, i64[::1] ti, double[::1] 
 cpdef tuple _ke_state_complex(int frozen, double[::1] tf, i64[::1] ti, object xi, c128 mdot,
                               c128 p, c128 ht, c128 area, double[::1] cache, double h_s)
 
-# ``_ke_solve``, ``_attach_ke_state`` and the three entry points above them --
-# ``eq_kernel_state_ke_warm``, ``eq_frozen_state_ke`` and ``eq_marker_state_ke_warm`` --
-# are deliberately left undeclared, so they stay ordinary Python inside the compiled
-# module.  The dispatcher
+# ``_attach_ke_state`` alone is deliberately left undeclared, so it stays ordinary Python
+# inside the compiled module.  The dispatcher
 # chooses between two kernels of different argument types, which no single declaration can
 # express, and the layer is reached once per edge recovery.  What it dispatches *to* is
 # compiled: the bracketing root, the secant and the closure evaluations are where a
 # recovery spends its time.
+
+# The layers above the dispatcher, declared.  They are on the per-edge path -- a recovery
+# runs for every edge of every residual evaluation -- and left undeclared each call boxed
+# four memoryviews and five scalars on the way in, three times over for one recovery.
+# Declared, the boxing happens once, where the dispatch genuinely needs it.
+@cython.locals(i=Py_ssize_t, n=Py_ssize_t, xi_c=prim_t[::1], xi_r=double[::1], h_s=double)
+cpdef tuple _ke_solve(int frozen, double[::1] tf, i64[::1] ti, prim_t[:] xi, prim_t mdot,
+                      prim_t p, prim_t ht, prim_t area, double[::1] cache)
+
+cpdef tuple eq_kernel_state_ke_warm(double[::1] tf, i64[::1] ti, prim_t[:] xi, prim_t mdot,
+                                    prim_t p, prim_t ht, prim_t area, double[::1] cache)
+
+cpdef tuple eq_frozen_state_ke(double[::1] tf, i64[::1] ti, prim_t[:] xi, prim_t mdot,
+                               prim_t p, prim_t ht, prim_t area, double[::1] cache)
+
+@cython.locals(Tf=prim_t, rf=prim_t, cf=prim_t, Wf=prim_t, Te=prim_t, re=prim_t,
+               ce=prim_t, We=prim_t, g=prim_t)
+cpdef tuple eq_marker_state_ke_warm(double[::1] tf, i64[::1] ti, prim_t[:] xi, prim_t marker,
+                                    prim_t mdot, prim_t p, prim_t ht, prim_t area,
+                                    double[::1] cache)

@@ -1,7 +1,8 @@
 """Execute the example notebooks end-to-end as a regression gate against the live API.
 
-Skipped by default to keep the local suite fast; set ``NEFES_TEST_NOTEBOOKS=1`` (as CI does)
-to run it. Each notebook is executed in its own directory so relative data loads and the
+Skipped by default to keep the local suite fast; set ``NEFES_TEST_NOTEBOOKS=1`` to run it.
+Nothing sets it automatically, so this is a gate somebody has to pull before a release or
+after an API change. Each notebook is executed in its own directory so relative data loads and the
 ``sys.path`` bootstrap resolve; an in-memory copy is executed, so the on-disk notebooks are
 never modified and stay output-free.
 """

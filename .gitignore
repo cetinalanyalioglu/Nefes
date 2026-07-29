@@ -114,6 +114,13 @@ $RECYCLE.BIN/
 .playwright-mcp/
 
 ###############################################################################
+# Cross-compiler shims written by pyodide build when the browser wheel is built.
+# The directory carries a .gitignore of its own; naming it here keeps it ignored
+# even if that one goes away, and keeps the two ignore lists saying the same thing.
+###############################################################################
+.pyodide_build/
+
+###############################################################################
 # Editors / IDEs
 ###############################################################################
 .idea/

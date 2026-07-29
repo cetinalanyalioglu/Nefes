@@ -63,6 +63,13 @@ The search region is covered by overlapping elliptical sub-contours; on each, $N
 The same count over the region as a whole then certifies the mode set as *complete* rather than merely "some modes found", and the driver re-tiles and re-searches until the two agree.
 The sub-contours must genuinely cover the region they certify: ellipses laid side by side pinch at their seams, and a strongly damped mode sitting in such a gap would be counted yet never found.
 
+A repeated eigenvalue must be kept with its multiplicity, and this is where a rotationally symmetric network departs from a generic one.
+A ring of identical sectors carries an exactly double eigenvalue for every azimuthal family of nonzero order, one member per direction of travel around the ring.
+Beyn returns numerical repeats of a *single* mode as well, from its overlapping sub-contours, so coincidence in $\omega$ cannot separate the two cases.
+The separation is made by direction instead: a candidate landing on an eigenvalue already kept survives when the sine of its angle to the span kept there exceeds a fixed tolerance.
+A numerical repeat projects into that span at the level of its own residual, whereas the second member of a degenerate pair is an independent direction of the eigenspace, hence the two are separated by many decades.
+Within such a pair the individual eigenvectors carry no meaning of their own, since any basis of the eigenspace is as valid; read the pair as the space it spans rather than as two distinguishable mode shapes (test: `test_symmetric_ring_resolves_its_degenerate_azimuthal_pair`).
+
 The winding is trustworthy only where the counting contour resolves it: the phase is accumulated increment by increment, and each per-step rotation of $\arg\det\mathbf{A}$ must remain below $\pi$ for it to unwrap onto the correct branch.
 A spectrum denser than the contour can resolve folds the phase by more than $\pi$ between neighbouring nodes, and the winding then aliases onto a spurious integer cleanly enough that its distance to the nearest integer betrays nothing; only the largest per-step rotation, as it approaches $\pi$, reveals the aliasing.
 This is the regime of a low-Mach flowing network, whose convected entropy and composition modes are spaced by the long transit time $\tau_u = L/\overline{u}$ rather than the acoustic $\tau_\pm = L/(\overline{c}\pm\overline{u})$, and so crowd the region far more densely than the acoustic count that sizes the contour anticipates.

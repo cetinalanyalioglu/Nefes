@@ -44,12 +44,13 @@ Public: :func:`perturbation_response`, :func:`excite_perturbation`,
 
 import warnings
 from dataclasses import dataclass
-from typing import List, Optional, Sequence
+from typing import TYPE_CHECKING, Any, Collection, Dict, List, Optional, Sequence, Tuple, Union
 
 import numpy as np
 import scipy.sparse as sp
 import scipy.sparse.linalg as spla
 
+from ...annotations import Frequencies
 from ...assembly.recover import ES_AREA, ES_C, ES_MDOT, ES_P, ES_RHO, ES_U  # noqa: F401
 from ...solver.report import states_table
 from .._meanstate import accepts_solution
@@ -59,6 +60,11 @@ from ..operator.characteristics import CHAR_SYMBOLS, basis_block_from_state, cal
 from ..operator.operator import assemble_acoustic, build_acoustic_blocks
 from ..operator.stamps import _terminal_closure
 from ..operator.terminals import BOUNDARY_RIDS, Terminal, find_terminals  # noqa: F401  (re-exported)
+
+if TYPE_CHECKING:  # imported inside the plotting methods, which the solve path never reaches
+    import plotly.graph_objects as go
+
+    from ..fields.modeshape import PathField
 
 # The first scalar characteristic index: chars 0/1 are acoustic (f, g), 2 is entropy (h),
 # and 3.. are the transported reacting scalars.
@@ -82,7 +88,7 @@ class TransferMatrixWarning(UserWarning):
     """
 
 
-def _edge_transforms(prob, x_bar):
+def _edge_transforms(prob: Any, x_bar: np.ndarray) -> List[np.ndarray]:
     """Per-edge L_e = dx_to_char at the frozen mean state.
 
     Each edge's caloric coupling is read from the edge-state table
@@ -120,14 +126,14 @@ def _select_forcing(terms: List[Terminal], forcing: Optional[Sequence[int]]) -> 
     return sel
 
 
-def _frozen_bc(prob, node):
+def _frozen_bc(prob: Any, node: int) -> Any:
     """The explicit (stamping) ``PerturbationBC`` at ``node``, or None if it inherits / is unset."""
     node_bc = prob.node_bc or ()
     bc = node_bc[node] if node < len(node_bc) else None
     return bc if (bc is not None and getattr(bc, "stamps_terminal", False)) else None
 
 
-def _resolve_frozen(prob, freeze):
+def _resolve_frozen(prob: Any, freeze: Any) -> frozenset:
     """Resolve the ``freeze`` node specifiers to a set of terminal node ids.
 
     ``freeze`` is a sequence whose elements are node ids (``int``) or element names
@@ -167,24 +173,24 @@ def _resolve_frozen(prob, freeze):
     return frozenset(frozen)
 
 
-def _scalar_families(scalar_names):
+def _scalar_families(scalar_names: Sequence[str]) -> Dict[str, Tuple[int, ...]]:
     """Map each transported scalar name to its characteristic index ``(3 + j,)``."""
     return {name: (_N_FIXED_CHAR + j,) for j, name in enumerate(scalar_names or ())}
 
 
-def _all_families(scalar_names=()):
+def _all_families(scalar_names: Sequence[str] = ()) -> Tuple[str, ...]:
     """Canonical family order: acoustic, entropy, then each transported scalar."""
     return ("acoustic", "entropy") + tuple(scalar_names or ())
 
 
-def _char_of_family(family, scalar_names=()):
+def _char_of_family(family: str, scalar_names: Sequence[str] = ()) -> Optional[Tuple[int, ...]]:
     """Characteristic indices a family spans, or ``None`` if the family is unknown."""
     if family in _CHAR_OF_FAMILY:
         return _CHAR_OF_FAMILY[family]
     return _scalar_families(scalar_names).get(family)
 
 
-def _char_sym(char, scalar_names=()):
+def _char_sym(char: int, scalar_names: Sequence[str] = ()) -> str:
     """Wave symbol for characteristic ``char``: ``f``/``g``/``h``, else the scalar name."""
     if char < _N_FIXED_CHAR:
         return CHAR_SYMBOLS[char]
@@ -193,7 +199,7 @@ def _char_sym(char, scalar_names=()):
     return names[j] if j < len(names) else f"s{j}"
 
 
-def _reject_unsupported_families(families, scalar_names=()):
+def _reject_unsupported_families(families: Sequence[str], scalar_names: Sequence[str] = ()) -> None:
     """Reject any requested wave family that is neither acoustic/entropy nor a scalar.
 
     Acoustic, entropy and every transported reacting scalar (a name in ``scalar_names``)
@@ -206,16 +212,16 @@ def _reject_unsupported_families(families, scalar_names=()):
         raise ValueError(f"unknown wave family/families {unknown}; choose from {sorted(valid)}")
 
 
-def _validate_excite(excite, scalar_names=()):
+def _validate_excite(excite: Sequence[str], scalar_names: Sequence[str] = ()) -> None:
     if "acoustic" not in excite:
         raise ValueError("excite must include 'acoustic'")
     _reject_unsupported_families(excite, scalar_names)
 
 
-def _excited_char_indices(families, scalar_names=()):
+def _excited_char_indices(families: Collection[str], scalar_names: Sequence[str] = ()) -> Tuple[int, ...]:
     """Characteristic indices spanned by the driven families, in canonical order."""
     return tuple(
-        c for fam in _all_families(scalar_names) if fam in families for c in _char_of_family(fam, scalar_names)
+        c for fam in _all_families(scalar_names) if fam in families for c in (_char_of_family(fam, scalar_names) or ())
     )
 
 
@@ -234,7 +240,7 @@ class _Prescription:
     char: int  # characteristic index (0/1 acoustic, 2 entropy, 3.. scalars)
 
 
-def _seats_entropy(t, est, u_floor):
+def _seats_entropy(t: Terminal, est: np.ndarray, u_floor: float) -> bool:
     """Whether an incoming entropy wave enters the domain at terminal ``t``.
 
     Decided by the mean flow direction (not the element type): entropy is incoming
@@ -248,7 +254,7 @@ def _seats_entropy(t, est, u_floor):
     return 2 in incoming
 
 
-def _prescriptions(prob, terms, est, u_floor) -> List[_Prescription]:
+def _prescriptions(prob: Any, terms: Sequence[Terminal], est: np.ndarray, u_floor: float) -> List[_Prescription]:
     """Every incoming wave of *all* terminals, in canonical order.
 
     Acoustic waves sit on each terminal's boundary row; the incoming entropy wave sits
@@ -306,7 +312,16 @@ class _ExcitationContext:
 
 
 def _build_excitation_context(
-    prob, x_bar, freqs, forcing, *, eps, eps_fb, u_floor, frozen=frozenset(), isentropic=False
+    prob: Any,
+    x_bar: np.ndarray,
+    freqs: Frequencies,
+    forcing: Any,
+    *,
+    eps: Optional[float],
+    eps_fb: float,
+    u_floor: float,
+    frozen: frozenset = frozenset(),
+    isentropic: bool = False,
 ) -> _ExcitationContext:
     """Assemble and factorize the prescribed operator over the whole frequency array.
 
@@ -395,13 +410,13 @@ def _build_excitation_context(
     )
 
 
-def _validate_modes(modes, scalar_names=()):
+def _validate_modes(modes: Sequence[str], scalar_names: Sequence[str] = ()) -> None:
     if not modes:
         raise ValueError("modes must name at least one wave family")
     _reject_unsupported_families(modes, scalar_names)
 
 
-def _driven_prescriptions(ctx: _ExcitationContext, node, modes) -> List[_Prescription]:
+def _driven_prescriptions(ctx: _ExcitationContext, node: int, modes: Sequence[str]) -> List[_Prescription]:
     """The prescriptions at ``node`` that ``modes`` drives, in canonical family order."""
     if not any(t.node == node for t in ctx.sel):
         raise ValueError(f"node {node} is not a forced terminal; pass it in `forcing`")
@@ -467,7 +482,7 @@ class PerturbationField:
         waves = ", ".join(f"{kind}:{char}" for kind, char in self.driven) or "none"
         return f"PerturbationField: node {self.node} driving [{waves}], {n} frequenc{'y' if n == 1 else 'ies'} ({span})"
 
-    def waves(self, edge):
+    def waves(self, edge: int) -> np.ndarray:
         """Characteristic amplitudes ``(f, g, h, scalars...)`` at ``edge`` for every driven wave.
 
         The acoustic+entropy block is the 3x3 transform ``L_e`` of the network unknowns; each
@@ -494,19 +509,19 @@ class PerturbationField:
 
 
 def excite_perturbation(
-    prob,
-    x_bar,
-    freqs,
-    node,
-    modes=("acoustic",),
+    prob: Any,
+    x_bar: np.ndarray,
+    freqs: Frequencies,
+    node: int,
+    modes: Sequence[str] = ("acoustic",),
     *,
-    forcing=None,
-    isentropic=False,
-    eps=None,
-    eps_fb=1e-6,
-    u_floor=1e-8,
-    _context=None,
-):
+    forcing: Any = None,
+    isentropic: bool = False,
+    eps: Optional[float] = None,
+    eps_fb: float = 1e-6,
+    u_floor: float = 1e-8,
+    _context: Optional[_ExcitationContext] = None,
+) -> "PerturbationField":
     """Solve the perturbation field for incoming waves driven at one boundary node.
 
     Drives the incoming wave(s) of the requested ``modes`` at terminal ``node`` to
@@ -578,18 +593,18 @@ def excite_perturbation(
 
 @accepts_solution
 def perturbation_response(
-    prob,
-    x_bar,
-    freqs,
-    forcing=None,
+    prob: Any,
+    x_bar: np.ndarray,
+    freqs: Frequencies,
+    forcing: Any = None,
     *,
-    excite=("acoustic",),
-    freeze=(),
-    isentropic=False,
-    eps=None,
-    eps_fb=1e-6,
-    u_floor=1e-8,
-):
+    excite: Sequence[str] = ("acoustic",),
+    freeze: Any = (),
+    isentropic: bool = False,
+    eps: Optional[float] = None,
+    eps_fb: float = 1e-6,
+    u_floor: float = 1e-8,
+) -> "PerturbationResponse":
     """Drive every forced incoming wave and store the perturbation fields.
 
     Solves one single-node excitation per (terminal, wave family) via
@@ -730,7 +745,7 @@ class PerturbationResponse:
         """Characteristic count per edge: 3 (f, g, h) for inert flow, plus one per transported scalar."""
         return self.n_solve
 
-    def _term_label(self, node) -> str:
+    def _term_label(self, node: int) -> str:
         """A terminal's ``id:name`` label (bare id when nameless), for the repr."""
         name = self.node_names[node] if node < len(self.node_names) else ""
         return f"{node}:{name}" if name else f"{node}"
@@ -749,7 +764,7 @@ class PerturbationResponse:
             f"{nf} frequenc{'y' if nf == 1 else 'ies'} ({span}){frozen}"
         )
 
-    def _waves(self, edge):
+    def _waves(self, edge: int) -> np.ndarray:
         """Characteristic amplitudes ``(f, g, h, scalars...)`` at ``edge`` for every (omega, case).
 
         Returns an array of shape (n_omega, n_char, n_force): column k is the full wave
@@ -769,7 +784,7 @@ class PerturbationResponse:
     _DIAGONAL_BASES = ("char", "riemann")  # flavors that do not mix characteristics
 
     @staticmethod
-    def _seriality_residual(T, Wa, Wb):
+    def _seriality_residual(T: np.ndarray, Wa: np.ndarray, Wb: np.ndarray) -> float:
         """Max-over-frequency relative residual ``||T Wa - Wb|| / ||Wb||``.
 
         Measures how badly a *single* fixed map ``T`` fails to reproduce ``b`` from ``a``
@@ -783,7 +798,7 @@ class PerturbationResponse:
         rel = resid / np.where(scale > 0.0, scale, 1.0)
         return float(np.max(rel))
 
-    def _underdetermined(self, n, n_force):
+    def _underdetermined(self, n: int, n_force: int) -> bool:
         """Whether the seriality residual is structurally blind for this response.
 
         The residual can only *test* seriality when the forcing over-determines the fit:
@@ -798,7 +813,7 @@ class PerturbationResponse:
         all_driven = {t.node for t in self.forcing} == {t.node for t in self.terminals}
         return n_force <= n or not all_driven
 
-    def _warn_seriality(self, a, b, n, n_force, max_rel, tol=1e-6):
+    def _warn_seriality(self, a: int, b: int, n: int, n_force: int, max_rel: float, tol: float = 1e-6) -> None:
         """Warn -- never raise -- when the fitted ``T`` may not be a genuine transfer matrix.
 
         Two distinct failure modes, in order of certainty:
@@ -825,14 +840,14 @@ class PerturbationResponse:
             warnings.warn(
                 f"cannot verify a transfer matrix exists between edges {a} and {b}: the response is "
                 f"under-determined ({n_force} forcing(s) for a {n}-wave matrix, {ndriven} of "
-                f"{len(self.terminals)} terminals driven), so the seriality residual is structurally ~0 "
+                f"{len(self.terminals or [])} terminals driven), so the seriality residual is structurally ~0 "
                 "and cannot detect a branch point. Re-run perturbation_response with forcing=None (drive "
                 "every terminal) to validate. The returned matrix is the best fit for this forcing.",
                 TransferMatrixWarning,
                 stacklevel=3,
             )
 
-    def transfer_residual(self, a, b):
+    def transfer_residual(self, a: int, b: int) -> float:
         """Seriality residual of the fitted transfer matrix between edges ``a`` and ``b``.
 
         The max-over-frequency relative residual of ``T = Wb @ pinv(Wa)`` (see
@@ -853,7 +868,7 @@ class PerturbationResponse:
         Wb = self._waves(b)[:, ci, :]
         return self._seriality_residual(Wb @ np.linalg.pinv(Wa), Wa, Wb)
 
-    def transfer_matrix(self, a, b, basis="char"):
+    def transfer_matrix(self, a: int, b: int, basis: str = "char") -> np.ndarray:
         """Transfer matrix ``T_ba`` mapping the driven waves at ``a`` to those at ``b``.
 
         The dimension is ``self.n`` (2 for the default acoustic excitation, 3 with
@@ -883,7 +898,7 @@ class PerturbationResponse:
         Bb = basis_block_from_state(basis, self.est[:, b])[np.ix_(ci, ci)]
         return mat.tm_in_basis(T, Ba, Bb)
 
-    def scattering_matrix(self, a, b, basis="char"):
+    def scattering_matrix(self, a: int, b: int, basis: str = "char") -> np.ndarray:
         """Scattering matrix between stations ``a`` (upstream) and ``b``.
 
         Dimension is ``self.n`` (2 acoustic-only, 3 with entropy).  Incoming waves
@@ -910,13 +925,13 @@ class PerturbationResponse:
         dout = np.array([self._wave_scale("riemann", st, i, a, b) for (st, i) in outgoing])
         return (dout[None, :, None] * S) / din[None, None, :]
 
-    def _wave_scale(self, basis, station, i, a, b):
+    def _wave_scale(self, basis: str, station: int, i: int, a: int, b: int) -> float:
         """Diagonal scale factor of characteristic ``i`` at the chosen station."""
         e = a if station == "a" else b
         B = basis_block_from_state(basis, self.est[:, e])
         return B[i, i]
 
-    def scattering_labels(self, a, b):
+    def scattering_labels(self, a: int, b: int) -> Tuple[list, list]:
         """Ordered (station, char-index) tags of the SM's incoming and outgoing waves."""
         ua, ca = float(self.est[ES_U, a]), float(self.est[ES_C, a])
         ub, cb = float(self.est[ES_U, b]), float(self.est[ES_C, b])
@@ -924,7 +939,7 @@ class PerturbationResponse:
 
     # -- multiport (whole-network terminal) scattering matrix ---------------
 
-    def _multiport_io(self):
+    def _multiport_io(self) -> Tuple[list, list]:
         """Ordered ``(node, edge, char)`` tags of the multiport incoming and outgoing waves.
 
         Incoming follows the driver's excitation order (the matrix columns); outgoing is
@@ -951,7 +966,7 @@ class PerturbationResponse:
         outgoing = [(self.terminals[k].node, self.terminals[k].edge, ch) for (k, ch) in out if ch in ci]
         return incoming, outgoing
 
-    def multiport_scattering_matrix(self):
+    def multiport_scattering_matrix(self) -> np.ndarray:
         """Whole-network scattering matrix mapping every terminal's incoming wave to every outgoing one.
 
         The rigorous boundary-independent descriptor of a network with more than two
@@ -978,7 +993,7 @@ class PerturbationResponse:
             S[:, r, :] = self._waves(edge)[:, ch, :]  # outgoing amplitude per driven (unit-incoming) case
         return S
 
-    def _node_tag(self, node):
+    def _node_tag(self, node: int) -> str:
         """LaTeX subscript for a terminal node: its id, plus its element name when known.
 
         Edges are referred to by id alone (edge names are not meaningful), but node names are
@@ -992,14 +1007,14 @@ class PerturbationResponse:
         name = self.node_names[node] if node < len(self.node_names) else ""
         return f"{node}:\\text{{{tex_text(name)}}}" if name else f"{node}"
 
-    def _wave_at_node(self, char, node):
+    def _wave_at_node(self, char: int, node: int) -> str:
         """LaTeX wave-symbol fragment for characteristic ``char`` at terminal ``node``.
 
         e.g. ``f_{0:\\text{inlet}}`` -- a fragment (no ``$``); the plotting layer wraps it.
         """
         return f"{_char_sym(char, self.scalar_names)}_{{{self._node_tag(node)}}}"
 
-    def multiport_scattering_labels(self):
+    def multiport_scattering_labels(self) -> Tuple[List[str], List[str]]:
         """Per-wave symbols for the multiport columns (incoming) and rows (outgoing).
 
         Each wave is its characteristic symbol (``f``/``g``/``h``) subscripted by the **node id**
@@ -1009,14 +1024,14 @@ class PerturbationResponse:
         """
         incoming, outgoing = self._multiport_io()
 
-        def sym(node, _edge, ch):
+        def sym(node: int, _edge: int, ch: int) -> str:
             return f"{_char_sym(ch, self.scalar_names)}_{{{node}}}"
 
         return [sym(*w) for w in incoming], [sym(*w) for w in outgoing]
 
     # -- source attribution (where the wave at an edge comes from) -----------
 
-    def _source_char(self, fam, t):
+    def _source_char(self, fam: str, t: Terminal) -> int:
         """The characteristic index a source drives: a terminal's incoming acoustic wave, entropy, or a scalar."""
         if fam == "acoustic":
             return t.incoming
@@ -1024,7 +1039,7 @@ class PerturbationResponse:
             return 2
         return _N_FIXED_CHAR + tuple(self.scalar_names).index(fam)  # a transported scalar's convected wave
 
-    def contributions(self, edge, *, incoming=None):
+    def contributions(self, edge: int, *, incoming: Optional[Sequence[complex]] = None) -> np.ndarray:
         """Break the wave at ``edge`` into the contribution of each terminal's incoming wave.
 
         Every driven excitation is a unit incoming wave at one terminal with all others zero, so
@@ -1072,7 +1087,7 @@ class PerturbationResponse:
             W = W * w[None, None, :]
         return W
 
-    def contribution_labels(self, edge):
+    def contribution_labels(self, edge: int) -> Tuple[list, list]:
         """Labels for :meth:`contributions` at ``edge``: ``(output_labels, source_labels)``.
 
         ``output_labels`` are the driven characteristics at ``edge`` (rows, ``f``/``g``/``h``
@@ -1087,14 +1102,14 @@ class PerturbationResponse:
 
     # -- notebook plotting (edge-aware labels) ------------------------------
 
-    def _basis_labels(self, basis):
+    def _basis_labels(self, basis: str) -> Optional[tuple]:
         """Per-variable symbols for ``basis``, trimmed to this response's dimension."""
         from ..operator.characteristics import BASIS_LABELS
 
         syms = BASIS_LABELS.get(basis)
         return tuple(syms[: self.n]) if syms else None
 
-    def _residual_title(self, a, b, title):
+    def _residual_title(self, a: int, b: int, title: Optional[str]) -> str:
         """Append the seriality residual to ``title`` so it is visible on the plot.
 
         A genuine in-series matrix reads ``residual ~ 0``; a branch straddle shows the
@@ -1107,7 +1122,9 @@ class PerturbationResponse:
             note += " (under-determined)"
         return note if title is None else f"{title} — {note}"
 
-    def plot_transfer_matrix(self, a, b, freqs=None, *, basis="char", **kwargs):
+    def plot_transfer_matrix(
+        self, a: int, b: int, freqs: Optional[Frequencies] = None, *, basis: str = "char", **kwargs: Any
+    ) -> "go.Figure":
         """Plot the transfer matrix ``T_ba`` in ``basis``, with edge-subscripted labels.
 
         Convenience wrapper that *converts* the matrix to ``basis`` (via
@@ -1141,7 +1158,9 @@ class PerturbationResponse:
         title = self._residual_title(a, b, title)
         return _plot(T, x, labels=self._basis_labels(basis), edges=(a, b), title=title, **kwargs)
 
-    def plot_scattering_matrix(self, a, b, freqs=None, *, basis="char", **kwargs):
+    def plot_scattering_matrix(
+        self, a: int, b: int, freqs: Optional[Frequencies] = None, *, basis: str = "char", **kwargs: Any
+    ) -> "go.Figure":
         """Plot the scattering matrix between ``a`` and ``b`` with station-tagged labels.
 
         Convenience wrapper that *converts* the matrix to ``basis`` (via
@@ -1181,7 +1200,7 @@ class PerturbationResponse:
             **kwargs,
         )
 
-    def plot_multiport_scattering_matrix(self, freqs=None, **kwargs):
+    def plot_multiport_scattering_matrix(self, freqs: Optional[Frequencies] = None, **kwargs: Any) -> "go.Figure":
         """Plot the whole-network multiport scattering matrix with terminal-tagged labels.
 
         Wraps :meth:`multiport_scattering_matrix` and labels every entry by its own
@@ -1207,7 +1226,15 @@ class PerturbationResponse:
         kwargs.setdefault("title", "Multiport scattering matrix")
         return _plot(S, x, row_labels=outgoing, col_labels=incoming, **kwargs)
 
-    def plot_contributions(self, edge, freqs=None, *, incoming=None, normalize="auto", **kwargs):
+    def plot_contributions(
+        self,
+        edge: int,
+        freqs: Optional[Frequencies] = None,
+        *,
+        incoming: Optional[Sequence[complex]] = None,
+        normalize: Union[str, bool] = "auto",
+        **kwargs: Any,
+    ) -> "go.Figure":
         """Plot the source attribution of the wave at ``edge``: one panel per output wave.
 
         The honest "where does what I see at this edge come from" view.  There is **one panel per
@@ -1263,10 +1290,10 @@ class PerturbationResponse:
 
     # -- acoustics-only convenience (entropy dropped) -----------------------
 
-    def _acoustic_cols(self):
+    def _acoustic_cols(self) -> List[int]:
         return [k for k, (kind, _) in enumerate(self.forcing_kinds) if kind == "acoustic"]
 
-    def acoustic_transfer_matrix(self, a, b):
+    def acoustic_transfer_matrix(self, a: int, b: int) -> np.ndarray:
         """The 2x2 acoustic ``(f, g)`` transfer matrix (incoming entropy = 0).
 
         Reconstructed from the two acoustic forcings alone -- well conditioned even
@@ -1284,7 +1311,7 @@ class PerturbationResponse:
         self._warn_seriality(a, b, 2, Wa.shape[2], self._seriality_residual(T, Wa, Wb))
         return T
 
-    def acoustic_scattering_matrix(self, a, b):
+    def acoustic_scattering_matrix(self, a: int, b: int) -> np.ndarray:
         """2x2 acoustic scattering matrix, incoming ``(f_a, g_b)`` -> outgoing ``(g_a, f_b)``.
 
         Ordering matches the full :meth:`scattering_matrix` (reflection at ``a``
@@ -1295,7 +1322,16 @@ class PerturbationResponse:
 
     # -- spatial field reconstruction (mode-shape animation) ----------------
 
-    def field_along_network(self, freq, *, incoming=None, variable="p", spec=None, root=None, n_x=160):
+    def field_along_network(
+        self,
+        freq: float,
+        *,
+        incoming: Optional[Sequence[complex]] = None,
+        variable: str = "p",
+        spec: Any = None,
+        root: Optional[int] = None,
+        n_x: int = 160,
+    ) -> List["PathField"]:
         """Reconstruct the forced spatial field at one frequency along every root->leaf path.
 
         Picks the stored frequency nearest ``freq`` and superposes the driven sources by
@@ -1353,7 +1389,15 @@ class PerturbationResponse:
             n_x=n_x,
         )
 
-    def intensity_along_network(self, freq, *, incoming=None, energy_density=False, root=None, n_x=160):
+    def intensity_along_network(
+        self,
+        freq: float,
+        *,
+        incoming: Optional[Sequence[complex]] = None,
+        energy_density: bool = False,
+        root: Optional[int] = None,
+        n_x: int = 160,
+    ) -> List["PathField"]:
         """Acoustic intensity (or energy density) along the developed length, at one frequency.
 
         The spatial companion of :meth:`field_along_network`: instead of a primitive
@@ -1407,18 +1451,18 @@ class PerturbationResponse:
 
     def animate_field(
         self,
-        freq,
+        freq: float,
         *,
-        incoming=None,
-        variable="p",
-        basis=None,
-        root=None,
-        n_x=160,
-        n_frames=60,
-        normalize=True,
-        envelope=True,
-        **layout,
-    ):
+        incoming: Optional[Sequence[complex]] = None,
+        variable: str = "p",
+        basis: Optional[str] = None,
+        root: Optional[int] = None,
+        n_x: int = 160,
+        n_frames: int = 60,
+        normalize: bool = True,
+        envelope: bool = True,
+        **layout: Any,
+    ) -> "go.Figure":
         """Animate the forced spatial field at one frequency over a phase cycle (slider + play).
 
         Pass a list of ``variable`` names, or a ``basis`` flavor (which expands to its three

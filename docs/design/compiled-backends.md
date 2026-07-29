@@ -305,6 +305,10 @@ The per-node kernels of the residual sweep were declared `except *`, which both 
 Declaring them `noexcept nogil` removed the checks and immediately refused to compile: `est[ES_AREA, e].real`, an attribute access on a value whose type is generic, once per element, where `kreal` is the spelling that resolves at compile time.
 That is the mechanism to reach for first; the generated-C check is for the layers that must keep the GIL because they allocate or return objects.
 
+Which layers those are is not a judgement call, and the compiler settles it: `_ke_secant`, `recover_edge`, `recover_all` and `pg_solve_density` were each tried and each refused, because every one of them reaches a routine that returns a tuple or raises.
+A tuple is a Python object and a raise needs somewhere to put the exception, so the GIL has to be held for both.
+That is the boundary in the current shape of the code, and moving it means removing tuple returns from the layers rather than arguing about the declaration.
+
 ## Selecting and building {#sec-backends-building}
 
 `NEFES_BACKEND` selects the backend and `nefes.backend()` reports it; naming one that is not installed is an error rather than a silent downgrade, so a run never quietly loses the speed it asked for.

@@ -15,7 +15,7 @@ import numpy as np
 
 from ..chem.composition import build_streams, enthalpy_mass, resolve_stream_blend
 from ..elements.catalog import ElementSpec, ensure_unique_names
-from ..elements.composite import expand_composites
+from ..elements.composite import AnySpec, expand_composites
 from ..elements.ids import (
     ALLOWS_AREA_CHANGE,
     CHOKED_NOZZLE_OUTLET,
@@ -513,7 +513,7 @@ def finalize_thermo(thermo: ThermoConfig, elements: List[ElementSpec], p_ref: fl
 
 def build_problem(
     thermo: ThermoConfig,
-    elements: List[ElementSpec],
+    elements: List[AnySpec],
     edges: List[Tuple[int, int, float]],
     mdot_ref: float,
     p_ref: float,

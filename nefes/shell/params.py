@@ -17,9 +17,11 @@ import difflib
 import numbers
 from dataclasses import dataclass
 from html import escape as _escape
-from typing import Dict, List, Optional, Tuple
+from typing import TYPE_CHECKING, Any, Dict, List, Optional, Sequence, Tuple, cast
 
-from ..elements.composite import is_composite
+from ..annotations import ElementRef
+from ..elements.catalog import ElementSpec
+from ..elements.composite import CompositeElementSpec, is_composite
 from ..elements.ids import ALLOWS_AREA_CHANGE, ELEMENT_TYPE_NAMES
 from ..elements.parameters import (
     ParamDescriptor,
@@ -28,6 +30,9 @@ from ..elements.parameters import (
     rebuild_composite,
 )
 from ..elements.parametric import is_parametric
+
+if TYPE_CHECKING:  # this module is reached from the network, so the arrow runs one way
+    from .network import Network
 
 # Network-level reference parameters (dimension-preserving value knobs; the gas model is
 # deliberately outside this API -- reconfiguring it reshapes the problem).
@@ -83,7 +88,7 @@ class ParameterInfo:
     """
 
     address: str
-    value: object
+    value: Any
     unit: str = ""
     bounds: str = ""
     kind: str = "float"
@@ -109,7 +114,7 @@ class ParameterInventory(list):
     ['e0.area', 'e1.area']
     """
 
-    def __getitem__(self, key):
+    def __getitem__(self, key: Any) -> Any:
         if isinstance(key, str):
             for info in self:
                 if info.address == key:
@@ -123,7 +128,7 @@ class ParameterInventory(list):
         return [info.address for info in self]
 
     @staticmethod
-    def _fmt_value(v) -> str:
+    def _fmt_value(v: Any) -> str:
         if isinstance(v, float):
             return f"{v:g}"
         if v is None:
@@ -224,7 +229,7 @@ class ParameterInventory(list):
 # --------------------------------------------------------------------------- #
 # Name lookup
 # --------------------------------------------------------------------------- #
-def element_index(net, key) -> int:
+def element_index(net: "Network", key: ElementRef) -> int:
     """Resolve an element reference (index or unique display name) to its node index.
 
     Parameters
@@ -256,7 +261,7 @@ def element_index(net, key) -> int:
     raise KeyError(f"no element named {name!r}{hint}")
 
 
-def edge_index(net, key) -> int:
+def edge_index(net: "Network", key: ElementRef) -> int:
     """Resolve an edge reference (index or unique edge name) to its edge id."""
     if isinstance(key, numbers.Integral) and not isinstance(key, bool):
         if not 0 <= key < len(net._edges):
@@ -277,7 +282,7 @@ def _suggest(name: str, known: List[str]) -> str:
     return f"; did you mean {', '.join(repr(c) for c in close)}?" if close else f"; known: {sorted(known)}"
 
 
-def _element_label(el) -> str:
+def _element_label(el: Any) -> str:
     typ = el.kind if is_composite(el) else ELEMENT_TYPE_NAMES.get(int(el.residual_id), "element")
     return f"{typ} {el.name!r}"
 
@@ -285,7 +290,7 @@ def _element_label(el) -> str:
 # --------------------------------------------------------------------------- #
 # Reads
 # --------------------------------------------------------------------------- #
-def _vector_offset(el, d: ParamDescriptor) -> int:
+def _vector_offset(el: Any, d: ParamDescriptor) -> int:
     """Index at which an element's tail vector parameter begins.
 
     A descriptor may name the index itself (where the schema leaves a slot unnamed); otherwise the
@@ -296,7 +301,7 @@ def _vector_offset(el, d: ParamDescriptor) -> int:
     return sum(1 for dd in descriptors_for(el) if dd.slot is not None)
 
 
-def _read(el, d: ParamDescriptor):
+def _read(el: Any, d: ParamDescriptor) -> Any:
     """Read one declared parameter off an element spec."""
     if is_composite(el):
         return el.params.get(d.name)
@@ -307,14 +312,14 @@ def _read(el, d: ParamDescriptor):
         if d.decode is not None:
             return d.decode(v)
         return int(v) if d.kind == "int" else float(v)
-    return getattr(el, d.field)
+    return getattr(el, cast(str, d.field))
 
 
-def _incident_edges(net, n: int) -> List[int]:
+def _incident_edges(net: "Network", n: int) -> List[int]:
     return [ei for ei, (t, h, _a) in enumerate(net._edges) if t == n or h == n]
 
 
-def _element_area(net, n: int, for_write: bool) -> List[int]:
+def _element_area(net: "Network", n: int, for_write: bool) -> List[int]:
     """The incident edge ids behind an element-level ``area`` address (fan-out set).
 
     Permitted only where the address is unambiguous: a single-port element, or a
@@ -328,7 +333,7 @@ def _element_area(net, n: int, for_write: bool) -> List[int]:
         raise KeyError(f"{_element_label(el)} has no connected edges to carry an area")
     if len(inc) == 1:
         return inc
-    if not is_composite(el) and not ALLOWS_AREA_CHANGE.get(int(el.residual_id), True):
+    if not is_composite(el) and not ALLOWS_AREA_CHANGE.get(int(cast(ElementSpec, el).residual_id), True):
         return inc
     verb = "set" if for_write else "read"
     names = [net._edge_names[ei] for ei in inc]
@@ -338,7 +343,7 @@ def _element_area(net, n: int, for_write: bool) -> List[int]:
     )
 
 
-def _parametric_object(net, n: int, field: str):
+def _parametric_object(net: "Network", n: int, field: str) -> Any:
     """The protocol-bearing object behind an element's object-valued parameter (fail-closed)."""
     el = net._elements[n]
     obj = _read(el, find_descriptor(el, field))
@@ -349,7 +354,7 @@ def _parametric_object(net, n: int, field: str):
     return obj
 
 
-def get_param(net, address: str):
+def get_param(net: "Network", address: str) -> Any:
     """Read one parameter by its dotted address (see :meth:`Network.get`)."""
     kind, payload = _resolve(net, address)
     if kind == "network":
@@ -372,7 +377,7 @@ def get_param(net, address: str):
 # --------------------------------------------------------------------------- #
 # Writes
 # --------------------------------------------------------------------------- #
-def _resolve(net, address: str):
+def _resolve(net: "Network", address: str) -> Tuple[str, Any]:
     """Resolve a dotted address to ``("network", name)``, ``("edge", ei)`` or ``("element", (n, leaf))``."""
     address = str(address)
     if "." not in address:
@@ -403,13 +408,13 @@ def _resolve(net, address: str):
     raise KeyError(f"unknown element or edge {head!r} in address {address!r}{_suggest(head, pool)}")
 
 
-def _set_edge_area(net, ei: int, value) -> None:
+def _set_edge_area(net: "Network", ei: int, value: float) -> None:
     v = _AREA.validate(value, where=f"edge {net._edge_names[ei]!r}")
     t, h, _a = net._edges[ei]
     net._edges[ei] = (t, h, v)
 
 
-def _validate_composition(net, el, comp) -> None:
+def _validate_composition(net: "Network", el: Any, comp: Any) -> None:
     """Reject species the reacting species set does not carry (fail-closed at set time)."""
     lib = getattr(net.gas, "species_set", None)
     if lib is None or not isinstance(comp, dict):
@@ -423,7 +428,7 @@ def _validate_composition(net, el, comp) -> None:
         )
 
 
-def set_params(net, target, params: Dict[str, object]) -> int:
+def set_params(net: "Network", target: ElementRef, params: Dict[str, Any]) -> int:
     """Validate and apply named parameters to one element, in place.
 
     The single element-write path: every value passes its descriptor's validation, a
@@ -474,31 +479,33 @@ def set_params(net, target, params: Dict[str, object]) -> int:
 
     # all values validated; apply atomically
     if composite_updates:
-        net._elements[n] = rebuild_composite(el, composite_updates)
+        net._elements[n] = rebuild_composite(cast(CompositeElementSpec, el), composite_updates)
+    atom = cast("ElementSpec", el)  # composites were rebuilt above; the rest are atomic
     for d, v in field_writes:
         if d.kind == "vector":
             offset = _vector_offset(el, d)
-            tail_len = len(el.fparams) - offset
-            if len(v) != tail_len:
+            tail_len = len(atom.fparams) - offset
+            values = cast(Sequence[float], v)
+            if len(values) != tail_len:
                 raise ValueError(
                     f"{d.name} on {where} must keep its length {tail_len} (the port count is topology); "
-                    f"got {len(v)} values"
+                    f"got {len(values)} values"
                 )
-            el.fparams[offset:] = [float(x) for x in v]
+            atom.fparams[offset:] = [float(x) for x in values]
         elif d.slot is not None:
-            stored = d.encode(v) if d.encode is not None else v
-            el.fparams[d.slot] = float(stored) if d.kind != "int" else float(int(stored))
+            stored = cast(float, d.encode(v) if d.encode is not None else v)
+            atom.fparams[d.slot] = float(stored) if d.kind != "int" else float(int(stored))
         else:
-            setattr(el, d.field, v)
+            setattr(el, cast(str, d.field), v)
     for ei in area_edges:
         t, h, _a = net._edges[ei]
-        net._edges[ei] = (t, h, area_value)
+        net._edges[ei] = (t, h, float(cast(float, area_value)))
 
     net._invalidate()
     return n
 
 
-def update_params(net, mapping: Dict[str, object]) -> None:
+def update_params(net: "Network", mapping: Dict[str, Any]) -> None:
     """Apply a batch of dotted-address writes (see :meth:`Network.update`).
 
     Element writes are grouped per element so a composite is rebuilt once with all its
@@ -531,15 +538,15 @@ def update_params(net, mapping: Dict[str, object]) -> None:
         per_element.setdefault(n, {})[field] = obj
 
     for name, value in network_writes:
-        set_network_param(net, name, value)
+        set_network_param(net, name, float(cast(float, value)))
     for ei, value in edge_writes:
-        _set_edge_area(net, ei, value)
+        _set_edge_area(net, ei, float(cast(float, value)))
     for n, params in per_element.items():
         set_params(net, n, params)
     net._invalidate()
 
 
-def set_network_param(net, name: str, value) -> None:
+def set_network_param(net: "Network", name: str, value: float) -> None:
     """Validate and set one network-level reference (``p_ref`` / ``T_ref`` / seeds)."""
     for d in _NETWORK_PARAMS:
         if d.name == name:
@@ -552,7 +559,7 @@ def set_network_param(net, name: str, value) -> None:
 # --------------------------------------------------------------------------- #
 # Inventory
 # --------------------------------------------------------------------------- #
-def inventory(net, advanced: bool = False, layer: Optional[str] = None) -> ParameterInventory:
+def inventory(net: "Network", advanced: bool = False, layer: Optional[str] = None) -> ParameterInventory:
     """Build the full parameter inventory of a network (see :meth:`Network.parameters`).
 
     Recurses into object-valued parameters whose value implements the scalar-parameter
@@ -642,7 +649,7 @@ def inventory(net, advanced: bool = False, layer: Optional[str] = None) -> Param
 # --------------------------------------------------------------------------- #
 # Copies
 # --------------------------------------------------------------------------- #
-def copy_network(net):
+def copy_network(net: "Network") -> "Network":
     """Deep-copy a network's specification (elements, edges, references), not its caches.
 
     Edge order, port pins and edge names are preserved by construction, so a copy's

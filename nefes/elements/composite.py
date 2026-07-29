@@ -23,7 +23,7 @@ solve time; a bandwidth reduction is not attempted therefore).
 """
 
 from dataclasses import dataclass, field
-from typing import TYPE_CHECKING, Dict, FrozenSet, List, Optional, Sequence, Tuple
+from typing import TYPE_CHECKING, Dict, FrozenSet, List, Optional, Sequence, Tuple, Union
 
 import numpy as np
 
@@ -32,6 +32,10 @@ from .ids import ELEMENT_TYPE_NAMES, FIXED_NPORTS
 
 if TYPE_CHECKING:  # catalog imports this module, so the arrow cannot run both ways at import time
     from .catalog import ElementSpec
+
+# What a network is built from: a composite is one element to the user and expands only at
+# compile time, so anything holding "the elements" holds either kind.
+AnySpec = Union["ElementSpec", "CompositeElementSpec"]
 
 
 @dataclass

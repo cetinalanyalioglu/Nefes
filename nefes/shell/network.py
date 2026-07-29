@@ -2,7 +2,7 @@
 
 import warnings
 from dataclasses import dataclass
-from typing import TYPE_CHECKING, Any, Callable, Dict, List, Optional, Sequence, TextIO, Tuple, Union, cast
+from typing import TYPE_CHECKING, Any, Callable, Dict, List, Optional, Sequence, TextIO, Tuple, cast
 
 import numpy as np
 
@@ -12,7 +12,7 @@ from ..annotations import Array, ElementRef, Frequencies
 from ..assembly.recover import ES_AREA, ES_C, ES_CP, ES_HT, ES_M, ES_MDOT, ES_P, ES_PT, ES_RHO, ES_T, ES_U, ES_W
 from ..elements import catalog as cat
 from ..elements.catalog import ElementSpec
-from ..elements.composite import CompositeElementSpec, CompositeView, expand_composites, is_composite
+from ..elements.composite import AnySpec, CompositeElementSpec, CompositeView, expand_composites, is_composite
 from ..elements.ids import CHOKED_NOZZLE_OUTLET, ELEMENT_TYPE_NAMES, ISEN_AREA_CHANGE
 from ..graph.connectivity import build_connectivity
 from ..solver import solve as _solve
@@ -135,7 +135,9 @@ class Network:
         self._h_ref = refs.pop("h_ref", None)
         if refs:
             raise TypeError(f"unexpected keyword argument(s): {', '.join(sorted(refs))}")
-        self._elements: List[ElementSpec] = []
+        # Both kinds live here: a composite is one element to the user and expands only at
+        # compile time, so the list the network is built from holds either.
+        self._elements: List[AnySpec] = []
         self._edges: List[Tuple[int, int, float]] = []
         self._ports: List[Tuple[Optional[int], Optional[int]]] = []
         self._edge_names: List[str] = []
@@ -483,7 +485,7 @@ class Network:
         """
         return self._node_label(self.element_index(key))
 
-    def element(self, key: ElementRef) -> ElementSpec:
+    def element(self, key: ElementRef) -> AnySpec:
         """The element spec behind a node index or display name.
 
         Parameters
@@ -754,7 +756,11 @@ class Network:
             return self._mdot_ref
         # ``getattr`` guards the composite specs (which carry no ``residual_id``); a composite
         # is never an inlet, so skipping it is correct.
-        mass = [abs(el.fparams[0]) for el in self._elements if getattr(el, "residual_id", None) == cat.MASS_FLOW_INLET]
+        mass = [
+            abs(cast(ElementSpec, el).fparams[0])
+            for el in self._elements
+            if getattr(el, "residual_id", None) == cat.MASS_FLOW_INLET
+        ]
         has_pt = any(getattr(el, "residual_id", None) == cat.PT_INLET for el in self._elements)
         # every inlet a mass-flow inlet -> the total specified inflow is exactly known.
         if mass and not has_pt and sum(mass) > 0.0:
@@ -775,7 +781,9 @@ class Network:
     def _boundary_dp(self) -> float:
         """Largest a-priori pressure drop across the boundary pressure references (0 if < 2)."""
         refs = [
-            el.fparams[0] for el in self._elements if getattr(el, "residual_id", None) in (cat.PT_INLET, cat.P_OUTLET)
+            cast(ElementSpec, el).fparams[0]
+            for el in self._elements
+            if getattr(el, "residual_id", None) in (cat.PT_INLET, cat.P_OUTLET)
         ]
         return (max(refs) - min(refs)) if len(refs) >= 2 else 0.0
 
@@ -1097,7 +1105,7 @@ class Network:
         return f"#{i}"
 
     @staticmethod
-    def _type_name(el: Union[ElementSpec, CompositeElementSpec]) -> str:
+    def _type_name(el: AnySpec) -> str:
         """Human-readable residual-type name for an element (or the kind for a composite)."""
         if is_composite(el):
             return cast(CompositeElementSpec, el).kind or "composite"
@@ -1604,20 +1612,21 @@ class Solution:
             # composites expand to several atomic nodes and are never a choked nozzle; skip them
             if is_composite(el) or getattr(el, "residual_id", None) != CHOKED_NOZZLE_OUTLET:
                 continue
-            if el.back_pressure is None:
+            atom = cast(ElementSpec, el)
+            if atom.back_pressure is None:
                 continue
             # map the user node id to its compiled (expanded) node id, then to its single edge
             node = cmap.expanded_nodes(user_n)[0] if cmap is not None else user_n
             e = int(self.problem.col_edge[self.problem.row_ptr[node]])
             gamma = float(c[e]) ** 2 * float(W[e]) / (R_UNIVERSAL * float(T[e]))
             p_crit = float(p_t[e]) * (2.0 / (gamma + 1.0)) ** (gamma / (gamma - 1.0))
-            if float(el.back_pressure) > p_crit:
+            if float(atom.back_pressure) > p_crit:
                 out.append(
                     {
                         "node": node,
-                        "name": el.name,
+                        "name": atom.name,
                         "edge": e,
-                        "back_pressure": float(el.back_pressure),
+                        "back_pressure": float(atom.back_pressure),
                         "critical_pressure": p_crit,
                         "p_t": float(p_t[e]),
                     }

@@ -1,7 +1,8 @@
 # Nomenclature
 
 This page is the single source of notation for the Nefes documentation.
-Every other document links here rather than redefining a symbol, so that a symbol carries one meaning throughout and the sign, orientation, and frequency conventions are stated once.
+Every other document links here rather than redefining a symbol, so that a symbol carries one meaning throughout.
+The sign, orientation, and frequency conventions are therefore stated once, in the section below.
 Where a symbol is genuinely reused in two roles, the two are listed together and the disambiguating context is named.
 
 ## Conventions
@@ -9,12 +10,12 @@ Where a symbol is genuinely reused in two roles, the two are listed together and
 The notation follows a small set of rules, applied uniformly:
 
 - **Mean (base) states** carry an overbar, $\overline{X}$, and denote the converged steady state about which the acoustics are linearized (for example the mean density $\overline{\varrho}$ and sound speed $\overline{c}$). A subscript zero is *not* used for the mean, as numeric subscripts denote port indices.
-- **Fluctuations** carry a prime, $X' = X - \overline{X}$, and are the small unsteady departures from the mean. They are the *organized* (coherent, phase-resolved) fluctuations that the acoustic layer resolves; where the *stochastic* turbulent departure must be named alongside them it carries a double prime, $X''$, and it is closed by the constitutive models rather than resolved (see [governing equations](theory/governing-equations.md#sec-govern-turbulence)).
+- **Fluctuations** carry a prime, $X' = X - \overline{X}$, and are the small unsteady departures from the mean. They are the *organized* (coherent, phase-resolved) fluctuations that the acoustic layer resolves. Where the *stochastic* turbulent departure must be named alongside them it carries a double prime, $X''$, and the constitutive models close it rather than resolve it (see [governing equations](theory/governing-equations.md#sec-govern-turbulence)).
 - **Complex amplitudes** carry a hat, $\widehat{X}$, and are the frequency-domain amplitude of a time-harmonic fluctuation, $X'(t) = \Re\{\widehat{X}\,e^{\mathrm{i}\omega t}\}$.
-- **Section (area) averages** carry angle brackets, $\langle X\rangle \equiv \tfrac{1}{A}\int_A X\,\mathrm{d}A$, and denote the average of a field over a port cross-section; the edge quantities are averages of this kind (see [network abstraction](theory/abstraction.md#sec-abstraction-averages)).
+- **Section (area) averages** carry angle brackets, $\langle X\rangle \equiv \tfrac{1}{A}\int_A X\,\mathrm{d}A$, and denote the average of a field over a port cross-section. The edge quantities are averages of this kind (see [network abstraction](theory/abstraction.md#sec-abstraction-averages)).
 - **Vectors and matrices** are set in bold, $\mathbf{X}$; scalars are set in plain italic, $X$.
-- **Frequency** is reported and prescribed as the ordinary frequency $f$ in hertz; the angular frequency $\omega = 2\pi f$ appears only inside derivations, and the crossing between the two is stated where it occurs.
-- **Edge orientation.** Every edge carries an arbitrary reference arrow fixed at build time; it defines the positive sense of all signed edge quantities and makes no claim about the flow direction, which the solver discovers (a negative $\dot m_e$ is flow against the arrow).
+- **Frequency** is reported and prescribed as the ordinary frequency $f$ in hertz. The angular frequency $\omega = 2\pi f$ appears only inside derivations, and the conversion between the two is stated where it occurs.
+- **Edge orientation.** Every edge carries an arbitrary reference orientation fixed at build time. That orientation defines the positive sense of all signed edge quantities, and it makes no claim about the flow direction, which the solver determines: a negative $\dot m_e$ is flow opposite to the orientation.
 - **The imaginary unit** is $\mathrm{i}$, reserved for it; a complex-step derivative uses the same unit with a real step $h_{\text{cs}}$ (see [complex-step](design/complex-step.qmd#sec-cs-formula)).
 
 ## Roman symbols
@@ -26,7 +27,7 @@ The notation follows a small set of rules, applied uniformly:
 | $p_t,\ T_t$ | total (stagnation) pressure / temperature |
 | $c,\ M$ | speed of sound, signed Mach number $M = u/c$ |
 | $s$ | entropy, in the invariant form $p/\varrho^{\gamma}$ |
-| $\dot m,\ m$ | mass flow rate (signed along the edge arrow), mass flux density $m = \dot m / A$ |
+| $\dot m,\ m$ | mass flow rate (signed along the edge orientation), mass flux density $m = \dot m / A$ |
 | $A_e$ | edge (port) cross-sectional area |
 | $R,\ c_p,\ c_v$ | specific gas constant, specific heats at constant pressure / volume |
 | $H$ | static enthalpy implied by a trial density, $H = h_t - m^2 /(2\varrho^2)$ |
@@ -83,8 +84,12 @@ The notation follows a small set of rules, applied uniformly:
 | $\omega$ | angular frequency, $\omega = 2\pi f$ (derivations only); a mode's complex frequency is $\omega = \omega_r + \mathrm{i}\omega_i$ |
 | $\sigma$ | modal growth rate, $\sigma = -\omega_i = -\Im(\omega)$; a mode is unstable when $\sigma > 0$ (convention $e^{+\mathrm{i}\omega t}$) |
 
-An important remark on two reused letters: the operator **source block** $\mathbf{S}(\omega)$ and the frequency-domain **scattering matrix** $\boldsymbol{\mathcal{S}}(f)$ are distinct objects and are typeset differently for that reason; likewise $R$ and $Z$ denote a reflection coefficient and an impedance in the acoustic context and the gas constant and a mixture fraction in the mean-flow context, and no document uses a given letter in both roles at once.
-A related remark on numeric subscripts: they denote **port indices** ($p_0$, $p_{t,1}$ for ports $0$ and $1$), never the mean state, which is why the mean/base state is written with an overbar ($\overline{\varrho}$, $\overline{c}$) rather than a subscript zero — the two would otherwise collide on the element residuals.
+Two letters are reused, and the typesetting separates them.
+The operator **source block** $\mathbf{S}(\omega)$ and the frequency-domain **scattering matrix** $\boldsymbol{\mathcal{S}}(f)$ are distinct objects, which is why one is upright bold and the other calligraphic.
+Likewise $R$ and $Z$ denote a reflection coefficient and an impedance in the acoustic context, and the gas constant and a mixture fraction in the mean-flow context; no document uses a given letter in both roles at once.
+
+Numeric subscripts denote **port indices** ($p_0$, $p_{t,1}$ for ports $0$ and $1$), never the mean state.
+The mean state therefore carries an overbar ($\overline{\varrho}$, $\overline{c}$) rather than a subscript zero, since the two would otherwise collide on the element residuals.
 
 ## Decorations, sub- and superscripts
 
@@ -108,8 +113,12 @@ A related remark on numeric subscripts: they denote **port indices** ($p_0$, $p_
 | **characteristic variables** | the wave amplitudes $(f, g, h)$ that diagonalize the linearized 1-D Euler system |
 | **choking** | mass-flow saturation when the narrowest section reaches $M = 1$ |
 | **complex-step derivative** | an exact derivative from a single imaginary-perturbed evaluation, free of subtractive cancellation |
-| **edge** | a port cross-section shared by two elements (or an element and the exterior); owns the state vector |
-| **element** | a network component (graph node): a control volume on which the governing equations are applied; it owns equations, not state (state lives on the edges) |
+| **basis** | the variable set in which a frequency-domain matrix is expressed (characteristic, primitive, network) |
+| **continuation** | stepping a converged solution along a parameter, each step seeded from the previous one |
+| **edge** | a port cross-section shared by two elements (or an element and the exterior); carries the state vector |
+| **element** | a network component (graph node): a control volume on which the governing equations are applied; it carries equations, not state, which the edges carry |
+| **orientation** | the reference sense an edge is given at build time, fixing which signed quantities count as positive |
+| **orientation factor** | the $\pm 1$ with which an element reads an incident edge, $\sigma_{P,e}$ |
 | **flame transfer function (FTF)** | the linear frequency response of a flame's heat release to a reference fluctuation |
 | **identification (de-embedding)** | recovering an unknown element's dynamic response from a measured network response, given a model of the rest |
 | **Jacobian** | the matrix of sensitivities $\partial R_i/\partial x_j$ |
@@ -120,6 +129,26 @@ A related remark on numeric subscripts: they denote **port indices** ($p_0$, $p_
 | **stamp** | a local contribution an element writes into the assembled (mean-flow or perturbation) operator |
 | **storage** | the finite-volume compliance and inertance restored to an element under an unsteady perturbation |
 | **terminal** | a single-port boundary element and its incident edge at which the perturbation network imposes an acoustic boundary law on the waves |
-| **transfer matrix** | a frequency-domain 2-port relating the flow variables at two stations along their arrows |
+| **transfer matrix** | a frequency-domain 2-port relating the flow variables at two stations along their orientations |
+| **reverse** | to exchange an edge's tail and head, which negates every signed quantity the edge carries |
 | **transport (edge) equation** | the donor/upwind relation that carries total enthalpy (and any scalar) along an edge |
 | **well-posed** | having exactly as many independent conditions as unknowns — solvable and unambiguous |
+
+### One term for one concept
+
+Each concept above is named by exactly one term, and the documentation uses no other.
+Where the code has already fixed a name, that name takes precedence, since prose that renames it no longer matches the tests.
+The terms most often reached for by mistake are:
+
+| use | not | because |
+|---|---|---|
+| orientation | arrow, reference direction, edge direction | the code names the per-element sign `orient` |
+| basis | flavor, variable flavour | the code names it `basis` (`FreqMatrix.basis`, `BASIS_LABELS`) |
+| reverse | flip, negate, swap the sign | one operation deserves one verb |
+| continuation | march, sweep-and-track | the predictor–corrector step is a continuation |
+| fluctuation | disturbance, wobble | the primed quantity $X'$ is a fluctuation throughout |
+| carries | owns, holds, lives on | an edge carries its state; a symbol carries its meaning |
+
+**Mean** and **base** are not interchangeable, and both are kept.
+*Mean* names the physical steady state, as in mean flow, mean density, and mean Mach number.
+*Base* names the artifacts that the linearization builds on that state, and only where the code already does so, as in the base Jacobian $\overline{\mathbf{J}}$.

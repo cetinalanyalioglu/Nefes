@@ -390,20 +390,19 @@ PASSIVE_EXEMPT = frozenset(
     }
 )
 
-# Rule 3: groups of words that name one concept.  The first entry of each group is the fixed term.
+# Rule 3: groups of words that name one concept, with the fixed term first.  Each group has been
+# checked against the identifiers in ``nefes``, because a name already fixed by the code wins.
 TERM_GROUPS: tuple[tuple[str, ...], ...] = (
-    ("orientation factor", "arrow", "reference direction", "port orientation", "edge direction"),
-    ("reverse", "flip", "negate", "invert the sign", "swap the sign"),
-    ("element", "component", "block", "device", "unit"),
-    ("edge", "port", "face", "interface", "connection"),
-    ("mean flow", "base flow", "steady flow", "background flow"),
-    ("fluctuation", "perturbation", "disturbance", "oscillation"),
-    ("state vector", "unknown vector", "solution vector", "variable vector"),
-    ("residual", "equation", "constraint", "closure relation"),
-    ("complex step", "complex-step", "CS derivative"),
-    ("kernel", "closure", "routine", "callable"),
-    ("growth rate", "amplification rate", "gain rate"),
-    ("eigenmode", "mode", "eigensolution", "modal solution"),
+    # The code names the variable set of a frequency-domain matrix ``basis`` (``FreqMatrix.basis``).
+    ("basis", "flavor", "flavour"),
+    # The code names the per-element sign of an edge ``orient`` (the orientation factor).
+    ("orientation", "arrow", "reference direction", "edge direction"),
+    # No identifier fixes the operation of exchanging an edge's tail and head.
+    ("reverse", "flip", "negate"),
+    # No identifier fixes the act of stepping a solution along a parameter.
+    ("continuation", "march"),
+    # The perturbation layer resolves the organized departure from the mean.
+    ("fluctuation", "disturbance", "wobble"),
 )
 
 # Sentence splitting: abbreviations that end in a full stop without ending a sentence.

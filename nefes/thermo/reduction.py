@@ -3,8 +3,8 @@
 A CEA-style candidate slate, holding every species reachable from the fed-in elements, is
 correct but far larger than needed: a hydrocarbon and air pool admits over a hundred gas
 species, while only some twenty are ever non-trace at equilibrium.
-That excess is pure cost, since the element-potential Newton solve scales super-linearly in the
-species count.
+Excess species are pure cost, since the element-potential Newton solve scales super-linearly in
+the species count.
 A :class:`SpeciesReducer` takes the candidate species set plus a handful of representative
 thermodynamic states, and returns the subset worth keeping.
 

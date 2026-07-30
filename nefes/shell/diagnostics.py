@@ -2,7 +2,7 @@
 
 These checks read the topology only, never a solved state, to catch setups that compile but have
 no unique steady flow.
-The cause is then reported up front, rather than appearing later as an unexplained
+Reporting the cause up front is better than letting it appear later as an unexplained
 non-convergence.
 The current check is the under-pinned junction.
 Near its ``recovery = 1`` limit, a junction on the geometry-free recovery closure adds no flow

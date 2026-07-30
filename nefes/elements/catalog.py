@@ -43,12 +43,14 @@ _AREA_RTOL = 1e-9
 def _storage_block(name: str, l_up: float, l_down: float, end_correction: float) -> List[float]:
     """Validate + pack the optional storage lengths ``[l_up, l_down, end_correction]``.
 
-    The per-port half-lengths ``l_up``/``l_down`` (port 0 / port 1) set the element's
-    compliance (each ``l_i`` times that port's edge area is a stored volume) and feed the
-    series inertance ``L_eff = l_up + l_down + end_correction``; ``end_correction`` is the
-    added-mass length the geometric extent omits (it contributes to the inertance only).
-    All are lengths in metres, default zero (no storage -> the element is the lengthless
-    jump it was before).  Read by :func:`nefes.perturbation.operator.stamps._inline_storage`.
+    The per-port half-lengths ``l_up`` and ``l_down``, for port 0 and port 1, set the element's
+    compliance, since each ``l_i`` times that port's edge area is a stored volume.
+    They also feed the series inertance ``L_eff = l_up + l_down + end_correction``, in which
+    ``end_correction`` is the added-mass length the geometric extent omits, and which
+    contributes to the inertance only.
+    All are lengths in metres, defaulting to zero, where the element carries no storage and is
+    the lengthless jump it was before.
+    Read by :func:`nefes.perturbation.operator.stamps._inline_storage`.
     """
     lu, ld, ec = float(l_up), float(l_down), float(end_correction)
     for label, v in (("l_up", lu), ("l_down", ld), ("end_correction", ec)):
@@ -314,14 +316,16 @@ def choked_nozzle_outlet(
 ) -> ElementSpec:
     """Compact choked-nozzle outlet of throat area ``throat_area`` lumped downstream.
 
-    Models a sonic (M=1) throat just beyond the outlet plane: the outflow is the
-    critical mass flux for the interior stagnation state and the throat area, so the
-    static pressure floats (the choked mass flow is set by the upstream total state, not
-    a back-pressure).  Because the nozzle is *compact* (lumped), the application plane
-    stays **subsonic** (the sonic point is in the throat, not explicitly in the domain).
-    Left at ``perturbation_bc=None`` the acoustic termination is the *inherited* linearization
-    of the critical-mass-flux row, which is the compact choked-nozzle (Marble-Candel) reflection
-    with its entropy -> acoustic coupling -- no separately specified boundary condition needed.
+    Models a sonic throat, at M=1, just beyond the outlet plane.
+    The outflow is the critical mass flux for the interior stagnation state and the throat area,
+    so the static pressure is not pinned: the upstream total state sets the choked mass flow,
+    not a back-pressure.
+    Because the nozzle is *compact*, that is lumped, the application plane stays **subsonic**,
+    since the sonic point lies in the throat rather than explicitly in the domain.
+    Left at ``perturbation_bc=None``, the acoustic termination is the *inherited* linearization
+    of the critical-mass-flux row.
+    That is the compact choked-nozzle (Marble-Candel) reflection, with its coupling from entropy
+    to acoustics, and it needs no separately specified boundary condition.
 
     Use it when the convergent section is acoustically compact; resolving the higher-Mach
     part of the contraction explicitly and lumping only the near-throat remainder makes
@@ -600,12 +604,14 @@ def linear_resistance(
     """A linear flow resistance ``Pt_in - Pt_out = R * mdot`` (a quiescent acoustic resistance).
 
     Drops total pressure in **linear** proportion to the through-flow mass rate, with the drop
-    reversing with the flow direction.  Because it is linear in the flow (not the quadratic
-    dynamic head that :func:`loss` uses), it survives the linearization with a non-zero
-    coefficient even at **zero mean flow** -- the acoustic resistance of a screen, perforate or
-    damper in an otherwise quiescent network, where the velocity-squared loss would vanish.  In a
-    flowing network it adds an ordinary linear (Darcy-like) total-pressure drop on top of the mean
-    state.  Mass is conserved and scalars (enthalpy, composition) pass through unchanged.
+    reversing with the flow direction.
+    Because it is linear in the flow rather than in the quadratic dynamic head :func:`loss` uses,
+    it survives the linearization with a non-zero coefficient even at **zero mean flow**.
+    That is the acoustic resistance of a screen, perforate or damper in an otherwise quiescent
+    network, where the velocity-squared loss would vanish.
+    In a flowing network it adds an ordinary linear, Darcy-like, total-pressure drop on top of
+    the mean state.
+    Mass is conserved, and the scalars, enthalpy and composition, pass through unchanged.
 
     Parameters
     ----------
@@ -856,29 +862,34 @@ def junction(
 ) -> ElementSpec:
     """A variable-port manifold that merges and distributes while respecting the second law.
 
-    The manifold ties every port to a common *effective* total pressure: each branch gives up a
-    loss on entering the mix (a combining branch) or leaving it (a dividing branch), and the node
-    total pressure stays at or below every inflow's, so no branch gains total pressure and the
-    mass-averaged outflow entropy is at or above the feed mean (entropy production is non-negative
-    by construction, whatever the port Mach numbers).  Total enthalpy and composition mix by mass
-    through the edge donor, so mass, energy and species are conserved exactly.  The element accepts
-    any number of ports (``>= 2``) with directions discovered by the solve.
+    The manifold ties every port to a common *effective* total pressure.
+    Each branch gives up a loss on entering the mix, as a combining branch, or on leaving it, as a
+    dividing branch, and the node total pressure stays at or below every inflow's.
+    No branch therefore gains total pressure, and the mass-averaged outflow entropy sits at or
+    above the feed mean, so entropy production is non-negative by construction, whatever the port
+    Mach numbers.
+    Total enthalpy and composition mix by mass through the edge donor, so mass, energy and species
+    are conserved exactly.
+    The element accepts any number of ports, ``>= 2``, with directions discovered by the solve.
 
     The loss is set one of two ways, and they are **mutually exclusive**:
 
     * ``K is None`` (default) -- a geometry-free closure set by ``recovery`` in ``[0, 1]``.  At
-      ``recovery = 1`` (the default) each inflow gives up only its excess over the *weakest* feed,
-      so the outlet leaves at the minimum inflow total pressure, the least dissipation the second
-      law allows (an isentropic split when distributing a single inflow).  At this limit the
-      element adds no flow resistance of its own, so **the flow split must be pinned by the
-      network** (each inflow branch carries a prescribed rate or a real resistance), exactly the
-      well-posedness requirement of a lossless split.  ``recovery = 0`` gives up each inflow's
-      whole dynamic head -- the plenum / full-dump limit, the most dissipative merge and the best
-      conditioned (it self-pins the split, so it converges on any wiring).  Pass a sequence (one
-      factor per port, in the order the branches are wired) to give each branch its own recovery,
-      which is how a manifold fed by a sharp entry and a smoothly aligned one is described.  A
-      branch's factor acts only while that branch feeds the node, since a dividing branch carries
-      no mixing loss under this closure.
+      ``recovery = 1``, the default, has each inflow give up only its excess over the *weakest*
+      feed, so the outlet leaves at the minimum inflow total pressure, which is the least
+      dissipation the second law allows.
+      Distributing a single inflow, that is an isentropic split.
+      At this limit the element adds no flow resistance of its own, so **the flow split must be
+      pinned by the network**, with each inflow branch carrying a prescribed rate or a real
+      resistance, which is exactly the well-posedness requirement of a lossless split.
+      ``recovery = 0`` gives up each inflow's whole dynamic head, the plenum or full-dump limit,
+      the most dissipative merge and the best conditioned, since it pins the split itself and so
+      converges on any wiring.
+      Pass a sequence, one factor per port in the order the branches are wired, to give each
+      branch its own recovery, which is how a manifold fed by a sharp entry and a smoothly
+      aligned one is described.
+      A branch's factor acts only while that branch feeds the node, since a dividing branch
+      carries no mixing loss under this closure.
     * ``K`` given -- per-branch loss coefficients from tabulated junction data.  Each branch is
       charged a total-pressure loss ``K_e * (p_t,e - p_e)`` on its own dynamic head, sign-symmetric
       in the flow direction so that both the combining and dividing branches dissipate.  Pass a
@@ -889,11 +900,13 @@ def junction(
 
     Supplying ``K`` selects the tabulated-loss closure and ``recovery`` is then ignored.
 
-    ``static_pressure=True`` selects a third closure: the classical common-static-pressure header
-    ``p_i = p_0``, the exactly-linear node of incompressible pipe-network practice.  It is provided
-    for cross-comparison with such tools; it is *not* second-law-consistent at a fast port (it can
-    hand a branch more total pressure than the feed carries), so it must be used only where every
-    port runs at low Mach number.  It is mutually exclusive with ``recovery`` and ``K``.
+    ``static_pressure=True`` selects a third closure, the classical common-static-pressure header
+    ``p_i = p_0``, which is the exactly-linear node of incompressible pipe-network practice.
+    It is provided for cross-comparison with such tools.
+    It is *not* second-law-consistent at a fast port, since it can give a branch more total
+    pressure than the feed carries, so it must be used only where every port runs at low Mach
+    number.
+    It is mutually exclusive with ``recovery`` and ``K``.
 
     Optionally a **plenum**: a non-zero chamber ``volume`` [m^3] gives it the acoustic compliance
     ``C = V / (rho c^2)`` (populating the storage block ``M``), so a manifold with a real internal
@@ -986,12 +999,12 @@ def lossless_splitter(volume: float = 0.0, name: str = "splitter") -> ElementSpe
 def ideal_mixer(volume: float = 0.0, name: str = "mixer") -> ElementSpec:
     """A merge that mixes its feeds with the least entropy the second law allows.
 
-    The :func:`junction` at ``recovery = 1``, under the name of what that setting does: each
-    inflow gives up only its excess total pressure over the weakest feed, so the merged stream
-    leaves at that weakest feed's total pressure and nothing further is dissipated.  The element
-    adds no flow resistance of its own at this limit, so the network must pin every inflow (a
-    prescribed rate or a branch resistance); where the feeds are bare, use
-    :func:`junction` with a lower ``recovery``.
+    The :func:`junction` at ``recovery = 1``, named for what that setting does.
+    Each inflow gives up only its excess total pressure over the weakest feed, so the merged
+    stream leaves at that weakest feed's total pressure and nothing further is dissipated.
+    At this limit the element adds no flow resistance of its own, so the network must pin every
+    inflow, through a prescribed rate or a branch resistance.
+    Where the feeds carry neither, use :func:`junction` with a lower ``recovery``.
 
     Parameters
     ----------
@@ -1023,13 +1036,14 @@ def ideal_mixer(volume: float = 0.0, name: str = "mixer") -> ElementSpec:
 def forced_splitter(fractions: Sequence[float], name: str = "splitter") -> ElementSpec:
     """A flow divider: one inflow split into N outflows at prescribed mass fractions.
 
-    This is a :func:`junction` whose branch flows are *controlled* rather than set
-    by downstream resistance.  Exactly one edge is the inflow (port 0) and the rest
-    are outflows; ``fractions[k]`` pins outflow port ``k + 1`` to that fraction of
-    the port-0 inflow rate (``mdot_out = beta_k * mdot_in``).  With ``N`` outflows
-    you give ``N - 1`` fractions: the last (highest-port) outflow carries the
-    remainder ``1 - sum(fractions)`` and keeps total-pressure continuity with the
-    inflow (the one branch whose pressure does not float).
+    This is a :func:`junction` whose branch flows are *controlled* rather than set by downstream
+    resistance.
+    Exactly one edge is the inflow, at port 0, and the rest are outflows.
+    ``fractions[k]`` pins outflow port ``k + 1`` to that fraction of the port-0 inflow rate, as
+    ``mdot_out = beta_k * mdot_in``.
+    With ``N`` outflows you give ``N - 1`` fractions, and the last, highest-port, outflow carries
+    the remainder ``1 - sum(fractions)`` while keeping total-pressure continuity with the inflow,
+    which makes it the one branch whose pressure is not free.
 
     Reverse flow is not modelled -- the inflow direction is taken as fixed, so the
     constraint is linear in the flow state (hence complex-step-exact and inherited
@@ -1265,15 +1279,16 @@ def sudden_contraction(
 ) -> CompositeElementSpec:
     """Sudden contraction that resolves the vena-contracta state (composite).
 
-    A flow contracting into a smaller pipe necks to a **vena contracta** of area
-    ``cc * A2`` just past the contraction plane, where the static pressure is at its
-    minimum, then re-expands (with mixing loss) to fill the downstream pipe.  The
-    downstream area ``A2`` is read off the attached outflow edge at build time (areas
-    live on edges, never on elements).  This composite resolves the neck explicitly --
-    an :func:`isentropic_area_change` from the upstream area to the vena contracta, then
-    a :func:`sudden_area_change` (Borda-Carnot) re-expansion to the downstream area --
-    so the total-pressure loss and the **minimum static pressure** are exact at higher
-    Mach.
+    A flow contracting into a smaller pipe necks to a **vena contracta** of area ``cc * A2`` just
+    past the contraction plane, where the static pressure is at its minimum, and then re-expands,
+    with mixing loss, to fill the downstream pipe.
+    The downstream area ``A2`` is read off the attached outflow edge at build time, since areas
+    belong to edges and never to elements.
+    This composite resolves the neck explicitly, as an :func:`isentropic_area_change` from the
+    upstream area to the vena contracta, followed by a :func:`sudden_area_change` Borda-Carnot
+    re-expansion to the downstream area.
+    The total-pressure loss and the **minimum static pressure** are therefore exact at higher
+    Mach number.
 
     This is the compressible upgrade to :func:`sudden_area_change`'s ``cc``-loss, whose
     incompressible ``1/2 rho u^2`` head is accurate only to ``O(M^2)``.  Read the
@@ -1403,14 +1418,16 @@ def fanno_pipe(
 ) -> Union[ElementSpec, CompositeElementSpec]:
     """Distributed (Fanno) pipe: an ``n_segments`` chain of :func:`pipe` atoms.
 
-    A long or fast pipe is **Fanno flow** -- wall friction drives the subsonic flow toward
-    ``M = 1``, so density, velocity and Mach vary continuously along the length and a single
-    lumped ``K`` misses it.  This chains ``n_segments`` pipe atoms, each of length ``L/N``
-    and the same ``diameter``/``friction_factor``, joined by single internal edges (each
-    internal edge *is* the intermediate flow state -- no junctions).  As ``N`` grows the
-    chain with the default ``"momentum"`` closure converges to the classical Fanno solution
-    and can approach choke at the pipe exit.  The locally-uniform per-segment mean state also
-    propagates acoustics through the mean gradient far better than one lumped duct stamp.
+    A long or fast pipe is **Fanno flow**: wall friction drives the subsonic flow toward
+    ``M = 1``, so density, velocity and Mach number vary continuously along the length, and a
+    single lumped ``K`` does not capture that.
+    This chains ``n_segments`` pipe atoms, each of length ``L/N`` and the same ``diameter`` and
+    ``friction_factor``, joined by single internal edges, where each internal edge *is* the
+    intermediate flow state and no junctions are involved.
+    As ``N`` grows, the chain with the default ``"momentum"`` closure converges to the classical
+    Fanno solution, and can approach choke at the pipe exit.
+    The locally-uniform per-segment mean state also propagates acoustics through the mean
+    gradient far better than one lumped duct stamp.
 
     Parameters
     ----------

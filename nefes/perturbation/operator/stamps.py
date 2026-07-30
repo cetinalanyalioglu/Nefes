@@ -418,12 +418,12 @@ def build_source_stamps_from_est(prob, x_bar, est, u_floor=1e-8):
 def _mean_heat_release(prob, x_bar, n, pb, est, q_mean):
     """Mean heat release ``Q_bar`` [W] for the FTF de-normalization.
 
-    Explicit ``q_mean`` wins.  Otherwise auto-derive from the converged mean flame:
-    the perfect-gas heat-release flame carries its power as a parameter; any other
-    element uses the sensible total-enthalpy rise of its through-flow
-    (:func:`~nefes.chem.chemistry.node_heat_release`), which is exact for the
-    reacting equilibrium flame -- the formation-enthalpy drop from frozen reactants
-    to equilibrium products -- with no specific-heat approximation.
+    An explicit ``q_mean`` takes precedence.
+    Otherwise it is derived from the converged mean flame: the perfect-gas heat-release flame
+    carries its power as a parameter, whereas any other element uses the sensible
+    total-enthalpy rise of its through-flow (:func:`~nefes.chem.chemistry.node_heat_release`).
+    For the reacting equilibrium flame that rise is exact, being the formation-enthalpy drop
+    from frozen reactants to equilibrium products, with no specific-heat approximation.
     """
     if q_mean is not None:
         return float(q_mean)
@@ -591,18 +591,22 @@ def _terminal_scalar_seats(prob, t, bc, e, specify, freq, x_bar):
     """Driven composition waves seated at a genuine-inflow terminal: ``(row, cols, coeff, rhs)``.
 
     A transported composition scalar convects at the mean speed ``u`` like the entropy wave, so it
-    is to-specify exactly when the entropy wave is -- at a genuine inflow.  When the transported
-    scalars partition unity (feed-stream mixture fractions, ``sum_k xbar_k = 1``), driving a stream
-    ``f`` seats the physical **equivalence-ratio direction**: ``xi'_f`` rises and the other streams
-    present in the feed fall in proportion (``d_f = 1``, ``d_k = -xbar_k / (1 - xbar_f)`` for
-    ``k != f``), so ``sum_k xi'_k = 0`` -- the wave trades one stream for another at constant total
-    mass, and is silent (no ``mdot'`` / ``p'``).  For free passive scalars (which do not partition
-    unity) the seat is the lone scalar itself.  Each involved scalar is seated as a diagonal identity
-    on its own transport row; the seated wave still radiates sound downstream wherever the
-    linearization is inherited (the full Jacobian carries composition -> acoustic -- a flame, an
-    area change, an inherited compact nozzle).  Raises where the convected waves are outgoing, a
-    named scalar is not transported, or (for stream fractions) the driven stream is essentially the
-    feed's only stream (raising it alone would be the non-physical mass-loading mode).
+    is to be specified exactly where the entropy wave is, at a genuine inflow.
+    Where the transported scalars partition unity, as feed-stream mixture fractions with
+    ``sum_k xbar_k = 1``, driving a stream ``f`` seats the physical **equivalence-ratio
+    direction**.
+    ``xi'_f`` rises and the other streams present in the feed fall in proportion, with
+    ``d_f = 1`` and ``d_k = -xbar_k / (1 - xbar_f)`` for ``k != f``, so ``sum_k xi'_k = 0``.
+    The wave therefore trades one stream for another at constant total mass, and is silent,
+    carrying no ``mdot'`` and no ``p'``.
+    For free passive scalars, which do not partition unity, the seat is the lone scalar itself.
+    Each involved scalar is seated as a diagonal identity on its own transport row.
+    The seated wave still radiates sound downstream wherever the linearization is inherited,
+    since the full Jacobian carries composition into acoustics at a flame, an area change, or an
+    inherited compact nozzle.
+    Raises where the convected waves are outgoing, where a named scalar is not transported, and,
+    for stream fractions, where the driven stream is essentially the feed's only stream, since
+    raising it alone would be the non-physical mass-loading mode.
     """
     families = [f for f in bc.driven if f not in ("acoustic", "entropy")]
     if not families:
@@ -724,15 +728,16 @@ def stamp_isentropic(A, prob, est, skip_edges=()):
     with this constraint, so the operator keeps its size and the *same* solver / contour
     machinery applies unchanged.
 
-    ``skip_edges`` are left physical (not pinned): the energy rows downstream of heat
-    addition, both an active flame's source row and the steady energy jump of a passive
-    one (:func:`heat_addition_edges`).  A heat-adding interface shedding a temperature
-    spot is where the entropy fluctuation scales as ``u'/u_bar``, so its convective flux
-    survives the zero-Mach limit: pinning that row would silently replace the
-    zero-Mach velocity-continuity jump with a mass-flux-continuity jump and detune every
-    resonance the temperature discontinuity participates in.  Dropping convected
-    entropy in the ducts while keeping the heat-addition energy jump is the standard
-    "acoustic network with a compact flame" model -- the flame still adds heat, but the
+    ``skip_edges`` are left physical rather than pinned: the energy rows downstream of heat
+    addition, covering both an active flame's source row and the steady energy jump of a passive
+    one (:func:`heat_addition_edges`).
+    At a heat-adding element shedding a temperature spot, the entropy fluctuation scales as
+    ``u'/u_bar``, so its convective flux survives the zero-Mach limit.
+    Pinning that row would silently replace the zero-Mach velocity-continuity jump by a
+    mass-flux-continuity jump, and detune every resonance the temperature discontinuity takes
+    part in.
+    Dropping convected entropy in the ducts while keeping the heat-addition energy jump is the
+    standard acoustic network with a compact flame: the flame still adds heat, although the
     entropy spot it sheds is not convected.
 
     The constraint is ``omega``-independent (no phase), so applied after the duct and
@@ -760,18 +765,20 @@ def stamp_isentropic(A, prob, est, skip_edges=()):
 def heat_addition_edges(prob, est, rel_tol=1e-3):
     """Downstream edges of elements that add heat to the through-flow.
 
-    Scans every two-port element for a total-enthalpy jump between its inflow and outflow
-    edge at the mean state.  Every adiabatic element (area changes, orifices, valves,
-    lossy or not) conserves the total enthalpy exactly, so a jump marks steady heat
-    addition (or removal): the interface converts a mass-flow fluctuation into a
-    temperature spot whose density contribution scales as ``u'/u_bar``, and that spot's
-    convective flux survives the zero-Mach limit.  The edge's energy row must therefore
-    stay physical under the isentropic reduction (see :func:`stamp_isentropic`).  Active
-    flames are caught independently through their dynamic source; this catches the
-    passive ones, whose steady energy jump would otherwise be overwritten by the entropy
-    pin.  An equilibrium (reacting) flame conserves the total enthalpy and is not flagged
-    here; its temperature jump rides on the composition scalars, which the reduction
-    already keeps.
+    Scans every two-port element for a total-enthalpy jump between its inflow and outflow edge at
+    the mean state.
+    Every adiabatic element conserves the total enthalpy exactly, whether an area change, an
+    orifice or a valve, and whether lossy or not, so a jump marks steady heat addition or
+    removal.
+    Such an element converts a mass-flow fluctuation into a temperature spot whose density
+    contribution scales as ``u'/u_bar``, and that spot's convective flux survives the zero-Mach
+    limit.
+    The edge's energy row must therefore stay physical under the isentropic reduction (see
+    :func:`stamp_isentropic`).
+    Active flames are caught independently through their dynamic source, and this catches the
+    passive ones, whose steady energy jump the entropy pin would otherwise overwrite.
+    An equilibrium, reacting, flame conserves the total enthalpy and is not flagged here, since
+    its temperature jump rides on the composition scalars, which the reduction already keeps.
 
     Parameters
     ----------
@@ -878,13 +885,14 @@ def _cavity_storage(prob, est, n):
     lumped compliance ``C = V/(rho c^2)`` (the mass row ties ``mdot'`` to ``p'`` as
     ``mdot' = -i*omega*C*rho*p'``... i.e. volume velocity ``= i*omega*C*p'``).
 
-    The energy equation is *not* an independent store in the adiabatic compact limit:
-    the isentropic relation ``drho' = p'/c^2`` it provides is folded
-    straight into the mass storage here, which is why a single pressure-column entry
-    suffices and the result is the same in the full 3-wave and isentropic operators.
-    ``c`` is the local sound speed (the equilibrium/frozen one for a reacting cavity),
-    so the compliance carries the actual thermodynamics; a stagnant cavity exchanges no
-    convected entropy/composition (``u ~ 0``), so those characteristics are not stored.
+    In the adiabatic compact limit the energy equation is *not* an independent store.
+    The isentropic relation ``drho' = p'/c^2`` it supplies is taken straight into the mass
+    storage here, which is why a single pressure-column entry suffices, and why the result is the
+    same in the full three-wave and isentropic operators.
+    ``c`` is the local sound speed, the equilibrium or frozen one for a reacting cavity, so the
+    compliance carries the actual thermodynamics.
+    A stagnant cavity exchanges no convected entropy or composition, since ``u ~ 0``, so those
+    characteristics are not stored.
     """
     base = int(prob.row_ptr[n])
     e0 = int(prob.col_edge[base])

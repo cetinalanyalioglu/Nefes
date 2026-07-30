@@ -16,7 +16,7 @@ For every duct node the acoustic assembly requires:
   (see the boundary-reversal note below);
 * a positive ``length``;
 * a strictly **subsonic** mean state on both incident edges -- the acoustic layer
-  models subsonic propagation, so a sonic or supersonic edge is rejected.
+  models subsonic propagation, so `verify_acoustic` rejects a sonic or supersonic edge.
 
 Boundary flow reversal is supported, meaning the mean flow entering at a head terminal or
 leaving at a tail.

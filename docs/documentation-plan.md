@@ -136,7 +136,7 @@ equation → "where" symbol gloss → physical interpretation), scope/assumption
 diction. The worked exemplar is `scratch/demo-governing-equations-and-linearization.md`. The
 points below are the project-specific conventions that layer on top of the skill.
 
-- **Intuition is woven inline**, never boxed. Introduce it with "Intuitively, …" / "It can be
+- **Intuition runs inline**, never set apart in a box. Introduce it with "Intuitively, …" / "It can be
   interpreted as …" next to the mathematics it explains; a reader following the prose straight
   through gets the physical story, and the equations state it precisely. (The earlier
   `> **In plain terms:**` two-voices convention is dropped.)
@@ -184,7 +184,7 @@ points below are the project-specific conventions that layer on top of the skill
 - **Render target:** **Quarto** (KaTeX math) over the in-repo Markdown source, adopted
   provisionally — kept only if it stays low-maintenance to manage; the Markdown remains the
   authoritative source either way.
-- **Prose register:** owned by the `technical-author` skill; intuition woven inline, no
+- **Prose register:** owned by the `technical-author` skill; intuition inline, no
   plain-terms boxes (§4).
 - **Density symbol:** `\varrho`.
 - **Mean-state notation:** overbar for the mean/base state (`\overline{c}`, and `\overline{\mathbf{J}}`

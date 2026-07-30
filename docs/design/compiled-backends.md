@@ -360,7 +360,7 @@ Keeping them apart is what lets one checkout run any backend, so the three can b
 A browser session installs the package as a wheel, into an interpreter that cannot build anything and has no numba to build with.
 Two properties of the install have to hold for that to work, and both are the kind that fail silently.
 
-**numba must not be asked for.**
+**The caller must not ask for numba.**
 It has no WebAssembly build, so a resolver that sees it as a hard requirement fails before it ever looks at Nefes.
 It is therefore requested only off that platform:
 
@@ -409,7 +409,7 @@ Compiling one out of turn does not merely lose speed; it stops the call working 
 
 That fallback is the one failure in this design that would otherwise look like success.
 Under the ahead-of-time backend there is no run-time compiler to detect a module that was not built; it simply runs interpreted, and a solve that has become a hundred times slower still returns the right answer.
-So coverage is reported rather than assumed.
+The runtime therefore reports coverage rather than assuming it.
 
 `nefes.backend_report()` names the active backend and every kernel module running interpreted under it, and a session that selects the compiled backend with an incomplete build says so on import rather than waiting to be profiled:
 

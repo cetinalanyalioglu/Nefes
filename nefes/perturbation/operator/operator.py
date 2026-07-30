@@ -253,7 +253,7 @@ def _assemble_reference(omega, blocks: AcousticBlocks, with_boundaries=True, wit
     if blocks.isentropic:
         # pin the entropy wave to zero on every edge (rho' = p'/c^2); overrides the
         # entropy rows the duct/boundary stamps wrote.  omega-independent.  Active-flame
-        # downstream edges are skipped so their heat-release energy row stays physical.
+        # the stamp skips downstream edges so their heat-release energy row stays physical.
         stamp_isentropic(A, blocks.prob, _blocks_est(blocks), skip_edges=blocks.flame_edges)
     return A.tocsc()
 

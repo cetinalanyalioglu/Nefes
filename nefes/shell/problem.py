@@ -13,7 +13,7 @@ from typing import TYPE_CHECKING, Optional
 
 import numpy as np
 
-if TYPE_CHECKING:  # both import this module, so the arrows cannot run both ways at import time
+if TYPE_CHECKING:  # both import this module, so the import cannot run both ways
     from ..elements.composite import CompositeMap
     from ..thermo.configure import ThermoConfig
 

@@ -351,7 +351,7 @@ def _burnt_seed(conn: Connectivity, flame_nodes) -> np.ndarray:
     """Per-edge burnt-marker initial guess ``(0 fresh / 1 burnt)`` by a topology flood-fill.
 
     Seeds ``b = 1`` on every edge leaving an equilibrium flame (along the *declared* tail->head
-    arrows) and floods it downstream.  This is only the marker transport's **initial guess** --
+    orientations) and floods it downstream.  This is only the marker transport's **initial guess** --
     the signed-mass-flow transport self-corrects a backward-drawn flame at convergence -- so its
     job is purely to warm the start (a correct drawing converges in one shot).
     """
@@ -739,7 +739,7 @@ def build_problem_from_connectivity(
             )
 
     # burnt-marker initial guess by a topology flood-fill (b = 1 downstream of a flame along the
-    # declared arrows, b = 0 elsewhere); only warms the start, the transport self-corrects a
+    # declared orientations, b = 0 elsewhere); only warms the start, the transport self-corrects a
     # backward-drawn flame at convergence.  None when the network carries no marker.
     marker_seed = _burnt_seed(conn, flame_nodes) if marker_gated else None
 

@@ -108,12 +108,12 @@ def partition(u, c, side, n=3, u_floor=1e-8):
 
 
 # --------------------------------------------------------------------------
-# Basis (flavor) change of a transfer matrix
+# Basis (basis) change of a transfer matrix
 # --------------------------------------------------------------------------
 
 
 def tm_in_basis(T_char, Ba, Bb):
-    """Re-express a characteristic-basis TM in another flavor.
+    """Re-express a characteristic-basis TM in another basis.
 
     ``T_char`` maps ``w_a -> w_b``; with ``v = B w`` at each station the same map
     reads ``v_b = (Bb T_char Ba^-1) v_a``.
@@ -129,7 +129,7 @@ def tm_in_basis(T_char, Ba, Bb):
     Returns
     -------
     ndarray
-        The transfer matrix in the new flavor, matching the input's batch shape.
+        The transfer matrix in the new basis, matching the input's batch shape.
     """
     Tb, was2d = _as_batch(T_char)
     Bb = np.asarray(Bb, dtype=complex)

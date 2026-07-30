@@ -601,8 +601,8 @@ def fit_impulse_response(
 
     This is the recommended bridge from measured (or digitized) frequency-response data
     to the stability eigenproblem.  It assumes the underlying response to a brief
-    disturbance dies out within ``duration`` seconds -- true of flames (which forget a
-    velocity disturbance after a finite convective time) and of compact elements without
+    fluctuation dies out within ``duration`` seconds -- true of flames (which forget a
+    velocity fluctuation after a finite convective time) and of compact elements without
     an internal resonator.  Under that assumption the transfer function is a finite sum
     of pure delays, which evaluates at *any* complex frequency with no poles anywhere,
     so the returned :class:`FiniteImpulseResponse` drops straight into the eigensolver.

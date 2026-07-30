@@ -11,7 +11,7 @@ Each entry of an ``N x N`` perturbation matrix is complex, so the proper view is
 
 ``plot_complex_matrix`` is the workhorse; ``plot_transfer_matrix`` and
 ``plot_scattering_matrix`` are thin presets that label the axes from a
-perturbation-variable flavor.  Multiple datasets (e.g. model vs measurement) can
+perturbation-variable basis.  Multiple datasets (e.g. model vs measurement) can
 be overlaid by passing lists.
 """
 

@@ -2,7 +2,7 @@
 
 Every discretionary check the builder runs before compiling (and the post-solve report runs
 after a solve) is gated by a module-level boolean here, so any of them can be disabled
-process-wide by flipping the constant::
+process-wide by reversing the constant::
 
     import nefes.shell.checks as checks
     checks.CHECK_CONNECTED = False        # allow disconnected sub-networks everywhere
@@ -20,7 +20,7 @@ from collections import defaultdict
 from ..elements.ids import DISALLOWED_NEIGHBORS, ELEMENT_TYPE_NAMES
 from ..graph.connectivity import Connectivity
 
-# --- global check toggles (flip to disable a check process-wide) ---
+# --- global check toggles (reverse to disable a check process-wide) ---
 # Reject a model that splits into more than one disconnected sub-network.
 CHECK_CONNECTED = True
 # Reject an edge joining two element types flagged as incompatible neighbors.

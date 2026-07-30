@@ -192,7 +192,7 @@ def eigenvalue_sensitivities(
         in the parameter's own unit).  A zero-valued parameter is differentiated at the
         edge of its admissible range, so its derivative is one-sided by construction.
     steps : dict, optional
-        Per-address step overrides ``{address: step}`` (positive; the sign is flipped
+        Per-address step overrides ``{address: step}`` (positive; the sign is reversed
         automatically when the stepped value would leave the admissible range).
     scheme : {"forward", "central"}, optional
         Difference scheme for ``dA/dp`` (default ``"forward"``: one re-assembly per

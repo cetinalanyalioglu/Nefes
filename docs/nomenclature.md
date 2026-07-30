@@ -142,12 +142,12 @@ The terms most often reached for by mistake are:
 
 | use | not | because |
 |---|---|---|
-| orientation | arrow, reference direction, edge direction | the code names the per-element sign `orient` |
-| basis | flavor, variable flavour | the code names it `basis` (`FreqMatrix.basis`, `BASIS_LABELS`) |
-| reverse | flip, negate, swap the sign | one operation deserves one verb |
-| continuation | march, sweep-and-track | the predictor–corrector step is a continuation |
-| fluctuation | disturbance, wobble | the primed quantity $X'$ is a fluctuation throughout |
-| carries | owns, holds, lives on | an edge carries its state; a symbol carries its meaning |
+| orientation | *arrow*, *reference direction*, *edge direction* | the code names the per-element sign `orient` |
+| basis | *flavor*, *variable flavour* | the code names it `basis` (`FreqMatrix.basis`, `BASIS_LABELS`) |
+| reverse | *flip*, *negate*, *swap the sign* | one operation deserves one verb |
+| continuation | *march*, *sweep-and-track* | the predictor–corrector step is a continuation |
+| fluctuation | *disturbance*, *wobble* | the primed quantity $X'$ is a fluctuation throughout |
+| carries | *owns*, *holds*, *lives on* | an edge carries its state; a symbol carries its meaning |
 
 **Mean** and **base** are not interchangeable, and both are kept.
 *Mean* names the physical steady state, as in mean flow, mean density, and mean Mach number.

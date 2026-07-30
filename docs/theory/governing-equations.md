@@ -79,7 +79,7 @@ $$
 \mathbf{F}_i \;=\; \sigma_{P,e_i}\,\mathbf{f}_i\, A_i,
 $$
 
-where $\mathbf{f}_i$ is the flux evaluated at the representative state of port $i$, $A_i$ is the port area, $\sigma_{P,e_i} \in \{+1,-1\}$ is the orientation factor (see [network abstraction](abstraction.md#sec-abstraction-orientation)) that aligns each edge's arbitrary arrow with the outward normal of $P$, and $\dot{\boldsymbol{\Omega}}_P$ is the *net source* of $P$ — the integral of the volumetric source density $\dot{\boldsymbol{\omega}}$ over the element volume:
+where $\mathbf{f}_i$ is the flux evaluated at the representative state of port $i$, $A_i$ is the port area, $\sigma_{P,e_i} \in \{+1,-1\}$ is the orientation factor (see [network abstraction](abstraction.md#sec-abstraction-orientation)) that aligns each edge's arbitrary orientation with the outward normal of $P$, and $\dot{\boldsymbol{\Omega}}_P$ is the *net source* of $P$ — the integral of the volumetric source density $\dot{\boldsymbol{\omega}}$ over the element volume:
 
 $$
 \dot{\boldsymbol{\Omega}}_P \;=\; \int_{\mathcal{V}_P} \dot{\boldsymbol{\omega}}\,\mathrm{d}\mathcal{V}.

@@ -77,7 +77,7 @@ An inlet offers its prescribed $c_p T_t^{\text{spec}}$, while a pressure outlet 
 ## The edge transport equation {#sec-transport-edge-equation}
 
 With each element offering a donor value, each edge contributes one equation that delivers the donor of whichever element is upstream onto that edge.
-Writing $\operatorname{tail}(e)$ and $\operatorname{head}(e)$ for the elements at the tail and head of the arrow, the edge transport equation is given as:
+Writing $\operatorname{tail}(e)$ and $\operatorname{head}(e)$ for the elements at the tail and head of an edge, the edge transport equation is given as:
 
 $$
 h_{t,e} \;=\; \theta(\dot m_e)\, H_{\operatorname{tail}(e)} \;+\; \big(1 - \theta(\dot m_e)\big)\, H_{\operatorname{head}(e)},

@@ -14,7 +14,7 @@ Usage::
 
 Every Nefes plotting routine, and every figure built in the example notebooks, routes
 its labels through :func:`mathify` (for a bare LaTeX *fragment*) or :func:`tex` (for
-a complete, possibly ``$``-delimited label), so flipping the toggle restyles them all.
+a complete, possibly ``$``-delimited label), so reversing the toggle restyles them all.
 When LaTeX is on both are essentially no-ops; when off they run :func:`detex`, a
 best-effort LaTeX-to-Unicode converter that guarantees no ``$``, backslash or stray
 brace survives into the figure.
@@ -22,7 +22,7 @@ brace survives into the figure.
 
 import re
 
-# Default state: MathJax on; flip with use_latex(False) for environments where MathJax does not render.
+# Default state: MathJax on; reverse with use_latex(False) for environments where MathJax does not render.
 _USE_LATEX = True
 
 # LaTeX special characters to escape when arbitrary text is dropped into a ``\text{}``

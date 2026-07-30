@@ -420,7 +420,7 @@ def _resolve_edge_models(reacting, specs, parsed, edge_tokens):
         return [None] * n_edges
 
     flame_nodes = {i for i, sp in enumerate(specs) if sp.residual_id == FLAME_EQUILIBRIUM}
-    # Orientation guard: the hard-closure flood-fill labels burnt along the declared arrows, so a
+    # Orientation guard: the hard-closure flood-fill labels burnt along the declared orientations, so a
     # flame not drawn flow-aligned is mislabeled.  Warn per such flame (checked below).
     out_deg = defaultdict(int)
     in_deg = defaultdict(int)

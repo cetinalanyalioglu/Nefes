@@ -1,4 +1,4 @@
-"""Characteristic-variable maps and perturbation-variable *flavors* at a mean
+"""Characteristic-variable maps and perturbation-variable *bases* at a mean
 edge state.
 
 The 1-D Euler system carries **three** perturbation characteristics -- the same
@@ -17,8 +17,8 @@ perturbations of the network unknowns ``(d_mdot, d_p, d_h_t)``; ``dx_to_char`` i
 Jacobian into the zero-frequency perturbation jump conditions.
 
 A transfer/scattering matrix is the *same* information in different coordinates;
-the **flavors** are inter-convertible 3x3 rescalings of ``w``.  ``basis_matrix``
-returns the per-edge block ``B`` with ``v_basis = B @ w`` for each named flavor,
+the **bases** are inter-convertible 3x3 rescalings of ``w``.  ``basis_matrix``
+returns the per-edge block ``B`` with ``v_basis = B @ w`` for each named basis,
 and ``BASIS_LABELS`` gives its per-component symbols (for plot labelling):
 
 * ``"char"``        -- ``(f, g, h)``                 the Riemann/entropy amplitudes
@@ -127,7 +127,7 @@ def edge_caloric(prob, x_bar):
 
 
 # --------------------------------------------------------------------------
-# Perturbation-variable flavors: B with  v_basis = B @ w,  w = (f, g, h).
+# Perturbation-variable bases: B with  v_basis = B @ w,  w = (f, g, h).
 # --------------------------------------------------------------------------
 
 # Symbols of the three fixed characteristic amplitudes ``w = (f, g, h)`` -- the canonical
@@ -146,8 +146,8 @@ BASIS_LABELS = {
     "pu_rho": (r"p'/\rho c", r"u'", r"\rho'"),
 }
 
-# Friendly single-variable names -> (basis flavor, component) into ``BASIS_LABELS``, for
-# selecting one quantity across flavors (e.g. ``"p"``, ``"u"``, ``"rho"``).  Its display
+# Friendly single-variable names -> (basis, component) into ``BASIS_LABELS``, for
+# selecting one quantity across bases (e.g. ``"p"``, ``"u"``, ``"rho"``).  Its display
 # symbol is ``BASIS_LABELS[flavor][component]``.
 VARIABLE_SPEC = {
     "p": ("network", 1),
@@ -161,11 +161,11 @@ VARIABLE_SPEC = {
 
 
 def basis_matrix(basis, rho, c, u, area, cal=None):
-    """3x3 block ``B`` mapping characteristic amplitudes ``w=(f,g,h)`` to a flavor.
+    """3x3 block ``B`` mapping characteristic amplitudes ``w=(f,g,h)`` to a basis.
 
-    ``v_basis = B @ w``.  All flavors are non-singular rescalings of ``w`` at any
-    physical state, so any transfer matrix converts between flavors by a similarity built
-    from these blocks (see ``matrices.tm_in_basis``).  Only the ``network`` flavor needs the
+    ``v_basis = B @ w``.  All bases are non-singular rescalings of ``w`` at any
+    physical state, so any transfer matrix converts between bases by a similarity built
+    from these blocks (see ``matrices.tm_in_basis``).  Only the ``network`` basis needs the
     caloric coupling ``cal = (a, u, b)`` (see :func:`dq_to_dx`); the others ignore it.
     """
     if basis == "char":
@@ -189,7 +189,7 @@ def basis_block_from_state(basis, est_col, cal=None):
     """``basis_matrix`` from one column ``est[:, e]`` of the edge-state table.
 
     The caloric row defaults to the column's own caloric entries (:func:`caloric_row`), so a
-    ``caloric=True`` state column carries everything the ``network`` flavor needs.
+    ``caloric=True`` state column carries everything the ``network`` basis needs.
     """
     return basis_matrix(
         basis,

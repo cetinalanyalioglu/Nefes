@@ -8,7 +8,7 @@ The acoustic model is posed under three standing assumptions, stated once and re
 First, the perturbations are *linear*, small departures about the converged mean state, so the operator is the Jacobian of the residuals at that state and nothing higher order.
 Second, the fields are *time-harmonic*, with the convention $X'(t) = \Re\{\widehat{X}\,e^{\mathrm{i}\omega t}\}$.
 That sign choice decides the stability convention, because a mode then grows when $\Im(\omega) < 0$ (see [analyses](analyses.qmd#sec-analyses-sign-convention)).
-The disturbances on each edge are *plane waves*, the one-dimensional acoustics of a duct [@dokumaci_2021], so that the wave amplitudes of [characteristics](characteristics.md) are the natural per-edge coordinates.
+The fluctuations on each edge are *plane waves*, the one-dimensional acoustics of a duct [@dokumaci_2021], so that the wave amplitudes of [characteristics](characteristics.md) are the natural per-edge coordinates.
 This implicitly assumes that the frequencies of interest are below the cut-on frequency of the ducts in the network.
 Nefes offers tools to report the network wide cut-on frequencies to verify this.
 
@@ -150,7 +150,7 @@ It should be noted, however, that the reduction discards the entropy wave altoge
 ## Transfer and scattering matrices {#sec-perturb-transfer-scattering}
 
 Between any two stations the operator induces a two-port relation, and two equivalent forms of it are used.
-The *transfer matrix* $\mathbf{T}(f)$ relates the flow variables at the two stations along their arrows, $\mathbf{v}_{\text{down}} = \mathbf{T}\,\mathbf{v}_{\text{up}}$, while the *scattering matrix* $\boldsymbol{\mathcal{S}}(f)$ relates the incoming waves to the outgoing ones, $\mathbf{w}_{\text{out}} = \boldsymbol{\mathcal{S}}\,\mathbf{w}_{\text{in}}$; the two are inter-convertible closed-form rearrangements of the same information.
+The *transfer matrix* $\mathbf{T}(f)$ relates the flow variables at the two stations along their orientations, $\mathbf{v}_{\text{down}} = \mathbf{T}\,\mathbf{v}_{\text{up}}$, while the *scattering matrix* $\boldsymbol{\mathcal{S}}(f)$ relates the incoming waves to the outgoing ones, $\mathbf{w}_{\text{out}} = \boldsymbol{\mathcal{S}}\,\mathbf{w}_{\text{in}}$; the two are inter-convertible closed-form rearrangements of the same information.
 Both may be expressed in any of several *bases*: the characteristic amplitudes $(f, g, h)$, the velocity-normalized primitives, the network variables $(\widehat{\dot m}, \widehat{p}, \widehat{h}_t)$, or the Riemann normalization.
 Each is a non-singular rescaling of the wave amplitudes, so a matrix converts between bases by a similarity built from the per-edge basis blocks.
 
@@ -165,7 +165,7 @@ $$
 $$
 
 Under the isentropic reduction the entropy row and column are dropped and the two-port acts on $(\widehat{f}, \widehat{g})$ alone.
-The other flavors keep this same ordering after their rescaling, so the primitive flavor reads $(\,\widehat{p}/\varrho c,\ \widehat{u},\ \widehat{\varrho}\, c/\varrho\,)$ with the pressure component first and the velocity second.
+The other bases keep this same ordering after their rescaling, so the primitive basis reads $(\,\widehat{p}/\varrho c,\ \widehat{u},\ \widehat{\varrho}\, c/\varrho\,)$ with the pressure component first and the velocity second.
 
 The scattering matrix orders its waves by station and, within a station, by travel direction: the incoming waves are $a$'s downstream-running waves followed by $b$'s upstream-running waves, and the outgoing waves are $a$'s upstream-running waves followed by $b$'s downstream-running ones.
 For the reduced $(\widehat{f}, \widehat{g})$ acoustics this reads

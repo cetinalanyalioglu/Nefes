@@ -18,7 +18,7 @@ The test names are the routines in the codebase and can be run as written.
 | A sudden contraction loss follows $K_c = (1/C_c - 1)^2$ | vena-contracta model | `test_contraction_loss_matches_Kc`, `test_contraction_lossless_default_conserves_pt` |
 | A refined momentum-pipe chain converges to the subsonic Fanno profile, including near choke and reverse flow | exact Fanno length, pressure, and temperature relations | `test_momentum_fanno_converges_to_analytic_profile`, `test_momentum_fanno_near_choke_converges_to_analytic_profile`, `test_momentum_fanno_is_orientation_safe_in_reverse_flow` |
 | The two pipe closures approach the same hydraulic behavior at low Mach number | Greyvenstein–Laurie pipe network | `test_momentum_formulation_remains_close_in_the_low_mach_regime` |
-| Element residuals are invariant to an edge-arrow flip | direction-convention algebra | `test_edge_direction_invariance` |
+| Element residuals are invariant to reversing an edge | direction-convention algebra | `test_edge_direction_invariance` |
 | A long chain converges from exactly zero flow | continuation well-posedness | `test_long_serial_chain_cold_start` |
 | A pressure-driven quiescent network converges | artificial-resistance continuation | `test_quiescent_cold_start_converges` |
 | A symmetric branching network resolves its split | Levenberg–Marquardt damping | `test_many_parallel_branches_converge` |
@@ -47,7 +47,7 @@ The test names are the routines in the codebase and can be run as written.
 | A cavity stamps the finite-volume compliance | $C = V/\overline{\varrho}\,\overline{c}^{\,2}$ | `test_cavity_storage_is_the_compliance` |
 | A choked-nozzle outlet reflects with the Marble–Candel coefficient | compact-nozzle reflection + entropy coupling | `test_choked_nozzle_outlet_marble_candel` |
 | The characteristic maps are exact and invertible | linearized state definitions | `test_characteristic_maps_are_inverse`, `test_characteristic_amplitude_relations` |
-| Transfer and scattering matrices round-trip, and across flavors | closed-form conversions | `test_transfer_scattering_round_trip`, `test_flavor_round_trip` |
+| Transfer and scattering matrices round-trip, and across bases | closed-form conversions | `test_transfer_scattering_round_trip`, `test_flavor_round_trip` |
 | An $n$–$\tau$ flame drives a self-excited instability | analytic dispersion root | `test_n_tau_flame_drives_self_excited_instability` |
 | The modal frequency and growth rate of a published combustor are reproduced | OSCILOS [@li_oscilos_2017] on the EM2C combustor [@palies_2011] | `test_dominant_mode_matches_oscilos`, `test_mean_flow_matches_the_reported_operating_point` |
 | A shed entropy wave is inert at a pressure-release outlet | no entropy-to-acoustic conversion without acceleration | `test_the_entropy_wave_is_a_spectator_at_an_open_end` |

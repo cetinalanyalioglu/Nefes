@@ -1,6 +1,6 @@
 # Characteristic variables
 
-A disturbance in a flowing gas travels in three distinct ways: as a pressure (sound) wave running downstream, as a pressure wave running upstream, and as a temperature or composition pattern simply convected along with the gas.
+A fluctuation in a flowing gas travels in three distinct ways: as a pressure (sound) wave running downstream, as a pressure wave running upstream, and as a temperature or composition pattern simply convected along with the gas.
 The *characteristic variables* $f$, $g$, and $h$ are the amplitudes that book-keep these three carriers, and they are the natural language of duct acoustics and thermoacoustics.
 Below, the exact invertible map between the wave amplitudes and the network's own unknowns is derived.
 The document then asks whether solving the *mean flow* in wave variables, rather than in the network variables of [state-and-recovery](state-and-recovery.qmd#sec-state-variable-set), improves convergence.

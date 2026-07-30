@@ -6,7 +6,7 @@ a 2-port transfer matrix ``T(f)``, a scattering matrix ``S(f)``, a multiport res
 ``(n_f, N, N)``) with the operations that recur: evaluate / re-interpolate on a new grid,
 **analytically continue** it off the real axis (per-entry, via an impulse-response fit or a
 rational fit -- see :meth:`FreqMatrix.continue_`; do this in *scattering* form, whose entries
-are finite-memory responses), convert between variable **flavors**
+are finite-memory responses), convert between variable **bases**
 (``characteristics.basis_matrix``) and between the transfer and scattering forms, and plot.
 
 These are the objects a user constructs to feed a
@@ -21,18 +21,18 @@ that evaluates at a *complex* frequency (what the contour eigensolver needs).
 
 Conventions
 -----------
-* A **transfer matrix** relates the two stations' variables along their own arrow,
-  ``v_down = T @ v_up`` (``matrices``), in the flavor named by :attr:`FreqMatrix.basis`
+* A **transfer matrix** relates the two stations' variables along their own orientation,
+  ``v_down = T @ v_up`` (``matrices``), in the basis named by :attr:`FreqMatrix.basis`
   (``characteristics.BASIS_LABELS``; the default is ``"char"``, defined below).
 * A **scattering matrix** maps the *incoming* waves to the *outgoing* ones, ordered by
   ``matrices.scattering_labels``; its basis must be diagonal in the waves (``"char"`` or
   ``"riemann"``).
-* Flavor and transfer<->scattering conversions need the mean state at each face; supply
+* Basis and transfer<->scattering conversions need the mean state at each face; supply
   them as :class:`PortState` in ``ports`` (identification attaches them automatically).
 
 Wave bases
 ----------
-Two flavors are diagonal in the characteristic waves -- each component *is* one wave -- which
+Two bases are diagonal in the characteristic waves -- each component *is* one wave -- which
 is exactly what a scattering matrix (an incoming-wave -> outgoing-wave map) needs:
 
 * ``"char"`` -- the characteristic amplitudes ``w = (f, g, h)``: ``f`` the downstream acoustic
@@ -41,7 +41,7 @@ is exactly what a scattering matrix (an incoming-wave -> outgoing-wave map) need
 * ``"riemann"`` -- the De Domenico normalization ``(P+, P-, sigma) = (f/c, g/c, -h/rho)``, a
   per-wave rescaling of ``"char"`` (so it shares the same wave-diagonal structure).
 
-The remaining flavors (``"primitive"``, ``"network"``, ``"pu_entropy"``, ``"pu_rho"``) mix the
+The remaining bases (``"primitive"``, ``"network"``, ``"pu_entropy"``, ``"pu_rho"``) mix the
 waves and so are valid for a *transfer* matrix only; see ``characteristics.BASIS_LABELS`` for
 the full catalogue.
 """
@@ -59,19 +59,19 @@ from .operator.characteristics import BASIS_LABELS, basis_matrix
 
 @dataclass(frozen=True)
 class PortState:
-    """Mean flow at one face of a 2-port, enough to change flavor / form.
+    """Mean flow at one face of a 2-port, enough to change basis / form.
 
     Parameters
     ----------
     rho, c, u, p : float
         Mean density [kg/m^3], sound speed [m/s], axial velocity [m/s] (signed along the
-        edge arrow) and static pressure [Pa].
+        edge orientation) and static pressure [Pa].
     area : float, optional
-        Edge area [m^2] (default 1.0; only the ``network`` flavor uses it).
+        Edge area [m^2] (default 1.0; only the ``network`` basis uses it).
     cal : tuple, optional
         The edge's caloric coupling row ``(a, u, b)`` (:func:`characteristics.caloric_row`),
-        needed only for the ``network`` flavor -- it carries the gas-model-specific
-        ``(dh/drho)_p`` and ``(dh/dp)_rho``.  ``None`` (the default) leaves the network flavor
+        needed only for the ``network`` basis -- it carries the gas-model-specific
+        ``(dh/drho)_p`` and ``(dh/dp)_rho``.  ``None`` (the default) leaves the network basis
         unavailable from this port.
     """
 
@@ -264,13 +264,13 @@ class FreqMatrix:
 
         return float(max(entry_error(self._fits[i, j]) for i in range(self.n) for j in range(self.n)))
 
-    # -- flavor change ----------------------------------------------------
+    # -- basis change ----------------------------------------------------
     def to_basis(self, basis):
-        """Re-express (a *transfer* matrix) in another variable flavor (``BASIS_LABELS``)."""
+        """Re-express (a *transfer* matrix) in another variable basis (``BASIS_LABELS``)."""
         raise NotImplementedError
 
     def _labels(self):
-        """Per-component symbols for plotting (from the flavor)."""
+        """Per-component symbols for plotting (from the basis)."""
         return BASIS_LABELS.get(self.basis)
 
     def __repr__(self):
@@ -304,12 +304,12 @@ class TransferMatrix(FreqMatrix):
     data : array_like
         Complex ``(n_f, N, N)`` samples (or a single ``(N, N)`` constant matrix, broadcast).
     basis : str, optional
-        Variable flavor of ``v`` (default ``"char"``, the amplitudes ``(f, g, h)``); any of
+        Variable basis of ``v`` (default ``"char"``, the amplitudes ``(f, g, h)``); any of
         ``characteristics.BASIS_LABELS``.
     ports : (PortState, PortState), optional
-        Mean state at the upstream and downstream face; required for flavor and
+        Mean state at the upstream and downstream face; required for basis and
         transfer<->scattering conversions.  Each port carries its own caloric row (``cal``),
-        so the ``network`` flavor is reacting-correct with no gas-model constant.
+        so the ``network`` basis is reacting-correct with no gas-model constant.
 
     Notes
     -----
@@ -325,7 +325,7 @@ class TransferMatrix(FreqMatrix):
     kind = "transfer"
 
     def to_basis(self, basis):
-        """A copy re-expressed in flavor ``basis`` (needs :attr:`ports`)."""
+        """A copy re-expressed in basis ``basis`` (needs :attr:`ports`)."""
         if basis == self.basis:
             return self
         if basis not in BASIS_LABELS:
@@ -427,7 +427,7 @@ class ScatteringMatrix(FreqMatrix):
 
 
 # --------------------------------------------------------------------------
-# 2x2 acoustic flavor helpers (only (f,g) <-> (p'/(rho c), u') are meaningful for N=2)
+# 2x2 acoustic basis helpers (only (f,g) <-> (p'/(rho c), u') are meaningful for N=2)
 # --------------------------------------------------------------------------
 
 

@@ -461,14 +461,14 @@ class TMStamp:
     The element's acoustic rows are **overwritten** (like a duct's phase relations) with
     ``w_down = TM(omega) . w_up`` -- the user 2-port response replacing the linearized
     area-change jump.  ``w = (f, g, h)`` are the characteristic amplitudes read along each
-    edge's own arrow: port ``e_up`` (the first incident edge) is the input, ``e_down`` the
+    edge's own orientation: port ``e_up`` (the first incident edge) is the input, ``e_down`` the
     output.  Row ``i`` of the relation lands on ``rows[i]``; the ``h`` (entropy) relation of
     a 3x3 matrix sits on the flow-downstream edge's transport row, exactly like the duct.
     """
 
     rows: tuple  # residual rows overwritten: (node row 0, node row 1[, downstream transport])
-    e_up: int  # arrow port 0 -- the transfer-matrix input edge
-    e_down: int  # arrow port 1 -- the transfer-matrix output edge
+    e_up: int  # orientation port 0 -- the transfer-matrix input edge
+    e_down: int  # orientation port 1 -- the transfer-matrix output edge
     up_cols: tuple  # the 3 acoustic columns of e_up
     down_cols: tuple  # the 3 acoustic columns of e_down
     L_up: np.ndarray  # 3x3 dx_to_char at e_up (w_up = L_up . dx_up)
@@ -486,7 +486,7 @@ def build_tm_stamps(prob, x_bar, u_floor=1e-8):
     Reads ``prob.node_transfer_matrix`` (the
     :class:`~nefes.perturbation.matrix.TransferMatrix` descriptors) and resolves, at the
     frozen mean state, each element's overwritten rows, the two faces' characteristic maps
-    ``L_e`` and the arrow port ordering.  Returns the list of :class:`TMStamp`.
+    ``L_e`` and the orientation port ordering.  Returns the list of :class:`TMStamp`.
     """
     tms = getattr(prob, "node_transfer_matrix", ()) or ()
     if not any(t is not None for t in tms):

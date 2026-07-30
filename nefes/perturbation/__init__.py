@@ -117,7 +117,7 @@ PerturbationBlocks = AcousticBlocks
 verify_perturbation = verify_acoustic
 
 __all__ = [
-    # characteristic maps + flavors
+    # characteristic maps + bases
     "char_to_dx",
     "char_to_dq",
     "dx_to_char",

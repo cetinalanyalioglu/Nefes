@@ -686,7 +686,7 @@ A plain table (`tabulated`) is real-axis only and cannot go to the eigensolver.
 Two routes; choose by the physics of the response:
 
 **Impulse-response route (recommended default) — for finite-memory responses.**
-A flame forgets a velocity disturbance after a convective time; compact elements have no internal resonator.
+A flame forgets a velocity fluctuation after a convective time; compact elements have no internal resonator.
 The fit is a finite sum of pure delays, so it has **no poles anywhere** and cannot put anything artificial in a stability window.
 
 Both continuation routes live under `nefes.perturbation`:

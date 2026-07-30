@@ -73,7 +73,7 @@ from ..operator.stamps import storage_stamps_from_est
 from ..operator.terminals import find_terminals
 from .contour import Contour, beyn, ellipse_contour, lu_logdet_phase, winding_count
 
-if TYPE_CHECKING:  # imported inside the methods that need them, so the arrow runs one way
+if TYPE_CHECKING:  # imported inside the methods that need them, so the import runs one way
     import plotly.graph_objects as go
 
     from ..fields.modeshape import PathField
@@ -1128,7 +1128,7 @@ class EigenmodeResult:
             return None
         f_lo = (c.center.real - c.rx) / (2.0 * np.pi)
         f_hi = (c.center.real + c.rx) / (2.0 * np.pi)
-        # growth = -Im(omega), so the imaginary extent [center.imag +/- ry] maps to growth flipped
+        # growth = -Im(omega), so the imaginary extent [center.imag +/- ry] maps to growth reversed
         g_lo = -c.center.imag - c.ry
         g_hi = -c.center.imag + c.ry
         return f_lo, f_hi, g_lo, g_hi
@@ -1258,7 +1258,7 @@ class EigenmodeResult:
         i : int
             Mode index.
         basis : str, optional
-            Variable flavor (``characteristics.BASIS_LABELS``; e.g. ``"char"`` for
+            Variable basis (``characteristics.BASIS_LABELS``; e.g. ``"char"`` for
             ``(f, g, h)``, ``"primitive"`` for ``(rho', u', p')``).  Default ``"char"``.
 
         Returns
@@ -1364,7 +1364,7 @@ class EigenmodeResult:
         i : int
             Mode index.
         basis : str, optional
-            Variable flavor (default ``"char"``).
+            Variable basis (default ``"char"``).
         **kwargs
             Forwarded to :func:`nefes.plotting.plot_mode_shape`.
 
@@ -1512,7 +1512,7 @@ class EigenmodeResult:
             Plotted quantity, or several to overlay (see :meth:`field_along_network`);
             default ``"p"``.  Ignored when ``basis`` is given.
         basis : str, optional
-            A flavor from :data:`nefes.perturbation.operator.characteristics.BASIS_LABELS` (``"char"``,
+            A basis from :data:`nefes.perturbation.operator.characteristics.BASIS_LABELS` (``"char"``,
             ``"primitive"``, ``"network"``, ``"riemann"``, ``"pu_entropy"``, ``"pu_rho"``);
             overlays its three components and overrides ``variable``.
         root : int, optional

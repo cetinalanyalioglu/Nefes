@@ -208,7 +208,7 @@ class ForcedResponse:
         return w
 
     def field(self, edge, basis="network"):
-        """Perturbation at ``edge`` in a variable flavor; shape ``(n_omega, n_char)``.
+        """Perturbation at ``edge`` in a variable basis; shape ``(n_omega, n_char)``.
 
         ``basis`` is any of ``characteristics.BASIS_LABELS`` (default ``"network"`` -- the
         solver's own ``(mdot', p', h_t')``) and re-expresses the acoustic+entropy block; the

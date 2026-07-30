@@ -22,7 +22,7 @@ We take $n_s = 3$ in the exposition and restore the transported scalars at the e
 ## The information-flow count and its flaw {#sec-eqstruct-information-flow}
 
 The physically natural way to assign equations follows the direction in which information travels in the gas.
-Small disturbances in a subsonic stream travel along three families of characteristics (see [characteristics](characteristics.md#sec-char-euler-decomposition)): pressure waves running downstream at speed $u + c$, pressure waves running upstream at $c - u$, and entropy and composition patterns simply convected with the flow at speed $u$.
+Small fluctuations in a subsonic stream travel along three families of characteristics (see [characteristics](characteristics.md#sec-char-euler-decomposition)): pressure waves running downstream at speed $u + c$, pressure waves running upstream at $c - u$, and entropy and composition patterns simply convected with the flow at speed $u$.
 Boundary-condition theory then requires an element to supply exactly as many conditions as there are wave families *leaving it* through its ports, which is given as:
 
 $$

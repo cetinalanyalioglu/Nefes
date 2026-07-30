@@ -18,7 +18,7 @@ Concretely, the variable set is chosen so that the mean-flow problem has the fol
 2. **Unconditional recovery.** That state is found by an iteration that converges from a fixed, always-admissible starting point.
 3. **Well-behaved balances.** The mass balances are exactly linear and the energy balances nearly so, the best-conditioned equations available.
 4. **Smoothness through reversal and rest.** Flow reversal is a change of sign and zero flow is an ordinary point, so the residuals stay smooth and complex-analytic (see [well-posedness](well-posedness.md#sec-wellposed-zero-flow)).
-5. **Direction independence.** Quantities that must not depend on an edge's arbitrary arrow — the stagnation state in particular — do not.
+5. **Direction independence.** Quantities that must not depend on an edge's arbitrary orientation — the stagnation state in particular — do not.
 
 ## Standing assumptions {#sec-state-assumptions}
 

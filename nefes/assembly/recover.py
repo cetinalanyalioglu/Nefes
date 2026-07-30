@@ -118,7 +118,7 @@ def recover_edge(model_id, tf, ti, mdot, p, ht, area, Z_el, marker, out, nj_io):
     # Mixture molar mass and specific heat, derived from the recovered state (cheap,
     # complex-step-safe).  gamma = c^2 rho / p is the local isentropic exponent (the
     # equilibrium one on an EQ_KERNEL edge, the frozen one on an EQ_FROZEN edge, since
-    # ``c`` carries that flavor); cp = c^2 / (T (gamma - 1)) = gamma R / (gamma - 1) is the
+    # ``c`` carries that basis); cp = c^2 / (T (gamma - 1)) = gamma R / (gamma - 1) is the
     # specific heat consistent with it (exact for a perfect gas).  W = rho R_u T / p.
     gamma = c * c * rho / p
     out[ES_W] = rho * RU * T / p

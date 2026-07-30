@@ -32,7 +32,7 @@ from ..elements.parameters import (
 )
 from ..elements.parametric import is_parametric
 
-if TYPE_CHECKING:  # this module is reached from the network, so the arrow runs one way
+if TYPE_CHECKING:  # this module is reached from the network, so the import runs one way
     from .network import Network
 
 # Network-level reference parameters (dimension-preserving value knobs; the gas model is

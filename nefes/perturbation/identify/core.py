@@ -254,8 +254,8 @@ def identify_transfer_matrix(
     cond = np.empty(freqs.size)
     for i, lu in enumerate(ctx.lus):
         Xrec[i], cond[i] = _deembed_tm(lu, F, P, Q, Ea, Eb, M[i])
-    # attach the element's own face states so the result converts flavor / form freely; the
-    # recovered matrix relates the element edges (arrow port 0 = e_up -> port 1 = e_down).
+    # attach the element's own face states so the result converts basis / form freely; the
+    # recovered matrix relates the element edges (orientation port 0 = e_up -> port 1 = e_down).
     ports = (_port_state(ctx.est, st.e_up), _port_state(ctx.est, st.e_down))
     tm = TransferMatrix(freqs, Xrec, basis="char", ports=ports)
     if continue_:
@@ -267,7 +267,7 @@ def _port_state(est, edge):
     """A :class:`~nefes.perturbation.matrix.PortState` from the mean edge-state table.
 
     Carries the edge's caloric row (from the ``caloric=True`` state columns) so the recovered
-    matrix converts to the ``network`` flavor reacting-correctly.
+    matrix converts to the ``network`` basis reacting-correctly.
     """
     from ...assembly.recover import ES_AREA, ES_C, ES_P, ES_RHO, ES_U
     from ..matrix import PortState

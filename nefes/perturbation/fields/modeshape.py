@@ -40,18 +40,18 @@ def resolve_specs(variable=None, basis=None):
 
     Two ways to ask for one or more quantities to reconstruct:
 
-    * ``basis`` -- a flavor from :data:`nefes.perturbation.operator.characteristics.BASIS_LABELS`
-      (``"char"``, ``"primitive"``, ``"network"``, ...).  Expands to that flavor's three
+    * ``basis`` -- a basis from :data:`nefes.perturbation.operator.characteristics.BASIS_LABELS`
+      (``"char"``, ``"primitive"``, ``"network"``, ...).  Expands to that basis's three
       components, labelled by ``BASIS_LABELS``.
     * ``variable`` -- a single :data:`VARIABLE_SPEC` name or a sequence of them, resolved
-      one-to-one (a friendly mix across flavors, e.g. ``["p", "u"]``).
+      one-to-one (a friendly mix across bases, e.g. ``["p", "u"]``).
 
     Parameters
     ----------
     variable : str or sequence of str, optional
         Variable name(s) from :data:`VARIABLE_SPEC`.  Ignored when ``basis`` is given.
     basis : str, optional
-        A flavor name; overrides ``variable`` and expands to its three components.
+        A basis name; overrides ``variable`` and expands to its three components.
 
     Returns
     -------
@@ -208,11 +208,11 @@ def _duct_chars(chars_tail, chars_head, c, u, omega, length, n_x):
 
 
 def _project(chars, est_col, basis, component):
-    """Project characteristic amplitudes onto one component of a variable flavor.
+    """Project characteristic amplitudes onto one component of a variable basis.
 
     ``chars`` is ``(n, 3)`` (or ``(3,)``); returns the chosen ``component`` of
-    ``B @ (f, g, h)`` with ``B`` the flavor block at the mean state ``est_col`` (whose
-    caloric columns supply the ``network`` flavor's coupling).
+    ``B @ (f, g, h)`` with ``B`` the basis block at the mean state ``est_col`` (whose
+    caloric columns supply the ``network`` basis's coupling).
     """
     B = basis_block_from_state(basis, est_col)
     w = np.atleast_2d(chars)
@@ -315,7 +315,7 @@ def reconstruct_field(
         ``spec`` is given.
     spec : tuple, optional
         A ``(basis_flavor, component)`` pair (e.g. from :func:`resolve_specs`) selecting
-        any flavor component directly; overrides ``variable``.
+        any basis component directly; overrides ``variable``.
     root : int, optional
         Developed-length origin element (default: a mean-flow inlet, else the
         lowest-id terminal).
@@ -403,7 +403,7 @@ def walk_paths(geometry, duct_fn, point_fn, *, root=None, n_x=160):
                 L = seg.length
                 if entry == seg.e_head:
                     #  traversed against the duct's flow axis: enter at the head end,
-                    #  so developed length runs head -> tail; flip to stay ascending.
+                    #  so developed length runs head -> tail; reverse to stay ascending.
                     seg_x = (x_cursor + (L - s))[::-1]
                     psi = np.asarray(psi)[::-1]
                 else:

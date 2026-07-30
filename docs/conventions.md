@@ -16,7 +16,7 @@ that is, the $e^{+\mathrm{i}\omega t}$ sign, not $e^{-\mathrm{i}\omega t}$.
 Everything else depends on that choice, because it fixes the sign that reads growth from a complex mode frequency $\omega = \omega_r + \mathrm{i}\omega_i$.
 Under $e^{+\mathrm{i}\omega t}$ the amplitude carries a factor $e^{-\omega_i t}$, so a mode *grows* when $\Im(\omega) < 0$.
 The modal growth rate is therefore $\sigma = -\omega_i = -\Im(\omega)$, and a mode is unstable when $\sigma > 0$ (see [analyses](theory/analyses.qmd#sec-analyses-sign-convention)).
-The opposite convention $e^{-\mathrm{i}\omega t}$, common in parts of the acoustics literature, flips the sign of every imaginary part; a result stated under it is converted to ours by complex-conjugating each amplitude and reflection coefficient.
+The opposite convention $e^{-\mathrm{i}\omega t}$, common in parts of the acoustics literature, reverses the sign of every imaginary part; a result stated under it is converted to ours by complex-conjugating each amplitude and reflection coefficient.
 
 ## Frequency over angular frequency
 
@@ -44,9 +44,9 @@ Numeric subscripts denote **port indices** ($p_0$, $p_{t,1}$), never the mean st
 
 ## Edge orientation and signs
 
-Every edge carries an arbitrary reference arrow, fixed when the network is built.
-The arrow defines the positive sense of all signed edge quantities and makes no claim about the flow direction, which the solver discovers: a negative mass flow $\dot m_e$ is simply flow running against the arrow.
-An element reads its edges through an orientation factor $\sigma_{P,e}$, $+1$ when the element is the arrow's tail and $-1$ when it is the head.
+Every edge carries an arbitrary reference orientation, fixed when the network is built.
+The orientation defines the positive sense of all signed edge quantities and makes no claim about the flow direction, which the solver discovers: a negative mass flow $\dot m_e$ is simply flow running against the orientation.
+An element reads its edges through an orientation factor $\sigma_{P,e}$, $+1$ when the element is the tail and $-1$ when it is the head.
 
 ## Characteristic wave amplitudes
 
@@ -65,7 +65,7 @@ This order — $f$ first, $g$ second, $h$ third — is the order every wave vect
 
 ## Transfer-matrix convention
 
-A transfer matrix relates the flow variables at an upstream station $a$ to those at a downstream station $b$ along their arrows, $\widehat{\mathbf{v}}_b = \mathbf{T}(f)\,\widehat{\mathbf{v}}_a$.
+A transfer matrix relates the flow variables at an upstream station $a$ to those at a downstream station $b$ along their orientations, $\widehat{\mathbf{v}}_b = \mathbf{T}(f)\,\widehat{\mathbf{v}}_a$.
 Its default variables are the characteristic amplitudes in their canonical order,
 
 $$
@@ -75,7 +75,7 @@ $$
 $$
 
 and under the isentropic reduction the entropy row and column are dropped, leaving a two-port on $(\widehat{f}, \widehat{g})$ alone.
-The other flavors keep this same ordering after their rescaling, so the primitive flavor reads $(\,\widehat{p}/\varrho c,\ \widehat{u},\ \widehat{\varrho}\,c/\varrho\,)$ with the pressure component first and the velocity second.
+The other bases keep this same ordering after their rescaling, so the primitive basis reads $(\,\widehat{p}/\varrho c,\ \widehat{u},\ \widehat{\varrho}\,c/\varrho\,)$ with the pressure component first and the velocity second.
 A transfer matrix is a frequency-domain constraint between the two stations and is not a causal input–output law (see [perturbation network](theory/perturbation-network.md#sec-perturb-transfer-scattering)).
 
 ## Scattering-matrix convention
@@ -104,4 +104,4 @@ The letters $R$ and $Z$ are reused for the specific gas constant and a mixture f
 
 The present model is subsonic, flowing or quiescent, up to a sonic throat.
 Choking to $M = 1$ at a narrowest section is in scope and emerges from the element rows; what is deferred is supersonic flow inside the domain and the shock structures that accompany it (see [limitations](theory/limitations.md#sec-limits-mean-flow)).
-The acoustics are linear and time-harmonic, and the disturbance on each edge is a plane wave, which assumes the frequencies of interest lie below the cut-on frequency of the ducts in the network.
+The acoustics are linear and time-harmonic, and the fluctuation on each edge is a plane wave, which assumes the frequencies of interest lie below the cut-on frequency of the ducts in the network.

@@ -11,7 +11,7 @@ magnitude/phase) is not analytic, so it cannot.
 
 Two routes close that gap, and the choice follows from the physics of the response:
 
-* If the response to a brief disturbance **dies out after a finite time** -- true of
+* If the response to a brief fluctuation **dies out after a finite time** -- true of
   flames and of compact elements without an internal resonator -- fit it with
   :func:`~nefes.elements.dynamic_source.fit_impulse_response`.  The result is a finite
   sum of pure delays, which evaluates at any complex frequency with **no poles

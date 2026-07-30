@@ -785,7 +785,7 @@ class PerturbationResponse:
         w[:, na:, :] = np.moveaxis(Xe[:, :, na:], 1, 2)  # convected scalar waves (identity)
         return w
 
-    _DIAGONAL_BASES = ("char", "riemann")  # flavors that do not mix characteristics
+    _DIAGONAL_BASES = ("char", "riemann")  # bases that do not mix characteristics
 
     @staticmethod
     def _seriality_residual(T: np.ndarray, Wa: np.ndarray, Wb: np.ndarray) -> float:
@@ -876,14 +876,14 @@ class PerturbationResponse:
         """Transfer matrix ``T_ba`` mapping the driven waves at ``a`` to those at ``b``.
 
         The dimension is ``self.n`` (2 for the default acoustic excitation, 3 with
-        entropy).  Read along each edge's own arrow; ``basis`` selects the variable
-        flavor (``characteristics.BASIS_LABELS``).  Shape ``(n_omega, n, n)``.
+        entropy).  Read along each edge's own orientation; ``basis`` selects the variable
+        basis (``characteristics.BASIS_LABELS``).  Shape ``(n_omega, n, n)``.
 
         Always returns a matrix.  If ``a`` and ``b`` lie on opposite sides of an internal
         branch point no transfer matrix exists, so the returned ``T`` is only the
         least-squares best fit and a :class:`TransferMatrixWarning` is emitted -- inspect
         :meth:`transfer_residual` and prefer :meth:`multiport_scattering_matrix`.  A second
-        warning flavor fires when the response is too under-determined to tell either way.
+        warning basis fires when the response is too under-determined to tell either way.
         In both cases a :class:`TransferMatrixWarning` is emitted.
         """
         ci = list(self.cidx)
@@ -908,8 +908,8 @@ class PerturbationResponse:
         Dimension is ``self.n`` (2 acoustic-only, 3 with entropy).  Incoming waves
         (``a``'s downstream-running + ``b``'s upstream-running) map to the outgoing
         ones; ordering follows ``matrices.scattering_labels``.  ``basis`` may only be
-        a flavor diagonal in the characteristics (``char`` or ``riemann``); mixed
-        flavors are undefined for a scattering matrix.
+        a basis diagonal in the characteristics (``char`` or ``riemann``); mixed
+        bases are undefined for a scattering matrix.
 
         It delegates to :meth:`transfer_matrix`, so the same :class:`TransferMatrixWarning`
         fires when ``a`` and ``b`` straddle an internal branch point or the response is
@@ -1148,7 +1148,7 @@ class PerturbationResponse:
         freqs : array_like, optional
             x-axis values (default: ``self.freqs``, in Hz).
         basis : str, optional
-            Variable flavor (``characteristics.BASIS_LABELS``; e.g. ``"char"``,
+            Variable basis (``characteristics.BASIS_LABELS``; e.g. ``"char"``,
             ``"primitive"``, ``"network"``).  Default ``"char"``.
         **kwargs
             Forwarded to :func:`nefes.plotting.plot_transfer_matrix`.
@@ -1182,7 +1182,7 @@ class PerturbationResponse:
         freqs : array_like, optional
             x-axis values (default: ``self.freqs``, in Hz).
         basis : str, optional
-            Wave flavor (``"char"`` or ``"riemann"`` -- diagonal in the waves).
+            Wave basis (``"char"`` or ``"riemann"`` -- diagonal in the waves).
             Default ``"char"``.
         **kwargs
             Forwarded to :func:`nefes.plotting.plot_scattering_matrix`.
@@ -1474,7 +1474,7 @@ class PerturbationResponse:
     ) -> "go.Figure":
         """Animate the forced spatial field at one frequency over a phase cycle (slider + play).
 
-        Pass a list of ``variable`` names, or a ``basis`` flavor (which expands to its three
+        Pass a list of ``variable`` names, or a ``basis`` basis (which expands to its three
         components), to overlay several quantities; all share the single forcing frequency,
         so they are phase-locked.
 
@@ -1489,7 +1489,7 @@ class PerturbationResponse:
             Plotted quantity, or several to overlay (see :meth:`field_along_network`);
             default ``"p"``.  Ignored when ``basis`` is given.
         basis : str, optional
-            A flavor from :data:`nefes.perturbation.operator.characteristics.BASIS_LABELS`; overlays its
+            A basis from :data:`nefes.perturbation.operator.characteristics.BASIS_LABELS`; overlays its
             three components and overrides ``variable``.
         root : int, optional
             Developed-length origin element (default: a mean-flow inlet).

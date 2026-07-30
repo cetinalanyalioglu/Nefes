@@ -25,7 +25,7 @@ from .build import build_problem, build_problem_from_connectivity
 from .diagnostics import diagnose_junctions
 from .problem import CompiledProblem
 
-if TYPE_CHECKING:  # imported inside the methods that use them, so the arrow runs one way at import
+if TYPE_CHECKING:  # imported inside the methods that use them, so the import runs one way
     import plotly.graph_objects as go
 
     from ..elements.dynamic_source import DynamicSource

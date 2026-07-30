@@ -32,7 +32,7 @@ import numpy as np
 from ..annotations import EdgeArea
 from .ids import ELEMENT_TYPE_NAMES, FIXED_NPORTS
 
-if TYPE_CHECKING:  # catalog imports this module, so the arrow cannot run both ways at import time
+if TYPE_CHECKING:  # catalog imports this module, so the import cannot run both ways
     from .catalog import ElementSpec
 
 # What a network is built from: a composite is one element to the user and expands only at

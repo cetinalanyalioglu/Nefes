@@ -31,7 +31,7 @@ from .ids import (
     WALL,
 )
 
-if TYPE_CHECKING:  # the perturbation layer imports this module, so the arrow cannot run both ways
+if TYPE_CHECKING:  # the perturbation layer imports this module, so the import cannot run both ways
     from ..perturbation.matrix import TransferMatrix
     from ..perturbation.operator.boundary_bc import PerturbationBC
     from .dynamic_source import DynamicSource

@@ -1,17 +1,19 @@
 """Composite elements -- convenience elements that expand to several atomic ones.
 
-A :class:`CompositeElementSpec` presents to the user as a *single* element but
-expands, at build time, into a small graph of atomic :class:`~nefes.elements.catalog.ElementSpec`
-sub-elements joined by internal edges.  The expansion (:func:`expand_composites`) is a
-pure **graph transformation** run once at the top of :func:`nefes.shell.build.build_problem`:
-the solver, Jacobian assembly and perturbation layers never see a composite, so at solve time the
-expanded graph is indistinguishable from a hand-built one (no new kernels, no solver changes).
+A :class:`CompositeElementSpec` presents to the user as a *single* element, and expands at build
+time into a small graph of atomic :class:`~nefes.elements.catalog.ElementSpec` sub-elements
+joined by internal edges.
+The expansion (:func:`expand_composites`) is a pure **graph transformation**, run once at the top
+of :func:`nefes.shell.build.build_problem`.
+No composite reaches the solver, the Jacobian assembly, or the perturbation layers, so at solve
+time the expanded graph is indistinguishable from a hand-built one, with no new kernels and no
+solver changes.
 
-The machinery is deliberately **element-independent** -- it knows nothing about what its
-sub-elements are, only their connectivity -- so one expander serves every composite,
-from a fixed macro recipe (an orifice = ``isentropic_area_change`` + ``sudden_area_change``)
-to an ``N``-segment discretization (a Fanno pipe, a tapered duct) to a future branching
-sub-network.
+The expansion is deliberately **element-independent**, reading only the connectivity of its
+sub-elements and never what they are.
+One expander therefore serves every composite, from a fixed recipe, where an orifice is an
+``isentropic_area_change`` followed by a ``sudden_area_change``, through an ``N``-segment
+discretization such as a Fanno pipe or a tapered duct, to a future branching sub-network.
 
 Index policy: **append, never insert.**  A composite's first sub-element keeps the
 composite's own node id; the rest are appended at the tail, and internal edges are
@@ -127,10 +129,10 @@ class CompositeMap:
 class CompositeView:
     """A solved composite element, presented as the single element the user added.
 
-    Returned by :meth:`nefes.shell.network.Solution.composite`.  A composite expands at
-    build time into a small graph of sub-elements joined by internal edges; this view lets a
-    caller read those hidden internal states -- for example the throat of an orifice or a
-    tapered nozzle -- without knowing the expanded node/edge layout.
+    Returned by :meth:`nefes.shell.network.Solution.composite`.
+    A composite expands at build time into a small graph of sub-elements joined by internal edges.
+    This view lets a caller read those internal states, such as the throat of an orifice or of a
+    tapered nozzle, without knowing the expanded node and edge layout.
 
     Attributes
     ----------
@@ -290,10 +292,11 @@ def auto_refine(build, n_start, probe, *, tol: float = 1e-2, max_refine: int = 6
     (relative) from the previous resolution.  This automates the manual :func:`grid_refine`
     sweep, at the cost of one solve per doubling.
 
-    Because a stubborn composite can demand an impractical number of segments before it
-    settles, the loop is capped at ``max_refine`` doublings; if the cap is reached first the
-    result is returned with ``converged = False`` (and :attr:`AutoRefinement.worst` reports how
-    far it still was), so the caller can decide whether the accuracy is worth the cost.
+    Because a difficult composite can demand an impractical number of segments before it settles,
+    the loop is capped at ``max_refine`` doublings.
+    Should the cap be reached first, the result is returned with ``converged = False``, and
+    :attr:`AutoRefinement.worst` reports how far it still was, so the caller can decide whether
+    the accuracy is worth the cost.
 
     Parameters
     ----------

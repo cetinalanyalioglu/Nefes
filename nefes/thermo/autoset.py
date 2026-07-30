@@ -7,10 +7,10 @@ species that are non-trace at equilibrium across the feed-mixing range.  The fin
 species set also carries the declared feed species so the frozen closure and the enthalpy
 datum can be evaluated.
 
-This is the single policy shared by both entry points that need it: the YAML / case
-loader (:mod:`nefes.io.yaml_in`), which resolves the species set while parsing a case, and
-the Python network build (:func:`nefes.shell.build.finalize_thermo`), which resolves it
-when a deferred :func:`nefes.thermo.equilibrium` config meets its network.
+This is the single policy shared by both entry points that need it.
+The YAML and case loader (:mod:`nefes.io.yaml_in`) resolves the species set while parsing a case,
+and the Python network build (:func:`nefes.shell.build.finalize_thermo`) resolves it when a
+deferred :func:`nefes.thermo.equilibrium` config meets its network.
 
 Exports :func:`auto_product_set`.
 """
@@ -114,11 +114,12 @@ def auto_product_set(
     the enthalpy datum can be evaluated; the equilibrium kernel masks condensed species out
     of the products.
 
-    The slate size has five dials: which reducer runs (``reducer_name``), how deep it trims
-    (``threshold``), the candidate count above which it runs at all (``reduce_above``), a
-    ceiling on the kept count (``max_species``), and species to keep regardless of their
-    abundance (``must_species``).  Setting ``max_species`` runs the reduction even when the
-    candidate count is below ``reduce_above``, since a cap has nothing to act on otherwise.
+    Five settings fix the slate size: which reducer runs (``reducer_name``), how far it trims
+    (``threshold``), the candidate count above which it runs at all (``reduce_above``), a ceiling
+    on the kept count (``max_species``), and species to keep regardless of their abundance
+    (``must_species``).
+    Setting ``max_species`` runs the reduction even when the candidate count is below
+    ``reduce_above``, since a cap has nothing to act on otherwise.
 
     Parameters
     ----------
@@ -223,11 +224,13 @@ def auto_product_set(
 def _validate_must_species(db, must_species, pool) -> List[str]:
     """Check that every forced-keep species is an equilibrium product buildable from the feed elements.
 
-    Returns the de-duplicated list.  A species absent from the database raises ``KeyError``; one
-    naming an element no feed supplies, an ion, or a feed-only condensed species that does not
+    Returns the de-duplicated list.
+    A species absent from the database raises ``KeyError``.
+    One naming an element no feed supplies, an ion, or a feed-only condensed species that does not
     persist as a product raises ``ValueError``, so the request fails predictably rather than
-    silently doing nothing.  A gas species, or a high-temperature condensed product whose data
-    reaches combustion temperatures (graphite ``C(gr)``, say), is accepted.
+    having no effect.
+    A gas species is accepted, as is a high-temperature condensed product whose data reaches
+    combustion temperatures, such as graphite ``C(gr)``.
     """
     must = _dedup(must_species)
     for name in must:

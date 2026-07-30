@@ -511,14 +511,14 @@ class Network:
     def parameters(self, advanced: bool = False, layer: Optional[str] = None) -> "ParameterInventory":
         """The inventory of every addressable parameter: address, value, unit, bounds.
 
-        The read-only companion of :meth:`get` / :meth:`set`: one row per named element
-        parameter (in node order), per edge area, and per network-level reference, plus
-        the scalar knobs of any attached object that exposes them (a dynamic source's
-        gain and lag, a boundary condition's reflection magnitude and phase) under
-        extended dotted addresses.  The returned
-        :class:`~nefes.shell.params.ParameterInventory` is a list of
-        :class:`~nefes.shell.params.ParameterInfo` rows with dict-style access by address
-        and table reprs.
+        The read-only companion of :meth:`get` and :meth:`set`, with one row per named element
+        parameter in node order, per edge area, and per network-level reference.
+        It also carries the scalar parameters of any attached object that presents them, such as
+        a dynamic source's gain and lag, or a boundary condition's reflection magnitude and
+        phase, under extended dotted addresses.
+        The returned :class:`~nefes.shell.params.ParameterInventory` is a list of
+        :class:`~nefes.shell.params.ParameterInfo` rows, with dict-style access by address and
+        table reprs.
 
         Parameters
         ----------
@@ -1579,24 +1579,25 @@ class Solution:
     def field(self, name: str) -> np.ndarray:
         """Return the named field across all edges.
 
-        Names are the keys of the per-edge state: ``mdot, p, h_t, rho, u, T, c, M, p_t,
-        area``, plus the mixture molar mass ``W`` [kg/mol] and specific heat ``cp``
-        [J/(kg K)] (the latter consistent with the local sound speed -- exact for a
-        perfect gas, the frozen value on an unburnt edge and the equilibrium value on a
-        burnt one).
+        Names are the keys of the per-edge state, being ``mdot, p, h_t, rho, u, T, c, M, p_t,
+        area``, together with the mixture molar mass ``W`` [kg/mol] and specific heat ``cp``
+        [J/(kg K)].
+        That ``cp`` is consistent with the local sound speed: exact for a perfect gas, the frozen
+        value on an unburnt edge, and the equilibrium value on a burnt one.
         """
         return self.table()[_EDGE_FIELDS[name], :]
 
     def unchoked_nozzles(self) -> list:
         """Choked-nozzle outlets whose set back pressure is too high for the throat to choke.
 
-        A :func:`~nefes.elements.catalog.choked_nozzle_outlet` asserts a sonic throat, which
-        holds only while the ambient back pressure sits below the throat's critical (sonic)
-        pressure ``p* = p_t (2 / (g + 1))^(g / (g - 1))`` (``g`` the local ratio of specific
-        heats, ``g = c^2 W / (R_u T)``).  For every such element given a ``back_pressure`` at
-        construction, this compares it to ``p*`` at the converged state and returns the nozzles
-        that would *not* actually choke -- the compact choked-nozzle model does not apply to
-        them.  One of the checks :meth:`verify` runs after a solve; call it directly to inspect.
+        A :func:`~nefes.elements.catalog.choked_nozzle_outlet` asserts a sonic throat, which holds
+        only while the ambient back pressure sits below the throat's critical, sonic, pressure
+        ``p* = p_t (2 / (g + 1))^(g / (g - 1))``, in which ``g`` is the local ratio of specific
+        heats, ``g = c^2 W / (R_u T)``.
+        For every such element given a ``back_pressure`` at construction, this compares it to
+        ``p*`` at the converged state, and returns the nozzles that would *not* actually choke, to
+        which the compact choked-nozzle model does not apply.
+        It is one of the checks :meth:`verify` runs after a solve; call it directly to inspect.
 
         Returns
         -------
@@ -1636,19 +1637,22 @@ class Solution:
     def unrealizable_lumped_shocks(self) -> list:
         """Choked area changes whose lumped total-pressure drop exceeds any realizable shock.
 
-        When an :func:`~nefes.elements.catalog.isentropic_area_change` chokes -- its small port
-        sonic with the flow entering there -- the total-pressure drop its complementarity row
-        admits is the *lumped normal shock* standing somewhere in the diverging side (see the
-        choking theory document).  That representation is faithful exactly while a normal shock
-        inside the divergent can produce the converged loss: the strongest candidate stands at
-        the exit plane, where the (hypothetical) supersonic branch reaches its largest Mach
-        number.  Inverting the Rankine--Hugoniot total-pressure ratio on the converged loss
-        yields the implied shock Mach; when it exceeds the exit-plane supersonic Mach, no shock
-        position inside the element can host it -- the back pressure lies in the supersonic-exit
-        regime, outside the subsonic scope, and the converged subsonic root is not physical.
-        Evaluated on the compiled (composite-expanded) elements, so area changes inside
-        composites are covered.  One of the checks :meth:`verify` runs after a solve; call it
-        directly to inspect, including the implied shock Mach of the *realizable* cases.
+        An :func:`~nefes.elements.catalog.isentropic_area_change` chokes when its small port is
+        sonic with the flow entering there.
+        Its complementarity row then admits a total-pressure drop, which is the *lumped normal
+        shock* standing somewhere in the diverging side (see the choking theory document).
+        That representation is faithful exactly while a normal shock inside the divergent can
+        produce the converged loss, and the strongest candidate stands at the exit plane, where
+        the hypothetical supersonic branch reaches its largest Mach number.
+        Inverting the Rankine--Hugoniot total-pressure ratio on the converged loss yields the
+        implied shock Mach number.
+        When that exceeds the exit-plane supersonic Mach number, no shock position inside the
+        element can hold it: the back pressure lies in the supersonic-exit regime, outside the
+        subsonic scope, and the converged subsonic root is not physical.
+        It is evaluated on the compiled, composite-expanded, elements, so area changes inside
+        composites are covered.
+        It is one of the checks :meth:`verify` runs after a solve; call it directly to inspect,
+        including the implied shock Mach number of the *realizable* cases.
 
         Returns
         -------

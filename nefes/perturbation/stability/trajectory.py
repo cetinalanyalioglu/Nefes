@@ -6,17 +6,19 @@ gain rises, does that resonance survive when the boundary is opened, is a given 
 intrinsic (ITA) or a cavity (acoustic) mode?  All of these are answered by varying one
 parameter and watching each eigenvalue trace a curve in the complex plane.
 
-The reliable way to draw those curves is **continuation**, not independent re-solves: seed
-the spectrum once with :func:`eigenmodes`, then *march* each mode by a predictor-corrector
-step -- linearly extrapolate where the eigenvalue is heading, then Newton-correct there
-(:func:`_corrector`), seeded by the previous step's eigenvector.  Following one branch this
-way sidesteps the assignment ambiguity of matching two independent spectra across a
-near-degeneracy or an avoided crossing (where it is genuinely ill-posed).
+The reliable way to draw those curves is **continuation** rather than independent re-solves.
+Seed the spectrum once with :func:`eigenmodes`, then step each mode forward by a
+predictor-corrector pair: extrapolate linearly to where the eigenvalue is heading, then
+Newton-correct there (:func:`_corrector`), seeded by the previous step's eigenvector.
+Following one branch this way avoids the assignment ambiguity of matching two independent
+spectra across a near-degeneracy or an avoided crossing, where that matching is genuinely
+ill-posed.
 
-The corrector converges on ``omega`` (the eigenvalue update ``|dw|``) rather than on a scaled
-residual: the network operator can carry a hugely dominant boundary/regularizer entry, so
-``||A x|| / max|A|`` reads "converged" for a stale eigenvalue long before it actually is --
-an ``omega``-update test is immune to that.
+The corrector converges on ``omega``, that is on the eigenvalue update ``|dw|``, rather than on
+a scaled residual.
+Carrying a strongly dominant boundary or regularizer entry, the network operator can make
+``||A x|| / max|A|`` read as converged for a stale eigenvalue long before it is.
+An ``omega``-update test is unaffected by that.
 
 The parameter can be *anything* about the setup -- a duct length, an area, a mass-flow, an
 FTF gain or delay, a boundary reflection -- because the caller supplies a ``build`` callable
@@ -27,16 +29,21 @@ the perturbation operator (FTF gain/delay, boundary impedance) cost a near-trivi
 See :func:`eigenvalue_trajectory` for the entry point and :class:`TrajectoryResult` for the
 output (with plotly views).
 
-Branches are born and die.  Continuation seeds a fixed set of branches once, at ``params[0]``,
-and follows each; it does not manufacture new ones mid-sweep.  A tracked mode can still leave
-the picture -- if it races out of the trackable region or coalesces with a neighbour the
-corrector loses it and the branch is retired early (:attr:`TrajectoryBranch.alive`).  A mode
-that only *enters* the region of interest as the parameter moves is therefore not picked up
-unless it was in the seed window: widen the seed ``freq_band``/``growth_band``, or re-seed at a
-later parameter value, to catch it.  Genuine creation/annihilation of eigenvalues does happen
-in the true spectrum (a conjugate pair can collide on the real axis and split, an exceptional
-point can merge two branches), and those show up as flagged near-collisions
-(:attr:`TrajectoryBranch.events`), not as silently vanishing curves.
+Branches appear and disappear.
+Continuation seeds a fixed set of branches once, at ``params[0]``, and follows each, without
+adding new ones mid-sweep.
+A tracked mode can still be lost: should it move out of the trackable region, or coalesce with a
+neighbour, the corrector loses it and the branch is retired early
+(:attr:`TrajectoryBranch.alive`).
+A mode that only *enters* the region of interest as the parameter moves is therefore not picked
+up unless it was in the seed window.
+To catch it, widen the seed ``freq_band`` or ``growth_band``, or re-seed at a later parameter
+value.
+Genuine creation and annihilation of eigenvalues does happen in the true spectrum, since a
+conjugate pair can collide on the real axis and split, and an exceptional point can merge two
+branches.
+Those appear as flagged near-collisions (:attr:`TrajectoryBranch.events`), not as curves that
+vanish without comment.
 
 See also
 --------
@@ -307,12 +314,12 @@ def eigenvalue_trajectory(
 ):
     r"""Track the perturbation network's eigenmodes as one setup parameter is varied.
 
-    The spectrum is seeded once at ``params[0]`` with :func:`eigenmodes`; each mode is then
-    continued through the remaining parameter values by a predictor-corrector march (linear
-    extrapolation, then a Newton polish seeded by the previous eigenvector), so every mode
-    traces a continuous branch in the complex plane.  This follows individual modes through
-    near-degeneracies and avoided crossings far more reliably than matching independent
-    spectra step to step.
+    The spectrum is seeded once at ``params[0]`` with :func:`eigenmodes`.
+    Each mode is then continued through the remaining parameter values by a predictor-corrector
+    step, a linear extrapolation followed by a Newton polish seeded by the previous eigenvector,
+    so every mode traces a continuous branch in the complex plane.
+    This follows individual modes through near-degeneracies and avoided crossings far more
+    reliably than matching independent spectra step to step.
 
     Parameters
     ----------

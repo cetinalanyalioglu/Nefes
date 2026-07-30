@@ -880,8 +880,9 @@ def junction(
       dissipation the second law allows.
       Distributing a single inflow, that is an isentropic split.
       At this limit the element adds no flow resistance of its own, so **the flow split must be
-      pinned by the network**, with each inflow branch carrying a prescribed rate or a real
-      resistance, which is exactly the well-posedness requirement of a lossless split.
+      pinned by the network**, each inflow branch carrying a prescribed rate or a real
+      resistance.
+      That is exactly the well-posedness requirement of a lossless split.
       ``recovery = 0`` gives up each inflow's whole dynamic head, the plenum or full-dump limit,
       the most dissipative merge and the best conditioned, since it pins the split itself and so
       converges on any wiring.
@@ -903,7 +904,7 @@ def junction(
     ``static_pressure=True`` selects a third closure, the classical common-static-pressure header
     ``p_i = p_0``, which is the exactly-linear node of incompressible pipe-network practice.
     It is provided for cross-comparison with such tools.
-    It is *not* second-law-consistent at a fast port, since it can give a branch more total
+    At a fast port it is *not* second-law-consistent, since it can give a branch more total
     pressure than the feed carries, so it must be used only where every port runs at low Mach
     number.
     It is mutually exclusive with ``recovery`` and ``K``.
@@ -1282,8 +1283,8 @@ def sudden_contraction(
     A flow contracting into a smaller pipe necks to a **vena contracta** of area ``cc * A2`` just
     past the contraction plane, where the static pressure is at its minimum, and then re-expands,
     with mixing loss, to fill the downstream pipe.
-    The downstream area ``A2`` is read off the attached outflow edge at build time, since areas
-    belong to edges and never to elements.
+    Read off the attached outflow edge at build time, the downstream area ``A2`` belongs to an
+    edge, since areas never belong to elements.
     This composite resolves the neck explicitly, as an :func:`isentropic_area_change` from the
     upstream area to the vena contracta, followed by a :func:`sudden_area_change` Borda-Carnot
     re-expansion to the downstream area.

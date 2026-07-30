@@ -1,15 +1,16 @@
 """Compiled (``@njit``) chemistry kernel: the element-potential equilibrium engine.
 
-This is the single equilibrium and thermodynamics engine of the thermochemistry.  It
-consumes the canonical **9-term** NASA arrays that ``SpeciesSet.nasa9_arrays()`` packs
-(NASA-7 Cantera YAML and NASA-9 NASA Glenn / CEA ``thermo.inp`` data reduced to the same
-representation), solves chemical equilibrium (HP and TP), and evaluates species/mixture
-thermodynamics and the equilibrium speed of sound.  Being numba-compiled, it runs both
-inside the network's ``@njit`` residual/Jacobian loop (via :mod:`nefes.thermo.edge_state`)
-and behind the public ``Thermo`` / ``equilibrate_HP`` / ``mixture_properties`` API (via
-:mod:`nefes.thermo.equilibrate` and :mod:`nefes.thermo.species`), so the thermochemistry has
-one implementation throughout.  Correctness is pinned against Cantera
-(``test_cantera_validation``).
+This is the single equilibrium and thermodynamics engine of the thermochemistry.
+It reads the canonical **9-term** NASA arrays that ``SpeciesSet.nasa9_arrays()`` packs, into
+which both NASA-7 Cantera YAML and NASA-9 NASA Glenn / CEA ``thermo.inp`` data are reduced.
+It solves chemical equilibrium, at HP and at TP, and evaluates species and mixture
+thermodynamics together with the equilibrium speed of sound.
+Being numba-compiled, it runs inside the network's ``@njit`` residual and Jacobian loop, via
+:mod:`nefes.thermo.edge_state`, and behind the public ``Thermo``, ``equilibrate_HP`` and
+``mixture_properties`` API, via :mod:`nefes.thermo.equilibrate` and
+:mod:`nefes.thermo.species`.
+The thermochemistry therefore has one implementation throughout, and its correctness is pinned
+against Cantera (``test_cantera_validation``).
 
 Canonical 9-term NASA form (per temperature interval, coefficients
 ``[a1..a7, b1, b2]``):
@@ -656,12 +657,13 @@ def _attach_equil_imag(T_r, nj_r, ntot_r, M, Af, coeffs, Tint, b0, h, p, ng, scr
     caller is on: the three cross together, a complex-step column carrying all of them as
     complex128 whichever holds the seed.
 
-    Nothing is handed back, and nothing here asks what type a *value* has.  Which of the
-    two solves this is comes from :func:`kiscomplex`, which the compiler answers rather
-    than the run: compiled it is a constant and the branch it guards is dropped, which is
-    what lets every argument above be given a C type.  Asked of a value instead, the call
-    itself would cross into Python and cost several hundred nanoseconds -- once per solve,
-    and a reacting assembly pass makes tens of thousands.
+    Nothing is handed back, and nothing here asks what type a *value* has.
+    Which of the two solves this is comes from :func:`kiscomplex`, which the compiler answers
+    rather than the run.
+    Compiled, it is a constant and the branch it guards is dropped, which is what lets every
+    argument above be given a C type.
+    Asked of a value instead, the call itself would cross into Python and cost several hundred
+    nanoseconds, once per solve, and a reacting assembly pass makes tens of thousands.
 
     ``scr_in`` is working space of at least :func:`_sens_scratch_len` floats *plus* ``Ne``
     for the elemental seed; anything shorter and the sensitivity solve allocates its own.
@@ -1157,10 +1159,10 @@ def _frozen_T_real(coeffs, Tint, nj, h_target, T_init, out):
 def _attach_frozen_imag(T_r, cp_mix, iseed):
     """Splice the frozen temperature's imaginary part ``iseed / cp_mix``.
 
-    ``iseed`` is the implicit-function seed from :func:`_frozen_comp_seed`, already
-    carrying its imaginary unit, so this needs no test on the argument types: it is
-    exactly zero whenever nothing was seeded, and the real temperature comes back
-    unchanged and at its own dtype.
+    ``iseed`` is the implicit-function seed from :func:`_frozen_comp_seed`, already carrying its
+    imaginary unit, so this needs no test on the argument types.
+    It is exactly zero whenever nothing was seeded, and the real temperature comes back unchanged
+    and at its own dtype.
     """
     return T_r + iseed / cp_mix
 

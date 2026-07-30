@@ -23,29 +23,30 @@ residual as dataset metadata.
 
 Animated datasets
 -----------------
-A dataset may carry a ``frames`` axis (:class:`FrameAxis`): a named frame variable
-(e.g. phase or frequency), its unit, and one value per frame.  Every per-frame item
-then holds one row of values per frame (``values[k][i]`` binds frame ``k`` to the
-element of index ``i``); an item with a flat value list inside an animated dataset
-is frame-independent.  Two producers are built in: ``eig_animation=True`` sweeps each
-selected eigenmode's instantaneous shape ``Re{psi e^{i theta}}`` over one phase cycle
-(frame variable *Phase*, degrees), and ``forced_sweep=True`` folds a forced response's
-whole frequency grid into a single dataset (frame variable *Frequency*, Hz) instead of
-one snapshot dataset per frequency.  The UI shows a playback control when such a
-dataset's item is displayed.
+A dataset may carry a ``frames`` axis (:class:`FrameAxis`), holding a named frame variable
+such as phase or frequency, its unit, and one value per frame.
+Every per-frame item then holds one row of values per frame, where ``values[k][i]`` binds
+frame ``k`` to the element of index ``i``.
+An item with a flat value list inside an animated dataset is frame-independent.
+Two producers are built in.
+``eig_animation=True`` sweeps each selected eigenmode's instantaneous shape
+``Re{psi e^{i theta}}`` over one phase cycle, with frame variable *Phase* in degrees.
+``forced_sweep=True`` folds a forced response's whole frequency grid into a single dataset,
+with frame variable *Frequency* in Hz, instead of one snapshot dataset per frequency.
+The UI shows a playback control when such a dataset's item is displayed.
 
-A Nyquist stability result (``nyquist=...``) is summarized as an items-free dataset
-carrying the verdict, unstable-mode count, stability margin and onset frequencies as
-metadata: the locus is scalar per frequency, not an element-bound field, so it has no
-values to color the network with.
+A Nyquist stability result (``nyquist=...``) is summarized as an items-free dataset, carrying
+the outcome, unstable-mode count, stability margin and onset frequencies as metadata.
+The locus is scalar per frequency rather than an element-bound field, so it has no values to
+colour the network with.
 
 Layout / identity
 -----------------
-When the network was loaded from a UI file (``network.provenance`` is set and the
-topology is unchanged) the node/edge ids, port handles, canvas positions, id
-counters and title are reused verbatim, while the physical parameters are
-refreshed from the live network.  Otherwise a fresh layered left-to-right layout
-and synthetic ids are generated.
+Where the network was loaded from a UI file, with ``network.provenance`` set and the topology
+unchanged, several things are reused verbatim: the node and edge ids, the port handles, the
+canvas positions, the id counters, and the title.
+The physical parameters are meanwhile refreshed from the live network.
+Otherwise a fresh layered left-to-right layout and synthetic ids are generated.
 
 Public: :func:`case_to_dict`, :func:`dump_case`, :func:`save_case`,
 :func:`save_solution`, and the dataset containers :class:`DataSet`,
@@ -994,11 +995,12 @@ def build_payload(network, datasets, title=None) -> dict:
 def _matching_provenance(network):
     """Return ``network.provenance`` only if it still matches the live topology.
 
-    Equal node and edge counts are not sufficient: an edit that preserves the counts but
-    reconnects an edge (or reorders the edges) would otherwise have the writer reuse a stale port
-    handle bound to the wrong node, which Nemo silently drops.  The live edge endpoints are
-    therefore checked against the ones the provenance recorded; on any mismatch the provenance is
-    discarded and a fresh, self-consistent layout is synthesized instead.
+    Equal node and edge counts are not sufficient.
+    An edit that preserves the counts while reconnecting an edge, or reordering the edges, would
+    otherwise have the writer reuse a stale port handle bound to the wrong node, which Nemo drops
+    without comment.
+    The live edge endpoints are therefore checked against the ones the provenance recorded, and on
+    any mismatch the provenance is discarded and a fresh, self-consistent layout replaces it.
     """
     prov = getattr(network, "provenance", None)
     if prov is None:

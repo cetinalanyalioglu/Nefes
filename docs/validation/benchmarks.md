@@ -55,7 +55,7 @@ This case was chosen because it is stated entirely in text, so no quantity has t
 The text gives the lengths, the radii, the mean velocity at the injector exit, the reactant and burnt-gas temperatures, the two reflection coefficients, and a closed-form second-order low-pass flame transfer function [@dowling_1997] of the kind [dynamic sources](../theory/dynamic-sources.qmd) supplies.
 OSCILOS reports the dominant mode at $152.6\;\mathrm{Hz}$ with growth rate $-19.1\;\mathrm{s^{-1}}$.
 
-Nefes solves the mean flow on the network from the mass flow and the heat power alone, rather than marching the sections as the reference does, and evaluates the perturbation operator at that converged state.
+Nefes solves the mean flow on the network from the mass flow and the heat power alone, rather than stepping through the sections as the reference does, and evaluates the perturbation operator at that converged state.
 The dominant mode comes out at $153.4\;\mathrm{Hz}$ and $-19.0\;\mathrm{s^{-1}}$, agreeing to $0.5\,\%$ in frequency and $0.7\,\%$ in growth rate and landing on the same, stable, side of the axis (tests: `test_mean_flow_matches_the_reported_operating_point`, `test_dominant_mode_matches_oscilos`).
 The residual is bounded by an ambiguity in the reference itself, whose cold-tube case states $300\;\mathrm{K}$ while quoting the sound speed of air at $293.15\;\mathrm{K}$; running this case at both temperatures brackets the published pair (test: `test_inlet_temperature_ambiguity_brackets_the_published_mode`).
 

@@ -110,7 +110,7 @@ res.probes["M_max"].shape   # (20, 2)
 res.converged               # bool mask, same shape
 ```
 
-By default a non-converged point raises a pointed error; pass `on_fail="continue"` to record it (`converged=False`, probes `NaN`) and march on.
+By default a non-converged point raises a pointed error; pass `on_fail="continue"` to record it (`converged=False`, probes `NaN`) and carry on.
 Pass `keep_solutions=False` on large sweeps to hold only the probed scalars.
 
 For **eigenvalue continuation** over a parameter, the same base plugs into the existing driver through `Network.builder`, which returns the `build(p)` closure `eigenvalue_trajectory` and `nyquist` take:

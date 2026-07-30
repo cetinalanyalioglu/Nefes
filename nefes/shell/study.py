@@ -114,7 +114,7 @@ def parameter_study(
     Each point solves ``base.with_params({address: value, ...})`` -- a fresh copy, so the
     base stays pristine and no state accumulates across points.  Because parameter writes
     never touch topology, the previous point's converged state is a valid warm start and
-    is chained through ``solve(x0=prev.x)`` (points march last-address-fastest, so
+    is chained through ``solve(x0=prev.x)`` (points step last-address-fastest, so
     neighbouring solves differ in one value).
 
     Parameters
@@ -138,7 +138,7 @@ def parameter_study(
     on_fail : {"raise", "continue"}, optional
         What to do when a point fails to converge: ``"raise"`` (default) stops with a
         pointed error; ``"continue"`` records ``converged=False`` (probes ``NaN``) and
-        marches on, warm-starting from the last converged state.
+        carries on, warm-starting from the last converged state.
     progress : bool, optional
         Print a one-line status per point as it solves (default ``False``): the point index,
         its swept address values, and whether it converged, in how many iterations, and its
@@ -199,7 +199,7 @@ def parameter_study(
             at = ", ".join(f"{a} = {point[a]:g}" for a in addresses)
             raise RuntimeError(
                 f"parameter_study: the mean flow failed to converge at point {k} ({at}); "
-                "narrow the range, refine the step, or pass on_fail='continue' to record and march on"
+                "narrow the range, refine the step, or pass on_fail='continue' to record and carry on"
             )
 
     grid = {a: np.array([p[a] for p in pts]).reshape(shape) for a in addresses}

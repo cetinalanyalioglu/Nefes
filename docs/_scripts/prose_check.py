@@ -397,10 +397,12 @@ PASSIVE_EXEMPT = frozenset(
 TERM_GROUPS: tuple[tuple[str, ...], ...] = (
     # The code names the variable set of a frequency-domain matrix ``basis`` (``FreqMatrix.basis``).
     ("basis", "flavor", "flavour"),
-    # The code names the per-element sign of an edge ``orient`` (the orientation factor).
-    ("orientation", "arrow", "reference direction", "edge direction"),
-    # No identifier fixes the operation of exchanging an edge's tail and head.
-    ("reverse", "flip", "negate"),
+    # The code names the per-element sign of an edge ``orient`` (the orientation factor).  A drawn
+    # arrow in a figure is a different thing, and keeps its own name.
+    ("orientation", "reference direction", "edge direction"),
+    # No identifier fixes the operation of exchanging an edge's tail and head.  Negating a number
+    # is arithmetic rather than that operation, so it is not a competing term.
+    ("reverse", "flip"),
     # No identifier fixes the act of stepping a solution along a parameter.
     ("continuation", "march"),
     # The perturbation layer resolves the organized departure from the mean.

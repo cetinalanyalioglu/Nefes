@@ -155,7 +155,7 @@ class TrajectoryBranch:
         Branch index (its seed-mode index; stable across the sweep).
     params : ndarray
         Parameter samples this branch is defined at (includes any adaptive sub-steps), in
-        march order, shape ``(k,)``.
+        continuation order, shape ``(k,)``.
     omega : ndarray
         Complex modal angular frequencies (rad/s) at each sample, shape ``(k,)``.
     residuals : ndarray
@@ -223,7 +223,7 @@ class TrajectoryBranch:
 
 
 class _Tracker:
-    """Mutable, growable backing for one branch during the march (frozen to a branch at the end)."""
+    """Mutable, growable backing for one branch during the continuation (frozen to a branch at the end)."""
 
     def __init__(self, bid, p0, w0, v0, r0, store_modes):
         self.id = int(bid)
@@ -330,7 +330,7 @@ def eigenvalue_trajectory(
         (anything exposing ``.problem``, ``.x``, ``.converged``).  The graph **topology must
         not change** across the sweep -- only parameter values may differ.
     params : array_like
-        Parameter values to sweep, in march order (e.g. ``np.linspace(1.0, 0.0, 41)`` to dial
+        Parameter values to sweep, in continuation order (e.g. ``np.linspace(1.0, 0.0, 41)`` to dial
         a gain to zero).  The first value is the seed point.  May be increasing or decreasing.
     freq_band : tuple of float
         ``(f_lo, f_hi)`` seed search window in Hz (forwarded to :func:`eigenmodes`).
@@ -347,7 +347,7 @@ def eigenvalue_trajectory(
     max_step_halvings : int, optional
         Maximum adaptive interval bisections per parameter step (default 4).  When a corrector
         fails at the full step, the parameter interval is halved (re-solving the mean flow at
-        the midpoint) and the ensemble re-marched, recursively, up to this depth.
+        the midpoint) and the ensemble continued again, recursively, up to this depth.
     store_modes : bool, optional
         Keep the nodal eigenvector at every sample (default True) for downstream mode-shape or
         classification work; set False to save memory.
@@ -470,7 +470,7 @@ def eigenvalue_trajectory(
             live.remove(b)
 
     def _advance(p_lo, p_hi, x_lo, depth):
-        """March all live branches from ``p_lo`` to ``p_hi``, bisecting on corrector failure."""
+        """Continue all live branches from ``p_lo`` to ``p_hi``, bisecting on corrector failure."""
         prob, x = _solved_state(build(p_hi), x_lo, warm_start)
         A_of, blocks, *_ = build_operator(prob, x, eps=eps, eps_fb=eps_fb, u_floor=u_floor, isentropic=isentropic)
         if int(blocks.J_alg.shape[0]) != n_col:
@@ -490,7 +490,7 @@ def eigenvalue_trajectory(
         x_mid = _advance(p_lo, p_mid, x_lo, depth + 1)
         return _advance(p_mid, p_hi, x_mid, depth + 1)
 
-    # --- march -------------------------------------------------------------------------------
+    # --- continuation -------------------------------------------------------------------------------
     x_warm = x0
     for k in range(1, params.size):
         if not live:
@@ -517,7 +517,7 @@ class TrajectoryResult:
     seed : EigenmodeResult
         The spectrum at the first parameter value (the continuation seed).
     params : ndarray
-        The requested parameter march values.
+        The requested parameter continuation values.
     param_name : str
         Label for the swept parameter.
     isentropic : bool

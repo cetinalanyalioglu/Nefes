@@ -870,7 +870,7 @@ class NyquistStabilityMap:
     Attributes
     ----------
     params : ndarray
-        Swept parameter values, in march order, shape ``(k,)``.
+        Swept parameter values, in sweep order, shape ``(k,)``.
     param_name : str
         Label for the swept parameter (for reprs / plots).
     n_unstable : ndarray of int
@@ -1077,7 +1077,7 @@ def nyquist_stability_map(
         already-solved solution (exposing ``.problem``, ``.x``, ``.converged``).  The network must
         carry at least one dynamic source (a flame FTF / fluctuating injector) at every value.
     params : array_like
-        Parameter values to sweep, in march order (e.g. ``np.linspace(1.0, 0.0, 41)``).
+        Parameter values to sweep, in sweep order (e.g. ``np.linspace(1.0, 0.0, 41)``).
     freqs : array_like
         Real frequencies (Hz) for the open-loop sweep at each value; span ``~0`` to past the
         highest acoustic mode so the locus closes (see :func:`open_loop_response`).

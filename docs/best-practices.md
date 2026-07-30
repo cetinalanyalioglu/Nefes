@@ -437,7 +437,7 @@ res = nefes.parameter_study(
     mode="grid",  # "grid" = outer product (one axis per address); "zip" = paired 1-D path
     warm_start=True,  # chain solve(x0=prev.x) from the last converged point
     keep_solutions=True,  # set False for large sweeps to drop the Solution objects
-    on_fail="raise",  # "continue" records converged=False, probes NaN, and marches on
+    on_fail="raise",  # "continue" records converged=False, probes NaN, and carries on
     progress=True,  # print a per-point status line (index, swept value, converged / iters / |R|)
 )
 

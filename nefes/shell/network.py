@@ -934,7 +934,7 @@ class Network:
     def plot(self, **kwargs: Any) -> "go.Figure":
         """Draw the network as a node/edge diagram (Plotly).
 
-        A structural view by default: element indices/names and edge directions, with each edge's arrow
+        A structural view by default: element indices/names and edge orientations, with each edge's arrow
         **width scaled by its area** (``width_by="area"``), so the geometry reads at a glance. Pass
         ``width_by=None`` for uniform arrows, or another field (with a converged ``solution=``) to weight
         by it instead; ``color_by`` similarly tints the edges, and :meth:`Solution.plot` is the same diagram

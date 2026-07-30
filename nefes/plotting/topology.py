@@ -3,7 +3,7 @@
 Draws the element graph -- one node per element (labelled by index and name), one
 arrow per directed edge -- using a simple longest-path **layered** layout so the
 flow reads left to right.  It is a structural view (no solve needed): a quick way
-to confirm the connectivity, element indices and edge directions before solving.
+to confirm the connectivity, element indices and edge orientations before solving.
 
     from nefes.plotting import plot_network_topology
     plot_network_topology(net).show()      # or net.plot() / sol.plot(color_by="T")

@@ -1,9 +1,10 @@
 """Warm-start-chained parameter studies over named parameter addresses.
 
-The sweep driver on top of the generic parameter API: :func:`parameter_study` walks an
-N-dimensional grid (or a zipped list) of dotted-address values, solves each point on a
-fresh :meth:`~nefes.shell.network.Network.with_params` copy of the pristine base, chains
-warm starts through ``solve(x0=prev.x)``, and collects probed scalar outputs into
+The sweep layer on top of the generic parameter API.
+:func:`parameter_study` walks an N-dimensional grid, or a zipped list, of dotted-address values,
+and solves each point on a fresh :meth:`~nefes.shell.network.Network.with_params` copy of the
+untouched base.
+It chains warm starts through ``solve(x0=prev.x)``, and collects probed scalar outputs into
 grid-shaped arrays (:class:`StudyResult`).
 
 For eigenvalue continuation over a parameter, use

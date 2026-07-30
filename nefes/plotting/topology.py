@@ -146,11 +146,12 @@ def plot_network_topology(
 ):
     """Plot the element/edge topology of a :class:`~nefes.shell.network.Network`.
 
-    With no ``solution`` this is a structural view (no solve needed): the element
-    graph with one arrow per directed edge.  Pass a converged ``solution`` to overlay
-    the solved field on the edges -- the edges carry the state in Nefes, so a solved
-    quantity (temperature, Mach, mass flow, ...) is drawn *on the edges*: ``color_by``
-    tints each edge (with a colorbar) and ``width_by`` scales its arrow width.
+    With no ``solution`` this is a structural view needing no solve: the element graph with one
+    arrow per directed edge.
+    Pass a converged ``solution`` to draw the solved field on the edges.
+    Edges carry the state in Nefes, so a solved quantity such as temperature, Mach number or mass
+    flow is drawn *on the edges*: ``color_by`` tints each edge, with a colorbar, and ``width_by``
+    scales its arrow width.
 
     Parameters
     ----------

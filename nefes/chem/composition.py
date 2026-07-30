@@ -3,9 +3,9 @@ mixture fractions** ``xi``.
 
 The reacting network transports one conserved band-1 scalar per **feed stream**, that is per
 distinct injected composition, whether an oxidizer, a diluent, or a fuel.
-A feed stream's mass is conserved through every junction, mass source and flame, since
-combustion conserves elemental mass and so stream-origin mass, which makes its transport
-source-free and acoustically neutral.
+Every junction, mass source and flame conserves a feed stream's mass, since combustion conserves
+elemental mass and so stream-origin mass, which makes its transport source-free and acoustically
+neutral.
 The mixture fractions ``xi`` reconstruct the unburnt speciation exactly by a forward blend
 ``Y = sum_k xi_k Y_k``, so an arbitrary number of co-mixed fuels is admissible.
 

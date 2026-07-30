@@ -71,11 +71,12 @@ def _node_label(n: int, el: ElementSpec) -> str:
 def _take_port(kinds, used, allowed):
     """Claim the lowest free local port whose kind is in ``allowed`` (or any free one).
 
-    Returns the chosen port index and marks it used.  When ``kinds`` is ``None`` (the node's
-    degree does not match its declared port count, an error :func:`validate_network` reports)
-    or no kind-matching port is free, it falls back to the lowest free port so assignment still
-    completes -- e.g. a boundary edge drawn against its nominal direction lands on the element's
-    only port, and the mean-flow solve reverses the sign there.
+    Returns the chosen port index and marks it used.
+    Where ``kinds`` is ``None``, meaning the node's degree does not match its declared port count,
+    an error :func:`validate_network` reports, or where no kind-matching port is free, it falls
+    back to the lowest free port so assignment still completes.
+    A boundary edge drawn against its nominal direction therefore lands on the element's only
+    port, and the mean-flow solve reverses the sign there.
     """
     if kinds is not None:
         for i, k in enumerate(kinds):
@@ -92,10 +93,12 @@ def _take_port(kinds, used, allowed):
 def _assign_ports_by_kind(elements: List[ElementSpec], edges) -> list:
     """Assign each directed edge to a kind-matching local port at both endpoints.
 
-    The tail (source side) claims the lowest free source / bidirectional port and the head
-    (target side) the lowest free target / bidirectional port, so port 0 of a two-port through
-    element is always its inflow regardless of the order edges were attached.  Returns the
-    endpoint table ``[(tail, tail_port, head, head_port), ...]`` for :func:`build_connectivity`.
+    The tail, on the source side, claims the lowest free source or bidirectional port, and the
+    head, on the target side, the lowest free target or bidirectional port.
+    Port 0 of a two-port through element is therefore always its inflow, whatever the order edges
+    were attached in.
+    Returns the endpoint table ``[(tail, tail_port, head, head_port), ...]`` for
+    :func:`build_connectivity`.
     """
     n = len(elements)
     deg = [0] * n
@@ -312,10 +315,11 @@ def _boundary_scalars(thermo: ThermoConfig, el: ElementSpec, Tt: float, n_elem: 
 def _mass_source_params(thermo: ThermoConfig, el: ElementSpec, n_elem: int, label: str, donor, stream_Y):
     """Resolve a mass source's params ``[mdot_src, u_inj, h_t_src, xi_src_0, ...]``.
 
-    The injected total enthalpy carries the stream's enthalpy at ``T_src`` plus the
-    injection kinetic energy ``0.5 u_inj^2`` (D-1 datum); the injected composition is the
-    mixture-fraction donor ``xi = donor`` (a pure injector is one-hot, a premixed one a
-    blend over the declared streams; kernel donor index ``pb+2+s``).
+    The injected total enthalpy carries the stream's enthalpy at ``T_src``, plus the injection
+    kinetic energy ``0.5 u_inj^2``, on the D-1 datum.
+    The injected composition is the mixture-fraction donor ``xi = donor``, one-hot for a pure
+    injector and a blend over the declared streams for a premixed one, at kernel donor index
+    ``pb+2+s``.
     """
     mdot_src = float(el.fparams[0])
     u_inj = float(el.fparams[1])

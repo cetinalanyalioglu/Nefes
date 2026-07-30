@@ -1,11 +1,12 @@
 """Species-slate reduction: trim a candidate product set to what actually matters.
 
-A CEA-style candidate slate (every species reachable from the fed-in elements) is correct
-but bloated: a hydrocarbon/air pool admits ~100+ gas species while only ~20 are ever
-non-trace at equilibrium. The bloat is pure cost, since the element-potential Newton solve
-scales super-linearly in the species count. A :class:`SpeciesReducer` takes the candidate
-species set plus a handful of representative thermodynamic states and returns the subset worth
-keeping.
+A CEA-style candidate slate, holding every species reachable from the fed-in elements, is
+correct but far larger than needed: a hydrocarbon and air pool admits over a hundred gas
+species, while only some twenty are ever non-trace at equilibrium.
+That excess is pure cost, since the element-potential Newton solve scales super-linearly in the
+species count.
+A :class:`SpeciesReducer` takes the candidate species set plus a handful of representative
+thermodynamic states, and returns the subset worth keeping.
 
 The reducer is pluggable: the orchestration code selects one by name via
 :func:`get_reducer`, so a future algorithm (kinetics-informed, sensitivity-based, ...) can
@@ -138,14 +139,14 @@ class EquilibriumSamplingReducer(SpeciesReducer):
     feed-mixing line from lean to rich, guards against a single operating point missing
     species that matter elsewhere in the network.
 
-    An optional species-count cap (``max_species``) selects the highest-peaking species
-    when a bound on the slate size is wanted, for instance to test how large a set a case
-    needs.  The cap is a ceiling, not a target: it only ever discards the lowest-peaking
-    above-threshold species, never pads the slate up to the cap with trace species.  Two
-    keeps always survive the cap and count against its budget: the mandatory species passed
-    in ``always_keep`` (declared feed species and any user-forced species), and one
-    highest-peaking carrier of every fed-in element, so the element-potential equilibrium
-    never loses a constituent it must balance.
+    An optional species-count cap, ``max_species``, selects the highest-peaking species where a
+    bound on the slate size is wanted, for instance to test how large a set a case needs.
+    The cap is a ceiling rather than a target: it only ever discards the lowest-peaking
+    above-threshold species, and never fills the slate up to the cap with trace species.
+    Two kinds of species always survive the cap, and count against its limit: the mandatory
+    species passed in ``always_keep``, being declared feed species and any the user forces, and
+    one highest-peaking carrier of every fed-in element.
+    The element-potential equilibrium therefore never lacks a constituent it must balance.
 
     Parameters
     ----------

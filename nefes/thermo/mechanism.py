@@ -7,11 +7,12 @@ participants refer to species in that species_set. Reactions are needed only for
 finite-rate path and for the shared-Gibbs ``K_c`` route; equilibrium and mixture
 properties never need them.
 
-Reaction stoichiometry and modified-Arrhenius data are carried; mechanisms load from
-Cantera's YAML format through :meth:`Mechanism.from_cantera`, which reads a file path
-directly (a round-tripping subset of the format) or extracts from a live
-``cantera.Solution``. ``Mechanism`` proxies the species set's thermo interface so it can be
-passed anywhere a :class:`SpeciesSet` is expected.
+Reaction stoichiometry and modified-Arrhenius data are carried.
+Mechanisms load from Cantera's YAML format through :meth:`Mechanism.from_cantera`, which either
+reads a file path directly, over a round-tripping subset of the format, or extracts from a live
+``cantera.Solution``.
+``Mechanism`` presents the species set's own thermo methods, so it can be passed anywhere a
+:class:`SpeciesSet` is expected.
 
 Public: :class:`Reaction`, :class:`Mechanism`.
 """

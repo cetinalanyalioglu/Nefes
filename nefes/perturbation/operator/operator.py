@@ -1,13 +1,14 @@
 """The acoustic operator ``A(omega) = J_alg + i*omega*M + P(omega) + S(omega)``.
 
-The four blocks are the converged mean-flow Jacobian ``J_alg`` (the zero-frequency
-operator, reused verbatim from the complex-step machinery), the storage block ``M``
-(cavity/inline compliance and inertance), the duct phase propagation ``P(omega)``, and
-the dynamic-source feedback ``S(omega)`` of a flame or mass source.  Each has its
-producing elements and its stamp in ``stamps.py``.  All four ride a fixed-pattern fast
-path: the storage and source contributions accumulate onto their slots per ``omega`` and
-the duct phases overwrite theirs, so ``A(omega)`` is assembled in full with no slow-path
-fallback.
+The four blocks are as follows.
+``J_alg`` is the converged mean-flow Jacobian, the zero-frequency operator, reused verbatim from
+the complex-step derivative; ``M`` the storage block, holding cavity and inline compliance and
+inertance; ``P(omega)`` the duct phase propagation; and ``S(omega)`` the dynamic-source feedback
+of a flame or mass source.
+Each has its producing elements and its stamp in ``stamps.py``.
+All four take a fixed-pattern fast path: the storage and source contributions accumulate onto
+their slots per ``omega``, and the duct phases overwrite theirs, so ``A(omega)`` is assembled in
+full with no slow-path fallback.
 
 Public: :class:`AcousticBlocks`, :func:`build_acoustic_blocks`, :func:`assemble_acoustic`.
 """
@@ -547,20 +548,23 @@ def _build_plan(blocks: AcousticBlocks, with_boundaries):
 def assemble_acoustic(omega, blocks: AcousticBlocks, with_boundaries=True):
     """Stamp the full ``A(omega) = J_alg + i*omega*M + P(omega) + S(omega) + R(omega)``.
 
-    Fast path over :func:`_assemble_reference`: the sparsity pattern of ``A(omega)`` is
-    independent of ``omega`` (the stamps overwrite fixed rows/columns; only the duct
-    phases and any frequency-dependent terminal closure change values), so it is captured
-    once into a cached :class:`_AssemblyPlan` and each subsequent ``A(omega)`` is built by
-    scattering the few omega-dependent values into a copy of the omega-independent entries
+    Fast path over :func:`_assemble_reference`.
+    The sparsity pattern of ``A(omega)`` is independent of ``omega``, since the stamps overwrite
+    fixed rows and columns, and only the duct phases and any frequency-dependent terminal closure
+    change values.
+    It is therefore captured once into a cached :class:`_AssemblyPlan`, and each subsequent
+    ``A(omega)`` is built by scattering the few omega-dependent values into a copy of the
+    omega-independent entries
     -- no LIL build, no re-sort.  This is what makes the contour sweep (hundreds of
     factorizations) scale to large networks.  Results are identical to
     :func:`_assemble_reference` to round-off.
 
-    ``with_boundaries`` controls the terminal reflection closure ``R(omega)``; the plan is
-    cached per value on ``blocks``.  A dynamic source ``S(omega)`` and the storage block
-    ``i*omega*M`` both ride the fast path too -- their (frequency-dependent) contributions
-    are accumulated onto fixed slots per frequency, so the operator is assembled in full
-    (``A = J_alg + i*omega*M + P + S + R``) without ever falling back to the slow path.
+    ``with_boundaries`` controls the terminal reflection closure ``R(omega)``, and the plan is
+    cached per value on ``blocks``.
+    A dynamic source ``S(omega)`` and the storage block ``i*omega*M`` both take the fast path too,
+    since their frequency-dependent contributions accumulate onto fixed slots per frequency.
+    The operator is therefore assembled in full, as
+    ``A = J_alg + i*omega*M + P + S + R``, without ever falling back to the slow path.
 
     Parameters
     ----------

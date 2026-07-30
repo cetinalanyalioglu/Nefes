@@ -5,7 +5,7 @@ edges, along their own orientation: ``v_b = T_ba @ v_a``.
 A **scattering matrix** (SM) relates the *incoming* waves of the two stations to the *outgoing*
 ones, the split coming from characteristic analysis, through the sign of each wave speed
 ``(u+c, u-c, u)`` at the mean state.
-The two carry identical information and convert into each other.
+Both carry identical information, and convert into each other.
 A TM can additionally be re-expressed in any basis
 (:func:`~nefes.perturbation.operator.characteristics.basis_matrix`), by a per-station
 similarity.

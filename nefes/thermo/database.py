@@ -1,13 +1,13 @@
 """The master species database and the NASA Glenn / CEA ``thermo.inp`` reader.
 
-A :class:`SpeciesDatabase` is the master source of species thermodynamic data: the source
-you draw a working :class:`~nefes.thermo.species.SpeciesSet` from. By default it is the
-packaged NASA Glenn / CEA ``thermo.inp`` (the canonical NASA-9 database of McBride &
-Gordon, ~2000 species in a fixed-column FORTRAN format); a user may point it at another
-``thermo.inp``-format file or at a Cantera-YAML file (only the species block is read)
-through :meth:`SpeciesDatabase.from_file`. Parse once, :meth:`~SpeciesDatabase.search` by
-name, then :meth:`~SpeciesDatabase.select` the handful of species the equilibrium/property
-code consumes directly.
+A :class:`SpeciesDatabase` is the master source of species thermodynamic data, the source a
+working :class:`~nefes.thermo.species.SpeciesSet` is drawn from.
+By default it is the packaged NASA Glenn / CEA ``thermo.inp``, the canonical NASA-9 database of
+McBride & Gordon, holding some 2000 species in a fixed-column FORTRAN format.
+A user may point it at another ``thermo.inp``-format file, or at a Cantera-YAML file of which
+only the species block is read, through :meth:`SpeciesDatabase.from_file`.
+Parse once, :meth:`~SpeciesDatabase.search` by name, then :meth:`~SpeciesDatabase.select` the
+handful of species the equilibrium and property code reads directly.
 
     from nefes.thermo import SpeciesDatabase, Thermo
     db          = SpeciesDatabase()            # the packaged thermo.inp

@@ -95,12 +95,13 @@ def forced_response(prob, x_bar, freqs, *, eps=None, eps_fb=1e-6, u_floor=1e-8, 
 
     Notes
     -----
-    Acoustic, entropy, **and** transported reacting-scalar (composition) waves can all be
-    forced.  A scalar wave is driven by naming it in a terminal's ``driven`` set, and only at
-    a genuine inflow (where the convected waves enter the domain): the boundary right-hand side
-    then seats ``xi'`` at that terminal, and the wave convects and radiates sound downstream
-    wherever the linearization is inherited.  Setting ``isentropic=True`` pins only the entropy
-    wave; scalar waves are unaffected.
+    Acoustic, entropy, **and** transported reacting-scalar, that is composition, waves can all be
+    forced.
+    A scalar wave is driven by naming it in a terminal's ``driven`` set, and only at a genuine
+    inflow, where the convected waves enter the domain.
+    The boundary right-hand side then seats ``xi'`` at that terminal, and the wave convects and
+    radiates sound downstream wherever the linearization is inherited.
+    Setting ``isentropic=True`` pins only the entropy wave, leaving scalar waves unaffected.
     """
     freqs = np.asarray(freqs, dtype=float)
     node_bc = getattr(prob, "node_bc", None)
@@ -190,11 +191,13 @@ class ForcedResponse:
     def waves(self, edge):
         """Wave amplitudes at ``edge``: ``(f, g, h)`` then one convected amplitude per reacting scalar.
 
-        Shape ``(n_omega, n_char)``.  The acoustic/entropy block is the characteristic
-        transform ``L_e`` of the network unknowns; each transported scalar's perturbation is
-        already its own convected wave (the operator propagates it at the mean speed ``u``), so
-        it is surfaced as-is (identity) under the name in :attr:`wave_labels`.  Inert flow
-        (no scalars) returns just ``(f, g, h)`` exactly as before.
+        Shape ``(n_omega, n_char)``.
+        The acoustic and entropy block is the characteristic transform ``L_e`` of the network
+        unknowns.
+        Each transported scalar's perturbation is already its own convected wave, since the
+        operator propagates it at the mean speed ``u``, so it is reported as an identity under the
+        name in :attr:`wave_labels`.
+        Inert flow, carrying no scalars, returns just ``(f, g, h)``.
         """
         ns = self.n_solve
         na = self._n_acoustic

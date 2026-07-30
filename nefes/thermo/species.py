@@ -1,20 +1,22 @@
 """Species thermodynamic data and the :class:`SpeciesSet` container.
 
-A **species set** is the fixed, ordered set of chemical species an equilibrium or
-property calculation is posed over: each species carries an element composition, a molar
-mass and a NASA polynomial for its standard-state ``cp/h/s/g`` as a function of
-temperature. It carries **no reactions**; chemical equilibrium needs only the per-species
-thermodynamics (the element-potential formulation). Reactions live in a
-:class:`nefes.thermo.mechanism.Mechanism`, which *associates* a species set with a
-reaction set (the term "mechanism" is reserved for that combination).
+A **species set** is the fixed, ordered set of chemical species an equilibrium or property
+calculation is posed over.
+Each species carries an element composition, a molar mass, and a NASA polynomial for its
+standard-state ``cp/h/s/g`` as a function of temperature.
+It carries **no reactions**, since chemical equilibrium needs only the per-species
+thermodynamics, in the element-potential formulation.
+Reactions belong to a :class:`nefes.thermo.mechanism.Mechanism`, which *associates* a species set
+with a reaction set, and the term "mechanism" is reserved for that combination.
 
-A species set is usually drawn from a :class:`~nefes.thermo.database.SpeciesDatabase` (the master
-source) with :meth:`~nefes.thermo.database.SpeciesDatabase.select`. It can also be built
-directly from Cantera's YAML format through :meth:`SpeciesSet.from_cantera`, which adapts
-to its input: a file path (or parsed ``dict``) is read directly with no Cantera dependency,
-supporting the subset of the format the species set needs, while a live ``cantera.Solution`` is
-extracted through Cantera itself. Per-species ``cp,h,s,g(T)`` are evaluated
-complex-analytically in ``T``.
+A species set is usually drawn from a :class:`~nefes.thermo.database.SpeciesDatabase`, the
+master source, with :meth:`~nefes.thermo.database.SpeciesDatabase.select`.
+It can also be built directly from Cantera's YAML format through
+:meth:`SpeciesSet.from_cantera`, which adapts to its input.
+A file path, or a parsed ``dict``, is read directly with no Cantera dependency, over the subset
+of the format the species set needs, whereas a live ``cantera.Solution`` is extracted through
+Cantera itself.
+Per-species ``cp,h,s,g(T)`` are evaluated complex-analytically in ``T``.
 
 All species share one **canonical 9-term NASA representation** and are evaluated in a
 single vectorized expression over ``(n_species, 9)`` coefficient arrays, with no

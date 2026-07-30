@@ -44,11 +44,12 @@ def assert_single_component(conn: Connectivity) -> None:
     """Reject a model whose elements split into more than one disconnected sub-network.
 
     A single :class:`~nefes.shell.network.Network` must describe one connected flow circuit.
-    Two independent sub-networks that share no edge are almost always a wiring slip -- a
-    forgotten connection or a mistyped node index -- and would hand the steady solve an
-    independent, separately-gauged block per component (each needing its own pressure
-    reference), so the failure is easier to read here than as a singular Jacobian later.
-    Edges are treated as undirected; raises ``ValueError`` naming the lowest node of each
+    Two independent sub-networks that share no edge are almost always a wiring error, from a
+    forgotten connection or a mistyped node index.
+    They would hand the steady solve an independent, separately-gauged block per component, each
+    needing its own pressure reference, so the failure is easier to read here than as a singular
+    Jacobian later.
+    Edges are treated as undirected, and this raises ``ValueError`` naming the lowest node of each
     component when more than one is found.
 
     Parameters

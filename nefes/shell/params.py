@@ -1,11 +1,12 @@
 """Network-level parameter addressing: the inventory, ``get``/``set`` write paths and copies.
 
-The machinery behind :meth:`nefes.shell.network.Network.parameters` / ``get`` / ``set`` /
-``update`` / ``with_params``.  Addresses are dotted ``"element.param"`` strings (elements
-and edges by name, plus the bare network references ``p_ref`` / ``T_ref``); every write
-validates against the element's declared schema (:mod:`nefes.elements.parameters`) and
-fails closed -- an unknown address raises with near-match suggestions, never a silent
-no-op.
+What lies behind :meth:`nefes.shell.network.Network.parameters`, ``get``, ``set``, ``update``
+and ``with_params``.
+Addresses are dotted ``"element.param"`` strings, naming elements and edges, plus the bare
+network references ``p_ref`` and ``T_ref``.
+Every write validates against the element's declared schema
+(:mod:`nefes.elements.parameters`), and fails rather than proceeding: an unknown address raises
+with near-match suggestions, and never has no effect.
 
 Main exports: :func:`inventory`, :func:`get_param`, :func:`set_params`,
 :func:`update_params`, :func:`copy_network`, :class:`ParameterInfo`,

@@ -1,11 +1,14 @@
 """Static well-posedness diagnostics run on a network's wiring before it is solved.
 
-These checks read the topology only (never a solved state) to catch setups that compile but
-have no unique steady flow, so the cause is reported up front rather than surfacing as an
-opaque non-convergence.  The current check is the under-pinned junction: near its
-``recovery = 1`` limit a junction on the geometry-free recovery closure adds no flow resistance
-of its own, so each inflow must be pinned by the network; two total-pressure sources reaching it
-through no resistance leave the division of flow among the inflows undetermined.
+These checks read the topology only, never a solved state, to catch setups that compile but have
+no unique steady flow.
+The cause is then reported up front, rather than appearing later as an unexplained
+non-convergence.
+The current check is the under-pinned junction.
+Near its ``recovery = 1`` limit, a junction on the geometry-free recovery closure adds no flow
+resistance of its own, so the network must pin each inflow.
+Two total-pressure sources reaching it through no resistance leave the division of flow among the
+inflows undetermined.
 
 Exports: ``diagnose_junctions``.
 """

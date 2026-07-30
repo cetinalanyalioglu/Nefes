@@ -339,10 +339,10 @@ def jit_kernels(module_name, names, **options):
     A kernel module cannot carry ``@njit`` on its definitions.
     The ahead-of-time compiler needs to see a bare ``def`` to give it a C calling convention, and
     a decorator applied at run time hides that.
-    The decoration therefore happens here instead, once the module is fully defined, by rebinding
-    each name in the module's own namespace.
-    That is also the namespace the kernels resolve each other through, so a kernel calling
-    another still reaches the compiled one.
+    Decoration therefore happens here instead, once the module is fully defined, by rebinding each
+    name in the module's own namespace.
+    Kernels resolve each other through that same namespace, so a kernel calling another still
+    reaches the compiled one.
 
     Does nothing under the ahead-of-time and plain-Python backends: the first is already
     compiled, and the second is deliberately not.

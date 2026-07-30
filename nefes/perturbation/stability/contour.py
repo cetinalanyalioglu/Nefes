@@ -27,16 +27,18 @@ eigenvalues and eigenvectors.
 
 Completeness certificate
 ------------------------
-Beyn's SVD rank counts the modes its random probe *resolved*; it can silently
-under-count if the probe is too narrow or a contour encloses too many (especially symmetric)
-modes.  It can equally *over*-count: on a contour that encloses no eigenvalue the first
-moment ``A_0`` vanishes identically, so its singular values are pure quadrature error and a
-threshold taken relative to the largest of them (``svd_tol * s[0]``) sees full rank where the
-true rank is zero.  :func:`winding_count` supplies the independent truth: the argument
-principle counts the eigenvalues actually *inside* a contour from the winding of ``det A``
-(via :func:`lu_logdet_phase`, phases only -- the determinant's magnitude is never formed).
-Passing that integer back to :func:`beyn` as ``rank`` removes the threshold from the
-algorithm entirely, which is how the driver uses the pair.
+Beyn's SVD rank counts the modes its random probe *resolved*, and it can under-count without
+comment where the probe is too narrow, or where a contour encloses too many modes, above all
+symmetric ones.
+It can equally *over*-count.
+On a contour that encloses no eigenvalue the first moment ``A_0`` vanishes identically, so its
+singular values are pure quadrature error, and a threshold taken relative to the largest of them,
+``svd_tol * s[0]``, sees full rank where the true rank is zero.
+:func:`winding_count` supplies the independent answer: the argument principle counts the
+eigenvalues actually *inside* a contour from the winding of ``det A``, through
+:func:`lu_logdet_phase`, which reads phases only and never forms the determinant's magnitude.
+Passing that integer back to :func:`beyn` as ``rank`` removes the threshold from the algorithm
+entirely, which is how the search uses the pair.
 
 See also
 --------

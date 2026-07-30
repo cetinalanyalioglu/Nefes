@@ -17,12 +17,13 @@ _DEFAULT_TOP = 15
 def plot_sensitivities(sens, *, modes=None, top=_DEFAULT_TOP, title="Eigenvalue sensitivities", **layout):
     """Ranked bar chart of growth-rate sensitivities, one bar group per mode.
 
-    Each of the most influential parameters gets a horizontal bar per selected mode, whose
-    length is the growth-rate change for a +1% parameter change (for a zero-valued
-    parameter: for one probe step, so an unset volume or end correction still shows its
-    leverage).  Bars to the right (positive) push the mode toward instability and are
-    drawn in the unstable colour of :func:`plot_spectrum`; bars to the left stabilize.
-    The frequency shift rides along in the hover text.
+    Each of the most influential parameters gets a horizontal bar per selected mode, whose length
+    is the growth-rate change for a +1% parameter change.
+    For a zero-valued parameter it is the change over one probe step, so an unset volume or end
+    correction still shows its influence.
+    Bars to the right, being positive, move the mode toward instability, and are drawn in the
+    unstable colour of :func:`plot_spectrum`, whereas bars to the left stabilize it.
+    The frequency shift appears in the hover text.
 
     Parameters
     ----------

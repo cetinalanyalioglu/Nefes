@@ -8,7 +8,7 @@ would drop the imaginary seed).
 
 The recovered state is packed into a fixed-width edge-state table column ``est[:, e]``, with
 the slot layout below.
-The state proper, slots ``0..ES_CP``, is filled inline by ``recover_edge``.
+Slots ``0..ES_CP`` hold the state proper, filled inline by ``recover_edge``.
 The two caloric-derivative slots, ``ES_DHDRHO`` and ``ES_DHDP``, are filled separately by
 :func:`enrich_caloric` at a converged real state, because a reacting edge takes them from a
 complex step of its closure, which cannot ride the already-seeded residual and Jacobian

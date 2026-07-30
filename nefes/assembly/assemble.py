@@ -306,10 +306,10 @@ def _warm_cache(prob):
     """Fresh per-edge reacting warm-start cache and working space for one assembly pass.
 
     Each row opens ``Np + 3`` wide.
-    ``Np`` product moles and the temperature seed the equilibrium composition, and the two slots
-    after them seed the outer kinetic-energy density root, one per leg: ``Np + 1`` for the
-    equilibrium leg and ``Np + 2`` for the frozen one, since a marker-gated edge solves both at
-    its own density.
+    ``Np`` product moles and the temperature seed the equilibrium composition.
+    The two slots after them seed the outer kinetic-energy density root, one per leg: ``Np + 1``
+    for the equilibrium leg and ``Np + 2`` for the frozen one, since a marker-gated edge solves
+    both at its own density.
     That applies to reacting models only, and the perfect gas gets a row of ``KE_STATE_SLOTS``
     alone, which carries the recovered state.
 
@@ -323,8 +323,8 @@ def _warm_cache(prob):
     Both assembly passes reuse within themselves.
     The Jacobian re-solves each edge's closure once per (variable, edge) complex-step column, and
     seeds it from the freshly-recovered base state.
-    The residual recovers each edge once, although the kinetic-energy root evaluates the closure
-    repeatedly along the way, and each of those evaluations seeds from the last.
+    Recovering each edge once, the residual pass still evaluates the closure repeatedly inside the
+    kinetic-energy root, and each of those evaluations seeds from the last.
     The array is allocated fresh per call either way, so no state carries over between iterates to
     risk diverging the cold first solve.
     """

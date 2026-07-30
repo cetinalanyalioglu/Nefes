@@ -8,19 +8,21 @@ boundary rather than as a malformed operator.
 For every duct node the acoustic assembly requires:
 
 * degree 2 with the **pinned orientation** ``orient == (-1, +1)`` -- port 0 points
-  into the duct (tail station), port 1 out of it (head station).  Fixing the axis
-  this way lets the characteristic decomposition run without sign/label-swap
-  algebra; it is a graph-construction convention and does **not** constrain the mean
-  flow direction (the mean solve does not depend on direction, which is why it carries no
-  such check -- see the boundary-reversal note below);
+  into the duct at the tail station, and port 1 out of it at the head station.
+  Fixing the axis this way lets the characteristic decomposition run without sign or label
+  swapping.
+  It is a graph-construction convention, and does **not** constrain the mean flow direction,
+  since the mean solve does not depend on direction, which is why it carries no such check
+  (see the boundary-reversal note below);
 * a positive ``length``;
 * a strictly **subsonic** mean state on both incident edges -- the acoustic layer
   models subsonic propagation, so a sonic or supersonic edge is rejected.
 
-Boundary flow reversal (the mean flow entering at a head terminal or leaving at a
-tail) is supported: the genuine inlet/outlet are read from the mean flow direction,
-so the entropy seat and the duct entropy-phase row follow the flow rather than the
-element geometry (see ``response._seats_entropy`` and ``stamps.build_duct_stamps``).
+Boundary flow reversal is supported, meaning the mean flow entering at a head terminal or
+leaving at a tail.
+The genuine inlet and outlet are read from the mean flow direction, so the entropy seat and the
+duct entropy-phase row follow the flow rather than the element geometry (see
+``response._seats_entropy`` and ``stamps.build_duct_stamps``).
 """
 
 from ...assembly.recover import ES_M

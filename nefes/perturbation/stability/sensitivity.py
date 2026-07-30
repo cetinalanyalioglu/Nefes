@@ -6,14 +6,14 @@ eigenvalue with respect to any setup parameter ``p`` follows from one left eigen
 
     d omega / d p = - (y^H (dA/dp) x) / (y^H (dA/d omega) x).
 
-The parameter enters the operator twice: directly (a duct length in the phase term, a
-volume in the storage block) and through the mean flow it reshapes.  Both routes are
-captured by evaluating ``dA/dp`` along the *solution path*: the network is rebuilt with
-the parameter stepped, the mean-state shift is obtained from the already-factorized mean
-Jacobian (``d x_bar / d p = - J^-1 dR/dp``, one back-substitution), and the operator is
-re-assembled at the shifted state.  No mean flow is re-solved and no eigenvalue is
-re-searched, so probing every parameter of a network costs a fraction of a single
-eigenmode search.
+The parameter enters the operator twice: directly, as a duct length in the phase term or a volume
+in the storage block, and through the mean flow it reshapes.
+Both routes are captured by evaluating ``dA/dp`` along the *solution path*.
+The network is rebuilt with the parameter stepped, the mean-state shift is obtained from the
+already-factorized mean Jacobian, as ``d x_bar / d p = - J^-1 dR/dp`` in one back-substitution,
+and the operator is re-assembled at the shifted state.
+No mean flow is re-solved and no eigenvalue is re-searched, so probing every parameter of a
+network costs a fraction of a single eigenmode search.
 
 Main exports: :func:`eigenvalue_sensitivities`, :class:`EigenmodeSensitivityResult`,
 :class:`SensitivityWarning`.

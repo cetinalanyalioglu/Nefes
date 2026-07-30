@@ -1,8 +1,9 @@
 """Light and dark Plotly themes for Nefes figures.
 
-The palettes mirror the documentation theme (``docs/_theme/nefes-light.scss`` and its dark
-counterpart) and the Nemo interface, so a figure dropped into a page or a panel looks native
-there: the same ink and gray scale, the same ember accent, the same IBM Plex type.
+The palettes mirror the documentation theme, ``docs/_theme/nefes-light.scss`` and its dark
+counterpart, together with the Nemo interface.
+A figure placed in a page or a panel therefore matches its surroundings, carrying the same ink
+and gray scale, the same ember accent, and the same IBM Plex type.
 
 Importing this module registers three templates with Plotly: ``"nefes-light"``, ``"nefes-dark"``
 and ``"nefes"``, the last being an alias for whichever mode is active.  Every plotting routine

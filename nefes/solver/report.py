@@ -1,10 +1,10 @@
 """Diagnostics and reporting for the mean-flow solver.
 
-This module holds the output layer that sits beside the Newton control loop in
-``control.py`` but is not part of it: recovery of the full per-edge state table,
-the per-equation residual breakdown, the fixed-width / HTML formatters, and the
-``_Reporter`` progress printer the control loop drives.  Keeping them here leaves
-``control.py`` focused on the solve itself.
+This module holds the output layer that sits beside the Newton control loop in ``control.py``
+without being part of it.
+It covers recovery of the full per-edge state table, the per-equation residual breakdown, the
+fixed-width and HTML formatters, and the ``_Reporter`` progress printer the control loop drives.
+Keeping them here leaves ``control.py`` concerned with the solve itself.
 """
 
 from dataclasses import dataclass
@@ -27,11 +27,11 @@ from ..thermo.api import PERFECT_GAS
 class _Reporter:
     """Newton-progress printer (see ``solve``'s ``verbose``/``progress_interval``).
 
-    ``level`` 0 is silent; 1 prints a one-line gross-residual summary per continuation
-    stage; 2 additionally prints the scaled residual broken down by equation kind
-    (mass, pressure, energy, then each composition scalar) every ``interval``
-    iterations within a stage -- a column header once per stage, then the per-group
-    2-norms on each iteration line.
+    ``level`` 0 is silent, and 1 prints a one-line gross-residual summary per continuation stage.
+    ``level`` 2 additionally prints the scaled residual by equation kind, being mass, pressure,
+    energy, then each composition scalar, every ``interval`` iterations within a stage.
+    That gives a column header once per stage, then the per-group 2-norms on each iteration
+    line.
     """
 
     level: int = 0
@@ -283,12 +283,12 @@ def scalar_field_labels(prob: Any) -> List[str]:
 def residual_labels(prob: Any) -> List[str]:
     """Human-readable label for every residual equation, in row order.
 
-    The residual vector is laid out as the element (node) equations first -- each
-    element contributes its band-1 algebraic rows (a mass balance plus pressure
-    couplings for an interior element, or a single boundary row) -- followed by the
-    per-edge advected-scalar transport equations (total enthalpy ``h_t`` for every
-    edge, then each composition scalar for every edge).  This returns one label per
-    row so a residual vector can be read equation-by-equation.
+    The residual vector is laid out with the element, that is node, equations first.
+    Each element contributes its band-1 algebraic rows, a mass balance plus pressure couplings for
+    an interior element, or a single boundary row.
+    Those are followed by the per-edge advected-scalar transport equations: total enthalpy ``h_t``
+    for every edge, then each composition scalar for every edge.
+    This returns one label per row, so a residual vector can be read equation by equation.
 
     Parameters
     ----------

@@ -1,11 +1,12 @@
 """MathJax for the ``$...$`` labels of Plotly figures in a notebook (:func:`use_mathjax`).
 
-Plotly typesets math in a figure label only when the page holding the figure carries
-MathJax under the global name ``MathJax``.  JupyterLab and Jupyter Notebook 7 do render
-math in their own Markdown cells, but keep their MathJax packed inside the application
-bundle, where Plotly cannot reach it, so a figure label shows its source (``$S_{11}$``)
-instead of the symbol.  :func:`use_mathjax` puts a copy in the page; call it next to the
-theme, at the top of a notebook::
+Plotly typesets math in a figure label only when the page holding the figure carries MathJax
+under the global name ``MathJax``.
+JupyterLab and Jupyter Notebook 7 do render math in their own Markdown cells, although they keep
+their MathJax inside the application bundle, where Plotly cannot reach it.
+A figure label therefore shows its source, ``$S_{11}$``, instead of the symbol.
+:func:`use_mathjax` puts a copy in the page; call it next to the theme, at the top of a
+notebook::
 
     from nefes.plotting import use_mathjax, use_nefes_theme
 

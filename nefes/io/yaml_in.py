@@ -817,7 +817,7 @@ def _saved_state(doc: dict, prob, dataset: str):
 
     A composite element makes the two differ, being one node on the canvas and several once
     expanded.
-    The series under ``data`` then cover the drawn elements alone, because that is what the UI
+    Its series under ``data`` then cover the drawn elements alone, because that is what the UI
     binds them to, and the state over every edge travels in a ``solverState`` section the UI
     neither reads nor keeps.
     This prefers that section when it is there.

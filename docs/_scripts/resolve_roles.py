@@ -73,7 +73,9 @@ NO_FINAL_MATCH = frozenset({"mod"})
 ANCHOR_PATTERN = re.compile(r"^#+[ \t]+.*\{[ \t]*#([^\s}]+)[ \t]*\}[ \t]*$", re.MULTILINE)
 
 #  A link quartodoc writes in its own summary tables, as in
-#  ``| [problem](#nefes.shell.Network.problem) | The compiled problem ... |``.
+#  ``| [problem](#nefes.shell.Network.problem) | The compiled problem ... |``.  Only the
+#  ones naming a documented object are considered; a link to a section heading such as
+#  ``[the parameters](#parameters)`` is none of this pass's business.
 SUMMARY_LINK_PATTERN = re.compile(r"\[([^\]`\n]+)\]\(#([^)\s]+)\)")
 
 #  How many unresolved targets to name before summarizing the rest.
@@ -255,8 +257,8 @@ def rewrite_text(
         target.
     anchors : dict of {str : set of str}, optional
         Link destinations per page, from ``collect_anchors``.  When given, a target whose
-        destination is absent is left as plain code, and a summary-table link with no
-        destination is reduced to its name.
+        destination is absent is left as plain code, and a summary-table link naming a
+        documented object with no destination is reduced to that name.
 
     Returns
     -------
@@ -290,7 +292,9 @@ def rewrite_text(
 
     def summary(match: re.Match[str]) -> str:
         name, fragment = match.group(1), match.group(2)
-        if anchors is None or fragment in anchors.get(stem, set()):
+        if anchors is None or fragment not in inv.uri_of:
+            return match.group(0)
+        if fragment in anchors.get(stem, set()):
             return match.group(0)
         counts["unlinked"] += 1
         return name
@@ -364,6 +368,13 @@ def main(argv: list[str] | None = None) -> int:
         print(f"  undocumented: {target} ({count})")
     if len(shown) < len(unresolved):
         print(f"  ... and {len(unresolved) - len(shown)} more; pass --verbose to list them")
+    if not inv.uri_of and tally["plain"]:
+        #  Every marker was left as code because there was nothing to match it against.
+        #  Say so: an empty inventory means the quartodoc build has not run, or it failed.
+        print(
+            f"resolve_roles: {INVENTORY.name} lists no objects, so no marker could be linked",
+            file=sys.stderr,
+        )
     return 0
 
 

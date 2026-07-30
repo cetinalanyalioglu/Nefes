@@ -8,6 +8,7 @@ as plain code, and change nothing on a second run.
 
 import importlib.util
 import re
+import shutil
 import sys
 from collections import Counter
 from pathlib import Path
@@ -47,6 +48,7 @@ def inv():
         "nefes.shell.Solution": "reference/api/shell.Solution.html#nefes.shell.Solution",
         "nefes.shell.network.Solution": "reference/api/shell.Solution.html#nefes.shell.Solution",
         "nefes.shell.Network.solve": "reference/api/shell.Network.html#nefes.shell.Network.solve",
+        "nefes.shell.Network.problem": "reference/api/shell.Network.html#nefes.shell.Network.problem",
         "nefes.shell.network.Network.to_yaml": "reference/api/shell.Network.html#nefes.shell.Network.to_yaml",
         "nefes.shell.network.Solution.to_yaml": "reference/api/shell.Solution.html#nefes.shell.Solution.to_yaml",
         "nefes.shell.network.Network.trajectory": "reference/api/shell.Network.html#nefes.shell.Network.trajectory",
@@ -202,28 +204,49 @@ def test_missing_inventory_reads_as_empty(tmp_path: Path) -> None:
     assert rr.rewrite_text("See :meth:`solve`.", "shell.Network", empty) == "See `solve`."
 
 
-def test_generated_pages_carry_no_markers_left() -> None:
-    """Whatever is on disk under reference/api has already been through the pass."""
-    pages = _generated_pages()
-    offenders = [p.name for p in pages if rr.ROLE_PATTERN.search(p.read_text(encoding="utf-8"))]
-    assert offenders == []
+def test_heading_link_written_by_hand_survives(inv) -> None:
+    """Only a link naming a documented object is judged; a section link is left alone."""
+    anchors = {"shell.Network": {"nefes.shell.Network.solve"}}
+    text = "Read [the parameters](#parameters) below.\n"
+    assert rr.rewrite_text(text, "shell.Network", inv, None, anchors) == text
 
 
-def test_generated_pages_have_no_link_that_lands_nowhere() -> None:
-    """Every same-page link on the generated pages points at a heading that exists."""
-    pages = _generated_pages()
-    anchors = rr.collect_anchors(pages[0].parent)
-    dead = []
+def test_empty_inventory_leaves_the_summary_links_alone(inv) -> None:
+    """With nothing to match against, the pass must not strip the links already there."""
+    text = "| [solve](#nefes.shell.Network.solve) | Solve the mean flow. |\n"
+    anchors = {"shell.Network": set()}
+    assert rr.rewrite_text(text, "shell.Network", rr.Inventory(), None, anchors) == text
+
+
+def test_the_whole_generated_reference_comes_out_clean(tmp_path: Path) -> None:
+    """Run the pass over a copy of the real pages: no marker left, and no link left dead.
+
+    This is the end-to-end claim, on the real corpus rather than a stand-in.  A copy is used
+    so the result does not depend on whether the pages on disk have been through the pass.
+    """
+    source = REPO_ROOT / "docs" / "reference" / "api"
+    pages = sorted(source.glob("*.qmd"))
+    if not pages or not (REPO_ROOT / "docs" / "objects.json").exists():
+        pytest.skip("the API pages and their inventory are generated at doc build time")
     for page in pages:
-        for _tick, _name, fragment in re.findall(r"\[(`?)([^\]]+)\1\]\(#([^)\s]+)\)", page.read_text()):
-            if fragment not in anchors[page.stem]:
+        shutil.copy(page, tmp_path / page.name)
+
+    inv = rr.load_inventory(REPO_ROOT / "docs" / "objects.json")
+    anchors = rr.collect_anchors(tmp_path)
+    tally: Counter = Counter()
+    for page in sorted(tmp_path.glob("*.qmd")):
+        rr.rewrite_page(page, inv, tally, anchors)
+
+    dead, markers, links = [], [], 0
+    for page in sorted(tmp_path.glob("*.qmd")):
+        text = page.read_text(encoding="utf-8")
+        if rr.ROLE_PATTERN.search(text):
+            markers.append(page.name)
+        for tick, _name, fragment in re.findall(r"\[(`?)([^\]]+)\1\]\(#([^)\s]+)\)", text):
+            links += bool(tick)
+            if fragment in inv.uri_of and fragment not in anchors[page.stem]:
                 dead.append((page.name, fragment))
+    assert markers == []
     assert dead == []
-
-
-def _generated_pages() -> list[Path]:
-    """The API pages, or a skip when the docs have not been built in this checkout."""
-    pages = sorted((REPO_ROOT / "docs" / "reference" / "api").glob("*.qmd"))
-    if not pages:
-        pytest.skip("the API pages are generated at doc build time and are not checked in")
-    return pages
+    assert links > 0, "the reference should carry cross-reference links"
+    assert tally["plain"] == 0 or tally["linked"] > 0

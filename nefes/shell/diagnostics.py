@@ -1,6 +1,6 @@
 """Static well-posedness diagnostics run on a network's wiring before it is solved.
 
-These checks read the topology only, never a solved state, to catch setups that compile but have
+These checks read the topology only, never a solved state, to detect setups that compile but have
 no unique steady flow.
 Reporting the cause up front is better than letting it appear later as an unexplained
 non-convergence.

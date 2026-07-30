@@ -93,7 +93,7 @@ Robustness turns instead on the equation structure of [equation structure](equat
 
 ## What the characteristics are actually for {#sec-char-roles}
 
-The wave language earns its place not in the mean-flow solve but in three other roles, each of which the map above makes exact.
+The wave language is justified not in the mean-flow solve but in three other roles, each of which the map above makes exact.
 
 1. **Counting and well-posedness.** The characteristic decomposition is what tells one how many boundary and jump conditions a well-posed problem needs, and on which side each belongs, since an inflow carries conditions its outflow does not. The fixed per-edge split of [equation structure](equation-structure.md#sec-eqstruct-fixed-split) is the smooth, direction-independent realization of that count.
 2. **Diagnostics.** Any residual or Newton update can be read per edge as three wave amplitudes through $\mathbf{L}_e$, which makes the state of the iteration physically readable. At the converged mean state the residual-driven wave amplitudes vanish identically, which says that no unbalanced waves remain.

@@ -14,7 +14,7 @@ them is in play before any kernel is imported:
 
 The backend follows the ``NEFES_BACKEND`` environment variable, whose default
 ``auto`` takes the fastest one available.  Naming a backend that is not installed
-is an error rather than a silent downgrade, so a run never quietly loses the
+is an error rather than an unreported fallback, so a run never quietly loses the
 performance it was asked for.
 
 The kernels take their ``njit`` from here rather than from numba directly.  Under
@@ -338,7 +338,7 @@ def jit_kernels(module_name, names, **options):
 
     A kernel module cannot carry ``@njit`` on its definitions.
     The ahead-of-time compiler needs to see a bare ``def`` to give it a C calling convention, and
-    a decorator applied at run time hides that.
+    a decorator applied at run time conceals that.
     Decoration therefore happens here instead, once the module is fully defined, by rebinding each
     name in the module's own namespace.
     Kernels resolve each other through that same namespace, so a kernel calling another still

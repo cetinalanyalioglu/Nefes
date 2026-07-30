@@ -61,7 +61,7 @@ Every write validates against the element's declared schema before anything is s
 ValueError: mdot must be >= 0 [kg/s] (got -0.1) on MassFlowInlet 'inlet'
 ```
 
-Three write paths deserve a remark:
+Three write paths warrant a remark:
 
 1. **Composites are rebuilt, never patched.**
    Setting `"orifice.throat_area"` re-runs the orifice factory with the merged parameters and swaps in the fresh spec, so the derived sub-elements and internal edges are regenerated consistently.

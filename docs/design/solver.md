@@ -124,7 +124,7 @@ Beside the physical subsonic root, the steady equations admit a spurious superso
 The present scope is subsonic (see [scope and limitations](../theory/limitations.md#sec-limits-mean-flow)), so a converged solve carrying a supersonic edge is checked before it is returned.
 When it does, the solver re-solves once from a near-stagnation seed, which reliably reaches the subsonic branch when one exists, and keeps that recovery only if it lowers the peak Mach number.
 What remains after the recovery is then judged in two bands.
-A flow a hair past a sonic throat, an over-driven orifice that chokes and sits just supersonic on the isentropic relation, is kept with a warning as a near-choke state at the edge of the scope.
+A flow marginally past a sonic throat, an over-driven orifice that chokes and lies just supersonic on the isentropic relation, is kept with a warning as a near-choke state at the edge of the scope.
 A flow running *far* past the speed of sound is instead the spurious or ill-posed branch, which indicates an over-critical demand or a resistance-free loop (see [the modeling guide](../reference/modeling-guide.md)).
 Such a solve is returned marked not converged, so a strongly supersonic result is never handed back as an accepted solution.
 The check is on by default, and `nefes.config.enforce_subsonic = False`, or the same argument per solve, accepts the raw branch regardless of Mach number.

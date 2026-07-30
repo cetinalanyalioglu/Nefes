@@ -671,7 +671,7 @@ class TrajectoryResult:
         """Plot frequency (top) and growth rate (bottom) against the swept parameter.
 
         Two stacked panels sharing the parameter axis; clearer than the complex-plane view for
-        reading a monotone trend (e.g. an ITA mode's growth diving as a gain is dialed to zero).
+        reading a monotone trend (e.g. an ITA mode's growth diving as a gain is set to zero).
 
         Returns
         -------

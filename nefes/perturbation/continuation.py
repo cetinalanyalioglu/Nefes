@@ -19,7 +19,7 @@ Two routes close that gap, and the choice follows from the physics of the respon
   the recommended default.
 * If the response **rings** -- a cavity damper, a resonant end plate, anything with an
   internal resonator whose decay outlasts a reasonable memory length -- its transfer
-  function genuinely has poles, and a rational fit is the honest description.  That is
+  function genuinely has poles, and a rational fit is the correct description.  That is
   what this module provides.
 
 :class:`RationalFit` fits the tabulated samples with a **barycentric rational function**

@@ -707,7 +707,7 @@ def eigenmodes(
         :attr:`EigenmodeResult.contour`.
     n_nodes : int, optional
         Quadrature points on the contour (default 128).  Trapezoidal quadrature
-        converges exponentially, so more points buy accuracy at low cost; each costs one
+        converges exponentially, so more points gain accuracy at low cost; each costs one
         sparse factorization.
     n_probe : int, optional
         Beyn probe-block width (upper bound on the modes resolved per call).

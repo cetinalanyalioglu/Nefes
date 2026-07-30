@@ -54,13 +54,13 @@ from .report import _Reporter, states_table
 
 # Mach above which an edge is treated as genuinely supersonic (outside the subsonic scope)
 # rather than a smoothed sonic throat: the choking complementarity's Fischer-Burmeister floor
-# lets a choked edge sit a hair above M = 1, so the threshold clears that band while catching
+# lets a choked edge settle marginally above M = 1, so the threshold clears that band while detecting
 # the spurious supersonic branch (which runs well above it).
 SUPERSONIC_TOL = 1.01
 
 # Mach above which an unremovable supersonic edge is a clear scope violation rather than a
 # marginal near-choke overshoot, so the solve is not reported as converged.  Between SUPERSONIC_TOL
-# and this bound the edge is a hair past a sonic throat (e.g. an over-driven orifice) and is kept
+# and this bound the edge is marginally past a sonic throat (e.g. an over-driven orifice) and is kept
 # with a warning; above it the state is on the spurious/ill-posed supersonic branch a resistance-
 # free loop or over-critical demand can produce (running to many times sonic), which must never be
 # handed back as an accepted solution.

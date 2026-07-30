@@ -16,7 +16,7 @@ The one price is a discipline on how residuals are written — they must be comp
 
 ## The finite-difference dilemma {#sec-cs-fd-dilemma}
 
-A derivative approximated by a finite difference must balance two errors that pull in opposite directions as the step $h$ shrinks.
+A derivative approximated by a finite difference must balance two errors that act in opposite directions as the step $h$ shrinks.
 Its *truncation* error falls as $h^2$ for a central difference, which argues for a small step.
 That same difference *subtracts two nearly equal numbers*, $R(x+h) - R(x-h)$, and the subtraction amplifies floating-point round-off as $\varepsilon_{\text{mach}}/h$, which argues for a large one.
 The total error is therefore minimized at an intermediate step and cannot be driven below an irreducible floor, given for the central difference as:

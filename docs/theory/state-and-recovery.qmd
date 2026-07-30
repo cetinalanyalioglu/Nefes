@@ -255,7 +255,7 @@ fig2.update_layout(xaxis_title="Mach number  M", yaxis_title="ṁ √T_t / (A p_
 fig2
 ```
 
-A solver whose intermediate iterates roam freely would meet every one of these features as a trap, and a solver that must *discover* the flow regime cannot be handed this branch fork at its innermost step.
+A solver whose intermediate iterates roam freely would meet every one of these features as a failure point, and a solver that must *discover* the flow regime cannot be handed this branch fork at its innermost step.
 Choosing static $p$ rather than $p_t$ collapses the fork to the single monotone root proved above, which is the whole reason for the variable set of this framework.
 
 With the state recovered on every edge, how the balances and transport relations are counted and assigned is [equation structure](equation-structure.md).

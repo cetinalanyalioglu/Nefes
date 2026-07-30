@@ -11,7 +11,7 @@ The omega-dependent blocks and terminal closures:
   release on the downstream energy row, or a mass source's fluctuating injection on its
   node rows, each driven by a frequency-domain transfer function of a reference-edge
   fluctuation (:func:`build_source_stamps`).
-* ``stamp_transfer_matrix`` -- a blackbox 2-port's ``w_down = TM(omega) w_up`` relation,
+* ``stamp_transfer_matrix`` -- a prescribed-response 2-port's ``w_down = TM(omega) w_up`` relation,
   overwriting the element's acoustic rows (:func:`build_tm_stamps`).
 * ``stamp_boundaries`` -- the terminal reflection closures ``R(omega)`` of each explicit
   :class:`~nefes.perturbation.operator.boundary_bc.PerturbationBC`.

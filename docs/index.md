@@ -26,7 +26,7 @@ The physics and mathematics, each document opening with its assumptions ledger a
 - `theory/dynamic-sources.md` — the flame response (flame transfer function / n–τ) and compositional noise.
 - `theory/analyses.md` — forced response and scattering, eigenmodes, real-frequency stability, energy budget, and the frequency-domain transfer/scattering-matrix descriptors.
 - `theory/identification.md` — the inverse analysis: de-embedding an element's dynamic response from a measured network transfer matrix.
-- `theory/limitations.md` — scope boundaries and honest open ends.
+- `theory/limitations.md` — scope boundaries and open ends stated plainly.
 
 ## Part II — Design philosophy
 

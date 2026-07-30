@@ -64,7 +64,7 @@ $$
 
 where $Z_i$ is the transported mixture fraction of feed stream $i$, $\mathbf{Y}_{\text{el}}^{(i)}$ is that feed stream's fixed elemental composition, and $K$ is the number of feed streams.
 The expansion is linear, so the species set only ever receives an elemental or species composition, never a network-specific mixture fraction.
-Keeping the species set independent of the network is exactly what that separation buys.
+Keeping the species set independent of the network is exactly what that separation gives.
 The donor mixes of [transport](transport.qmd#sec-transport-donor-enthalpy) are convex combinations, so the transported fractions stay realizable at convergence, non-negative and summing to one, without any clipping.
 Each mixture fraction adds exactly one unknown and one transport row per edge, which preserves the square $(3 + N_s)E$ system of [equation structure](equation-structure.md#sec-eqstruct-transported-scalars).
 Combustion then requires no special element: it occurs wherever streams of differing mixture fraction meet and mix at a junction, and the equilibrium closure reports the burnt state there (tests: `test_passive_tracer_mixes_mass_weighted`, `test_problem_has_extra_scalar`, `test_branched_mixing_converges_from_seed`).

@@ -143,7 +143,7 @@ def _with_node(descriptors, n_nodes, node, value):
 
 
 # ==========================================================================
-# transfer-matrix (blackbox 2-port) identification
+# transfer-matrix (prescribed-response 2-port) identification
 # ==========================================================================
 
 

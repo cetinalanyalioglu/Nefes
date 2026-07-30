@@ -86,7 +86,7 @@ $$
 
 where subscripts $0$ and $1$ denote the upstream and downstream faces and $\widehat{f}, \widehat{g}, \widehat{h}$ the downstream-acoustic, upstream-acoustic, and entropy amplitudes.
 It can be interpreted directly: the downstream wave arrives at the far face delayed by its transit time and phase-shifted accordingly, and likewise for the upstream wave running back and the entropy spot convected along.
-This is where the wave language of [characteristics](characteristics.md#sec-char-roles) earns its place — the propagation is diagonal in $(f, g, h)$ and would be dense in any other basis — and any transported composition scalar convects with the entropy wave at $\tau_u$.
+This is where the wave language of [characteristics](characteristics.md#sec-char-roles) is justified — the propagation is diagonal in $(f, g, h)$ and would be dense in any other basis — and any transported composition scalar convects with the entropy wave at $\tau_u$.
 At a quiescent mean state the entropy path is stationary and its phase decouples, and the block reduces to continuity at $\omega = 0$, consistent with the transparency of a duct to the mean flow (tests: `test_meanflow_duct_tau_plus_phase`, `test_duct_scattering_is_lossless_phase`, `test_duct_entropy_phase_and_decoupling`).
 
 ## The source block {#sec-perturb-source-block}
@@ -136,7 +136,7 @@ The economy of the method is best seen as a ledger of which rows the base Jacobi
 - **Added onto**: the storage block $\mathrm{i}\omega\mathbf{M}$ accumulates onto the conservation rows, and the source block $\mathbf{S}(\omega)$ onto the flame's energy row — neither disturbs the inherited entries.
 - **Overwritten**: a duct's continuity rows become the propagation phases $\mathbf{P}(\omega)$, and a terminal row becomes its reflection closure. A transfer-matrix element's rows become its prescribed two-port relation (see [elements](elements.md#sec-elements-transfer-matrix)). Under an isentropic reduction the pin $\widehat{h}_e = 0$ replaces the entropy-transport rows.
 
-The isentropic reduction deserves a remark, because it is the default for a purely acoustic study.
+The isentropic reduction warrants a remark, because it is the default for a purely acoustic study.
 Pinning the entropy amplitude to zero on every edge, $\widehat{\varrho}' = \widehat{p}'/\overline{c}^{\,2}$, removes the convected wave and leaves a two-amplitude $(f, g)$ acoustics.
 That is *exact* for the acoustic spectrum of a flow with no entropy sources, and it is what one wants when comparing against classical duct-acoustic results.
 One class of edges is exempt from the pin: the energy rows immediately downstream of heat addition, active or steady.

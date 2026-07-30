@@ -80,7 +80,7 @@ For a multi-input flame it says that the reference fluctuations of the several t
 The recovered value at such a frequency is not to be trusted.
 The recovery degrades in an orderly way rather than failing catastrophically as the conditioning worsens, so the diagnostic is the honest reading of *where* the identification is reliable (tests: `test_identify_noise_degrades_gracefully`, `test_identify_multi_input_ftf`).
 
-Two interpretive points deserve to be stated plainly.
+Two interpretive points are worth stating plainly.
 First, transfer-matrix identification can target an interior element that also carries active flame feedback.
 In the reference operator $\mathbf{A}_0$ that node's dynamic source is set acoustically silent.
 An identity transfer matrix replaces its perturbation acoustics, while the mean-flow jump is left unchanged.

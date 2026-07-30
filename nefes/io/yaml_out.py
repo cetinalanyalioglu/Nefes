@@ -656,7 +656,7 @@ def _chemistry_items(network, solution, edges):
     stream becomes one edge field ``xi:<stream>``; a reacting network additionally gets a
     ``burnt`` edge field (``0`` fresh / ``1`` burnt per edge) and one edge field ``Y:<species>``
     per species present anywhere (mass fraction, ``0`` where the species is absent).  Light
-    enough to always include -- the per-edge chemistry the solver otherwise hides behind the
+    enough to always include -- the per-edge chemistry the solver otherwise does not report behind the
     conserved mixture fractions.
 
     ``edges`` is the edge list the mean-flow dataset was built over, so the two stay the

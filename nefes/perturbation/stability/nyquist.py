@@ -14,7 +14,7 @@ entropy ``h`` or a composition scalar, ``isentropic=False`` on a flowing network
   response.
 * The count is a **robust integer**.  A flowing network with convected waves fills the
   spectrum with dense, near-marginal entropy/composition modes (period ``~ u/L``) that
-  defeat the contour method's rank-revealing step and completeness certificate; the
+  overwhelm the contour method's rank-revealing step and completeness certificate; the
   argument-principle winding on the real axis sidesteps them.
 * No **overflow**.  The convected phase ``e^{-i omega tau_c}`` (``tau_c = L/u``) grows
   like ``e^{Im(omega) tau_c}`` and overflows float64 at the complex frequencies the
@@ -844,7 +844,7 @@ class NyquistResponse:
 #
 # The contour eigensolver tracks where the *modes* sit, so a parameter sweep of it
 # (:func:`nefes.perturbation.eigenvalue_trajectory`) draws each eigenvalue's path in the complex
-# plane.  That breaks down once a convected entropy / composition wave is retained or the flame
+# plane.  That fails once a convected entropy / composition wave is retained or the flame
 # response is a measured table -- the very regime this Nyquist driver was built for.  There the
 # right "trajectory" is not a mode path but the **stability verdict over the sweep**: how the
 # unstable-mode count, the margin to the critical point, and the onset (crossing) frequencies move

@@ -344,7 +344,7 @@ That is the boundary in the current shape of the code, and moving it means remov
 
 ## Selecting and building {#sec-backends-building}
 
-`NEFES_BACKEND` selects the backend and `nefes.backend()` reports it; naming one that is not installed is an error rather than a silent downgrade, so a run never quietly loses the speed it asked for.
+`NEFES_BACKEND` selects the backend and `nefes.backend()` reports it; naming one that is not installed is an error rather than an unreported fallback, so a run never quietly loses the speed it asked for.
 The ahead-of-time build is opt-in and needs a C compiler:
 
 ``` bash
@@ -375,7 +375,7 @@ The build copies each kernel source into `nefes/_accel` and *then* compiles it, 
 What the backend looks for is therefore a built extension rather than the directory that holds one.
 Otherwise such an install announces the compiled backend and runs every kernel as plain Python, which is the shortfall this design is otherwise careful to report.
 
-There is one trap that only a bare install springs.
+There is one failure that only a bare install produces.
 The redirect that points a kernel's import name at its compiled twin is placed ahead of the ordinary import path, so it is consulted about every module the session loads.
 That includes any module it imports itself, which is then asked back through it.
 `importlib.util` was imported inside it, and a desktop session never noticed, because numba imports that module long before.
@@ -386,7 +386,7 @@ The hook now imports nothing at all.
 
 A compiled kernel and a jitted one cannot share an array between them.
 The compiled side holds a typed buffer, and handing that to a numba function passes a memoryview object rather than the array numba expects, which it refuses to type.
-Declaring the parameter untyped avoids it, at the cost of the typing that made compiling the module worth it.
+Declaring the parameter untyped avoids it, at the cost of the typing that made compiling the module worthwhile.
 
 So a module can be compiled once every kernel it calls has been, and not before — which fixes the order, bottom-up along the call graph:
 

@@ -1,7 +1,7 @@
 # Well-posedness of the mean-flow system
 
 The variable choice of [state and recovery](state-and-recovery.qmd#sec-state-variable-set), the fixed equation split of [equation structure](equation-structure.md#sec-eqstruct-fixed-split), the smooth upwinding of [transport](transport.qmd#sec-transport-edge-equation), and the artificial-resistance term of [elements](elements.md#sec-elements-stabilization) are not matters of taste.
-Each repairs a *structural* singularity that defeats a formulation which is physically correct yet numerically hopeless — a set of equations that state the right physics and still cannot be solved from a general starting point.
+Each repairs a *structural* singularity that breaks a formulation which is physically correct yet numerically hopeless — a set of equations that state the right physics and still cannot be solved from a general starting point.
 This document collects those failure modes, because each is a property of compressible-network equations rather than a tuning problem, and understanding them is what justifies the design decisions taken earlier.
 
 The organizing object is the Jacobian, the matrix of first-order sensitivities on which Newton's method entirely relies (see [the solver](../design/solver.md)).
@@ -66,7 +66,8 @@ $$
 where $M$ is the Mach number and the dynamic head is quadratic in the mass flow.
 Its sensitivity to the flow, $\partial(p_t - p)/\partial\dot m \propto \dot m$, therefore vanishes at $\dot m = 0$.
 In a network driven *only* by pressure boundary conditions — with no mass-flow specification anywhere — the pressure residuals thus have zero first-order sensitivity to every flow unknown at the quiescent state.
-Newton's method, which moves entirely on first-order sensitivities, sees a flat landscape and no reason to set the flows in motion: zero flow is a stationary point, and descent-type iterations stall on or near it.
+Newton's method moves entirely on first-order sensitivities, so it finds nothing to act on and no reason to set the flows in motion.
+Zero flow is a stationary point, and descent-type iterations stall on or near it.
 
 It is worth recording that this failure is not peculiar to compressible networks; it is the same degeneracy that hydraulic pipe-network solvers have long contended with, reached by a different physical route.
 There the pressure–flow coupling comes from the friction loss law $\Delta p = R\,|Q|^{n-1}Q$ with $n$ between $1.85$ and $2$ rather than from the dynamic head, but its derivative $nR|Q|^{n-1}$ vanishes at rest just the same.

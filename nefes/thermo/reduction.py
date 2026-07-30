@@ -80,7 +80,7 @@ class ReductionResult:
         Kept species names.
     report : dict
         Diagnostics (candidate/kept counts, per-species peak mole fraction, samples used),
-        intended to be echoed so the reduction is auditable rather than a black box.
+        intended to be echoed so the reduction is auditable rather than a prescribed response.
     """
 
     species: List[str]

@@ -12,8 +12,9 @@ script reports the connective density per file so that a stripped section is vis
 The script reads three kinds of source.  Markdown and Quarto files are read as prose, minus the
 fenced code, the display equations, and the tables.  Notebooks contribute their Markdown cells.
 Python files contribute their docstrings and their comments, split so that the rules can bind
-where the rule set says they bind: the extended discussion of a module or class docstring takes
-the full sentence-length treatment, whereas a parameter description does not.
+where the rule set says they bind.  The extended discussion of a module or class docstring takes
+the full sentence-length treatment, whereas a parameter description does not.  Since Python prose
+is column-wrapped, the wrapped lines are rejoined before any sentence is measured.
 
 Main entry points: :func:`check_paths` returns the findings for a set of files, and :func:`main`
 renders them for the terminal.
@@ -644,6 +645,50 @@ def classify_notebook(path: str, source: str) -> list[Line]:
     return out
 
 
+# Python prose is wrapped to a column, so a sentence spans several source lines.  These mark the
+# lines that must never be joined to a neighbour: a list item, a doctest, an indented literal
+# block, or a table row.
+_NO_JOIN = re.compile(r"^\s*([-*+]|\d+[.)]|>>>|\.\.\.|\||=+\s*$|~+\s*$)")
+
+
+def _join_wrapped(lines: list[Line]) -> list[Line]:
+    """Rejoin column-wrapped prose lines into one logical line per paragraph.
+
+    A blank line, a heading, a list item, a doctest, or a deeper indent ends a paragraph.  The
+    joined line keeps the line number of its first source line, so a finding still points at the
+    place to edit.
+    """
+    out: list[Line] = []
+    run: list[Line] = []
+
+    def flush() -> None:
+        if not run:
+            return
+        head = run[0]
+        text = " ".join(ln.text for ln in run if ln.text)
+        out.append(Line(head.path, head.lineno, head.raw, head.kind, text, head.scope))
+        run.clear()
+
+    base_indent = None
+    for ln in lines:
+        joinable = ln.kind == "prose" and ln.text and not _NO_JOIN.match(ln.raw)
+        indent = len(ln.raw) - len(ln.raw.lstrip()) if ln.raw.strip() else -1
+        if joinable and (base_indent is None or indent == base_indent):
+            if base_indent is None:
+                base_indent = indent
+            run.append(ln)
+            continue
+        flush()
+        base_indent = None
+        if joinable:
+            base_indent = indent
+            run.append(ln)
+        else:
+            out.append(ln)
+    flush()
+    return out
+
+
 def _docstring_lines(path: str, doc: str, first_line: int) -> list[Line]:
     """Split a docstring into its summary, its list bodies, and its extended discussion."""
     out: list[Line] = []
@@ -677,6 +722,7 @@ def classify_python(path: str, source: str) -> list[Line]:
         tree = ast.parse(source)
     except SyntaxError:
         return out
+    comments: list[Line] = []
     for node in ast.walk(tree):
         if not isinstance(node, (ast.Module, ast.ClassDef, ast.FunctionDef, ast.AsyncFunctionDef)):
             continue
@@ -685,7 +731,7 @@ def classify_python(path: str, source: str) -> list[Line]:
             continue
         body = node.body[0]
         start = getattr(body, "lineno", 1)
-        out.extend(_docstring_lines(path, doc, start))
+        out.extend(_join_wrapped(_docstring_lines(path, doc, start)))
     try:
         for tok in tokenize.generate_tokens(io.StringIO(source).readline):
             if tok.type != tokenize.COMMENT:
@@ -693,10 +739,33 @@ def classify_python(path: str, source: str) -> list[Line]:
             text = tok.string.lstrip("#").strip()
             if not text or text.startswith(("type:", "noqa", "pylint", "fmt:", "!", "-*-")):
                 continue
-            out.append(Line(path, tok.start[0], tok.string, "prose", normalise(text), "comment"))
+            comments.append(Line(path, tok.start[0], tok.string, "prose", normalise(text), "comment"))
     except (tokenize.TokenError, IndentationError):
         pass
+    out.extend(_join_comment_runs(comments))
     out.sort(key=lambda ln: (ln.lineno, ln.scope))
+    return out
+
+
+def _join_comment_runs(comments: list[Line]) -> list[Line]:
+    """Join a block of consecutive comment lines, which together carry one wrapped sentence."""
+    out: list[Line] = []
+    run: list[Line] = []
+
+    def flush() -> None:
+        if not run:
+            return
+        head = run[0]
+        out.append(Line(head.path, head.lineno, head.raw, "prose", " ".join(ln.text for ln in run), "comment"))
+        run.clear()
+
+    for ln in comments:
+        if run and ln.lineno == run[-1].lineno + 1 and not _NO_JOIN.match(ln.text):
+            run.append(ln)
+            continue
+        flush()
+        run.append(ln)
+    flush()
     return out
 
 

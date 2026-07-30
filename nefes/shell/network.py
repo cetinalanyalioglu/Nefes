@@ -65,7 +65,7 @@ class Network:
     """The main object for building and solving flow networks.
 
     A network can be built incrementally with :meth:`add` / :meth:`connect`, specified
-    complete in one shot via the ``nodes`` / ``edges`` constructor arguments, or loaded from
+    complete in one call via the ``nodes`` / ``edges`` constructor arguments, or loaded from
     a saved case with :meth:`from_yaml` / :meth:`from_dict`.  Call :meth:`solve` for the
     steady mean flow (a :class:`Solution`) or :meth:`compile` / :attr:`problem` for the
     immutable compiled problem.  Parameter-swept stability follows from
@@ -83,7 +83,7 @@ class Network:
         require_connected: Optional[bool] = None,
         **refs: float,
     ) -> None:
-        """Create a network, optionally fully specified in one shot.
+        """Create a network, optionally fully specified in one call.
 
         The three positional arguments -- ``gas``, ``nodes`` and ``edges`` -- are the whole
         interface for the common one-shot case; the one-shot form supersedes the lower-level
@@ -135,7 +135,7 @@ class Network:
         self._h_ref = refs.pop("h_ref", None)
         if refs:
             raise TypeError(f"unexpected keyword argument(s): {', '.join(sorted(refs))}")
-        # Both kinds live here: a composite is one element to the user and expands only at
+        # Both kinds belong here: a composite is one element to the user and expands only at
         # compile time, so the list the network is built from holds either.
         self._elements: List[AnySpec] = []
         self._edges: List[Tuple[int, int, float]] = []
@@ -523,12 +523,12 @@ class Network:
         Parameters
         ----------
         advanced : bool, optional
-            Include the advanced knobs (smoothing ``eps``, ``ref_port``, the solver seed
+            Include the advanced parameters (smoothing ``eps``, ``ref_port``, the solver seed
             references) usually left alone (default ``False``).
         layer : str, optional
             Narrow to one solution layer: ``"mean"`` (parameters that reshape the mean
             flow) or ``"perturbation"`` (parameters entering only the acoustic operator:
-            storage volumes, inertance lengths, source and boundary knobs).  Default:
+            storage volumes, inertance lengths, source and boundary parameters).  Default:
             both.
 
         Returns
@@ -1271,7 +1271,7 @@ class Solution:
     residuals(), print_residuals()
         The converged residual broken down equation-by-equation.
     composite(key), composites
-        Read a composite element's hidden interior (e.g. an orifice throat).
+        Read a composite element's internal state (e.g. an orifice throat).
     species(e), mixture_fractions(e), marker(e)
         Per-edge chemistry: solved species, transported feed fractions, burnt marker.
     heat_release()
@@ -1408,7 +1408,7 @@ class Solution:
         return est[:, keep]
 
     def composite(self, key: ElementRef) -> "CompositeView":
-        """Read the hidden interior of a solved composite element.
+        """Read the internal state of a solved composite element.
 
         A composite (e.g. an orifice or a tapered nozzle) is added as one element but expands into
         several sub-elements joined by internal edges that :meth:`table` hides by default.  This
@@ -1423,7 +1423,7 @@ class Solution:
         Returns
         -------
         CompositeView
-            A view exposing the composite's internal edges and (where it contracts) throat state.
+            A view presenting the composite's internal edges and (where it contracts) throat state.
         """
         cm = self.problem.composite_map
         if cm is None:
@@ -1591,7 +1591,7 @@ class Solution:
         """Choked-nozzle outlets whose set back pressure is too high for the throat to choke.
 
         A :func:`~nefes.elements.catalog.choked_nozzle_outlet` asserts a sonic throat, which holds
-        only while the ambient back pressure sits below the throat's critical, sonic, pressure
+        only while the ambient back pressure lies below the throat's critical, sonic, pressure
         ``p* = p_t (2 / (g + 1))^(g / (g - 1))``, in which ``g`` is the local ratio of specific
         heats, ``g = c^2 W / (R_u T)``.
         For every such element given a ``back_pressure`` at construction, this compares it to
@@ -1733,7 +1733,7 @@ class Solution:
         realizability check (:meth:`unrealizable_lumped_shocks`, gated by
         ``CHECK_LUMPED_SHOCK``).  :meth:`Network.solve` calls this on a converged solution and
         re-emits each message as a warning; call it directly to collect them without the
-        warnings machinery.
+        warnings layer.
 
         Returns
         -------

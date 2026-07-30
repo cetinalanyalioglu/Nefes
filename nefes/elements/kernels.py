@@ -238,7 +238,7 @@ def node_residual(n, rid, row_ptr, col_edge, orient, npar_f, npar_fptr, eps, eps
     if rid == CHOKED_NOZZLE_OUTLET:
         # Compact choked nozzle of throat area A* (= npar_f[pb+0]): the throat is sonic, so the
         # outflow equals the critical mass flux for the interior isentropic total state.  The
-        # application plane stays subsonic (M = 1 sits in the lumped throat), so the acoustic
+        # application plane stays subsonic (M = 1 lies in the lumped throat), so the acoustic
         # operator is non-degenerate.
         #   mdot_out = rho_t c_t A* (2/(gamma+1))^((gamma+1)/(2(gamma-1)))
         # with rho_t, c_t the stagnation density/sound-speed and gamma = rho c^2 / p.
@@ -322,7 +322,7 @@ def node_residual(n, rid, row_ptr, col_edge, orient, npar_f, npar_fptr, eps, eps
                 si = orient[base + i]
                 qi = est[ES_PT, ei] - est[ES_P, ei]  # dynamic head of this branch
                 w = smooth_step(-si * est[ES_MDOT, ei], eps) * (qi / (qi + delta))  # flowing-inflow weight
-                q = est[ES_PT, ei] + (1.0 - w) * excl  # an outflow or dead leg sits at p_t + excl
+                q = est[ES_PT, ei] + (1.0 - w) * excl  # an outflow or dead leg lies at p_t + excl
                 pt_min = q if i == 0 else smooth_min(pt_min, q, delta)
             # Each port's effective total pressure, tied to port 0's.  smooth_pos floors the
             # ideal-loss term at zero, so a transiently over-estimated pt_min can never make the
@@ -333,7 +333,7 @@ def node_residual(n, rid, row_ptr, col_edge, orient, npar_f, npar_fptr, eps, eps
             # dynamic head, which already vanishes as mdot -> 0, so gating it by the inflow indicator
             # chi is clean at every operating point.  The ideal-loss term sigma * smooth_pos(p_t -
             # p_t^min) is the excess over the weakest feed, a non-local quantity that does NOT vanish
-            # at a dead-leg branch (a resonator neck, a capped bleed sitting at mdot = 0); gating it
+            # at a dead-leg branch (a resonator neck, a capped bleed lying at mdot = 0); gating it
             # by chi -- whose derivative is ~1/eps at mdot = 0 -- would inject a spurious O(1/eps)
             # acoustic resistance into the perturbation linearization there.  The flow envelope
             # w = q / (q + delta), with q = p_t - p the branch's own dynamic head, multiplies only
@@ -442,7 +442,7 @@ def node_residual(n, rid, row_ptr, col_edge, orient, npar_f, npar_fptr, eps, eps
         # FLAME_EQUILIBRIUM: mass and energy (h_t) are exact; the reacting closure uses h ~ h_t
         #   (drops u^2/2), so the recovered rho/u carry an O(M^2) bias and the momentum jump is
         #   exact to O(M^4).
-        # No heat-release source sits on this row -> acoustically passive in J_alg.
+        # No heat-release source lies on this row -> acoustically passive in J_alg.
         mom0 = est[ES_MDOT, e0] * est[ES_U, e0] / a0
         mom1 = est[ES_MDOT, e1] * est[ES_U, e1] / a0
         R[r0 + 1] = s0 * (mom0 + est[ES_P, e0]) + s1 * (mom1 + est[ES_P, e1]) - kappa_term

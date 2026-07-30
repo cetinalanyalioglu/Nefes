@@ -67,7 +67,7 @@ The test names are the routines in the codebase and can be run as written.
 
 ## Coverage remarks {#sec-vmap-coverage-remarks}
 
-The entries above name one check per claim, not every check that backs it: many claims are tested several times, and the complete list lives in the tests themselves; this table is only a guide.
+The entries above name one check per claim, not every check that backs it: many claims are tested several times, and the complete list belongs in the tests themselves; this table is only a guide.
 Three items left open in [limitations](../theory/limitations.md) are deliberately omitted here: finite-rate chemistry, supersonic internal flow, and the compositional-noise gap at analytic terminal closures.
 They mark what the present version does not yet cover, or covers only approximately.
 Where a partial check exists, such as a warning when compositional noise is dropped at a closure, the limitations document notes it rather than counting it as a proven result.

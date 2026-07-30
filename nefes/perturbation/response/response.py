@@ -35,7 +35,7 @@ Such a branch is a closed stub or a side resonator, so the measured network redu
 genuine open ports.
 
 Each individual excitation -- "drive these wave families at this boundary node" --
-is handled by ``excite_perturbation``, exposed standalone so the raw perturbation
+is handled by ``excite_perturbation``, presented standalone so the raw perturbation
 fields can be inspected directly.  ``perturbation_response`` simply drives every
 forced terminal in turn, sharing the one factorization, and stacks the columns.
 
@@ -259,7 +259,7 @@ def _seats_entropy(t: Terminal, est: np.ndarray, u_floor: float) -> bool:
 def _prescriptions(prob: Any, terms: Sequence[Terminal], est: np.ndarray, u_floor: float) -> List[_Prescription]:
     """Every incoming wave of *all* terminals, in canonical order.
 
-    Acoustic waves sit on each terminal's boundary row; the incoming entropy wave sits
+    Acoustic waves lie on each terminal's boundary row; the incoming entropy wave sits
     on the **genuine-inflow** edge's transport (nodal-energy) row.  For forward flow that
     is a duct *tail* edge; under boundary flow reversal it is the reversed terminal's edge
     (a duct *head*), which is free precisely because the duct stamp puts its entropy-phase
@@ -276,7 +276,7 @@ def _prescriptions(prob: Any, terms: Sequence[Terminal], est: np.ndarray, u_floo
     Every transported reacting scalar convects with the flow exactly like entropy, so each one is
     seated alongside it on its own transport row: the j-th scalar on ``s = 1 + j``, characteristic
     ``3 + j``.
-    They sit at the same genuine-inflow terminals, pinned to zero unless driven, since nothing is
+    They lie at the same genuine-inflow terminals, pinned to zero unless driven, since nothing is
     left unconstrained at an inflow boundary.
     """
     pres = [_Prescription(t.node, "acoustic", t.row, t.edge, t.incoming) for t in terms]
@@ -292,7 +292,7 @@ def _prescriptions(prob: Any, terms: Sequence[Terminal], est: np.ndarray, u_floo
 
 @dataclass
 class _ExcitationContext:
-    """Frozen-mean machinery shared across every single-node excitation.
+    """frozen-mean layer shared across every single-node excitation.
 
     The fully-prescribed operator ``A(omega)`` is identical for all excitations, since every
     incoming wave occupies a prescribed row and the columns differ only in the right-hand side.
@@ -532,7 +532,7 @@ def excite_perturbation(
     unit amplitude while **pinning every other** incoming wave of the network to
     zero, then back-substitutes the frozen-mean operator ``A(omega)`` over the whole
     frequency array.  This is the single-excitation building block of
-    :func:`perturbation_response`, exposed standalone so the raw perturbation fields
+    :func:`perturbation_response`, presented standalone so the raw perturbation fields
     can be inspected directly.
 
     Parameters
@@ -1022,7 +1022,7 @@ class PerturbationResponse:
         """Per-wave symbols for the multiport columns (incoming) and rows (outgoing).
 
         Each wave is its characteristic symbol (``f``/``g``/``h``) subscripted by the **node id**
-        of the terminal it lives on (e.g. ``f<sub>0</sub>``).  The bare id keeps the matrix labels
+        of the terminal it belongs on (e.g. ``f<sub>0</sub>``).  The bare id keeps the matrix labels
         uncrowded -- a multiport entry reads ``f₀ → g₀`` -- while still uniquely identifying the
         terminal (cross-reference :attr:`node_names` for the element name).
         """

@@ -56,11 +56,11 @@ class ThermoConfig:
     # slate reducer for a deferred automatic species set (species_set=None), applied at network build
     reducer: str = "equilibrium_sampling"
     # trace mole-fraction cutoff for the reducer (None -> its default) and the candidate count
-    # above which reduction runs (None -> AUTO_REDUCE_THRESHOLD); the deferred-slate size dials
+    # above which reduction runs (None -> AUTO_REDUCE_THRESHOLD); the deferred-slate size parameters
     reduce_threshold: float = None
     reduce_above: int = None
     # ceiling on the kept species count (None -> uncapped) and species to keep regardless of
-    # abundance; further deferred-slate dials, applied at network build
+    # abundance; further deferred-slate parameters, applied at network build
     max_species: int = None
     must_species: tuple = ()
     # True for equilibrium(species_set=None): the product slate is (re)derived from the network

@@ -378,7 +378,7 @@ def _reacting_h_ref(gas, specs) -> float:
     from ..chem.composition import enthalpy_mass, species_mass_fractions
     from ..elements.composite import is_composite
 
-    # Composites carry atomic sub-elements (a feed may live inside one), so flatten before
+    # Composites carry atomic sub-elements (a feed may belong inside one), so flatten before
     # reading feed compositions -- a CompositeElementSpec has no composition of its own.
     atomic = []
     for sp in specs:
@@ -812,7 +812,7 @@ def _saved_state(doc: dict, prob, dataset: str):
     drawn network and the solved one are the same, every one of them is an edge series under
     ``data`` -- ``mdot``/``p``/``h_t`` in the ``dataset`` (default ``"Mean flow"``) and the
     transported mixture fractions (``xi:<stream>``) and burnt marker (``burnt``) in its
-    ``"<dataset> chemistry"`` sibling.  The mixture fractions are matched to their rows by *name*
+    ``"<dataset> chemistry"`` counterpart.  The mixture fractions are matched to their rows by *name*
     (``prob.scalar_names``), so a reload is robust to any reordering.
 
     A composite element makes the two differ, being one node on the canvas and several once
@@ -889,7 +889,7 @@ def _saved_state(doc: dict, prob, dataset: str):
     x[1] = col(mean, _FIELD_META["p"][0], dataset)
     x[2] = col(mean, _FIELD_META["h_t"][0], dataset)
 
-    if prob.n_solve > 3:  # transported composition scalars live in the chemistry sibling
+    if prob.n_solve > 3:  # transported composition scalars belong in the chemistry counterpart
         chem_name = f"{dataset} chemistry"
         chem = _dataset_items(doc, chem_name)
         if chem is None:
@@ -931,7 +931,7 @@ def load_solution(path: str, method: str = "warm", dataset: str = "Mean flow", *
     method : {"warm", "deserialize"}, optional
         Restore strategy (default ``"warm"``).
     dataset : str, optional
-        Name of the mean-flow dataset to restore (default ``"Mean flow"``); its chemistry sibling
+        Name of the mean-flow dataset to restore (default ``"Mean flow"``); its chemistry counterpart
         ``"<dataset> chemistry"`` supplies the transported scalars.
     **solve_kw
         Forwarded to :meth:`Network.solve` for ``method="warm"`` (e.g. ``tol``, ``verbose``, or an
@@ -964,7 +964,7 @@ def _restore_solution(net, doc: dict, method: str, dataset: str, solve_kw: dict)
 
     if method == "warm":
         # A faithfully-saved state is below tol, so a single kappa=0 stage returns at iteration 0
-        # (the pre-Jacobian convergence check) -- a cheap verification, not a re-solve; a stale
+        # (the pre-Jacobian convergence check) -- a low-cost verification, not a re-solve; a stale
         # state keeps solving from the excellent start.  The caller may override kappa_stages.
         kw = dict(solve_kw)
         kw.setdefault("kappa_stages", (0.0,))

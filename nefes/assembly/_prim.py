@@ -1,7 +1,7 @@
 """Elementary math the kernels call, in the form the interpreted backends need.
 
 The kernels are dtype-generic: the same body evaluates a real residual and carries a
-complex-step seed.  Numpy gives that for free -- ``np.sqrt`` dispatches on the argument
+complex-step seed.  Numpy gives that at no cost -- ``np.sqrt`` dispatches on the argument
 -- so on the numba and plain-Python backends these are one-line wrappers and the backend
 compiles them along with everything else.
 
@@ -370,7 +370,7 @@ if BACKEND == "numba":
 # Compiled with the kernels that call it, so a caller reaches a dispatcher rather than
 # an interpreted function (see :func:`nefes._backend.jit_kernels`).  ``kscratch``,
 # ``kcomplex`` and ``kiscomplex`` are deliberately absent: each is the base of one of the
-# specializations above, and decorating one would hide that registration behind a
+# specializations above, and decorating one would conceal that registration behind a
 # dispatcher, leaving numba to compile a body whose two branches return different types.
 jit_kernels(
     __name__,

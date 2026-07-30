@@ -347,7 +347,7 @@ def boundary_power(result: Any, mode: int = 0, terminals: Optional[Sequence[Any]
 # Acoustic-energy budget (node-wise): one ledger for forced sweeps and eigenmodes
 # ---------------------------------------------------------------------------
 #
-# The time-averaged acoustic energy flux F_e = I_e * A_e lives on each edge.  At every
+# The time-averaged acoustic energy flux F_e = I_e * A_e belongs on each edge.  At every
 # node the net flux it sends into the network is its *produced* power,
 #
 #     Phi_n = sum_{e at n} sigma_{n,e} F_e ,   sigma = +1 at the tail, -1 at the head,

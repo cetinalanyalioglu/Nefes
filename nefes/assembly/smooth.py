@@ -18,7 +18,7 @@ axis (the ``+ delta^2`` / ``+ eps^2`` floor guarantees it), so the complex branc
 never approaches the cut on ``(-inf, 0]``.
 
 Nothing here is written for a particular backend.  The ahead-of-time build takes the
-types from the sibling ``smooth.pxd`` and the square root from ``_prim.pxd``; numba and
+types from the counterpart ``smooth.pxd`` and the square root from ``_prim.pxd``; numba and
 plain Python read the same bodies and take the square root from ``_prim.py``.
 """
 

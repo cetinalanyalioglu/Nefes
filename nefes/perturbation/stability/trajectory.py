@@ -37,7 +37,7 @@ neighbour, the corrector loses it and the branch is retired early
 (:attr:`TrajectoryBranch.alive`).
 A mode that only *enters* the region of interest as the parameter moves is therefore not picked
 up unless it was in the seed window.
-To catch it, widen the seed ``freq_band`` or ``growth_band``, or re-seed at a later parameter
+To find it, widen the seed ``freq_band`` or ``growth_band``, or re-seed at a later parameter
 value.
 Genuine creation and annihilation of eigenvalues does happen in the true spectrum, since a
 conjugate pair can collide on the real axis and split, and an exceptional point can merge two
@@ -327,7 +327,7 @@ def eigenvalue_trajectory(
         ``build(p)`` returning the network at parameter value ``p``.  Return either an
         **unsolved** network (a :class:`nefes.shell.Network`; it is solved here, warm-started
         from the previous step when ``warm_start``) or an already-solved solution object
-        (anything exposing ``.problem``, ``.x``, ``.converged``).  The graph **topology must
+        (anything presenting ``.problem``, ``.x``, ``.converged``).  The graph **topology must
         not change** across the sweep -- only parameter values may differ.
     params : array_like
         Parameter values to sweep, in continuation order (e.g. ``np.linspace(1.0, 0.0, 41)`` to dial

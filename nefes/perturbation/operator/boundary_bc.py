@@ -111,7 +111,7 @@ def _eval(value: Coefficient, freq: complex) -> complex:
     sweep (the forced response, the Nyquist driver), but **not analytic**, so it cannot be
     evaluated at the complex frequencies the stability eigenproblem visits.  Asking for a
     complex ``freq`` raises a pointed error; convert the table first.  For a termination
-    whose reflection dies out after a finite time (an open or choked end, a nozzle),
+    whose reflection decays to zero after a finite time (an open or choked end, a nozzle),
     :func:`~nefes.elements.dynamic_source.fit_impulse_response` gives a continuation with
     no poles; for a resonant termination (a cavity damper, a resonant liner), use
     :func:`~nefes.perturbation.continuation.rational_fit`.
@@ -227,7 +227,7 @@ class PerturbationBC:
                 )
 
     # -- scalar-parameter protocol (see nefes.elements.parametric) ----------
-    # Only a constant-valued reflection or impedance exposes knobs (magnitude and phase of
+    # Only a constant-valued reflection or impedance presents parameters (magnitude and phase of
     # the coefficient); a callable or tabulated closure keeps its shape to itself.
 
     _MAG_R = ParamDescriptor("magnitude", lo=0.0, doc="reflection-coefficient magnitude |R|")
@@ -355,7 +355,7 @@ class PerturbationBC:
         The closure is the linear law ``w[specify] = A @ w[arriving] + b``: the waves the
         boundary must specify (those entering the domain) as a reflection ``A`` of the waves
         arriving from the interior, plus an injected forcing ``b``.  The scalar reflection
-        sits on the acoustic-acoustic entry; the off-diagonals carry entropy <-> acoustic
+        lies on the acoustic-acoustic entry; the off-diagonals carry entropy <-> acoustic
         coupling.
 
         Parameters
@@ -582,7 +582,7 @@ class PerturbationBC:
     ) -> "PerturbationBC":
         """Impedance from a magnitude and phase (degrees); specific (``Z/rho c``) by default.
 
-        This is the closure the UI exposes: ``magnitude = 1, phase = 0`` is the matched
+        This is the closure the UI presents: ``magnitude = 1, phase = 0`` is the matched
         (anechoic) termination, and the rigid-wall limit is ``magnitude -> inf``.
         """
         Z = float(magnitude) * cmath.exp(1j * math.radians(float(phase_deg)))

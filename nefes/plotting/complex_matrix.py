@@ -95,7 +95,7 @@ def _preset_mag_range(matrices):
     """Shared magnitude range used by the transfer/scattering presets.
 
     ``(0, 1.05)`` when no entry exceeds unity (the natural band for reflection /
-    transmission coefficients, with a little headroom so a coefficient sitting at
+    transmission coefficients, with a little headroom so a coefficient lying at
     ``1`` is not flush against the frame), otherwise ``(0, 1.05 * max |entry|)``.
     """
     m = max(float(np.max(np.abs(np.asarray(M)))) for M in _as_list(matrices))
@@ -171,7 +171,7 @@ def plot_complex_matrix(
         Phase unit; magnitude is always linear.
     unwrap : bool
         Unwrap the phase along frequency (off by default, so the wrapped phase
-        sits in a fixed band).
+        lies in a fixed band).
     mag_range : tuple of (lo, hi), optional
         Fixed magnitude y-range applied to every entry.  Default ``None`` anchors
         each entry at 0 and scales to its own peak.
@@ -408,7 +408,7 @@ def plot_scattering_matrix(
 
     Preset over :func:`plot_complex_matrix` for an *incoming → outgoing* wave matrix.
     Unlike a transfer matrix, the rows and columns of a scattering matrix belong to
-    *different* stations (a reflection sits at one face, a transmission crosses to the
+    *different* stations (a reflection lies at one face, a transmission crosses to the
     other), so the labels need the wave partition, not just the station pair: pass
     ``edges=(a, b)`` together with ``partition=(incoming, outgoing)`` and each entry is
     titled by its own station-subscripted waves (e.g. ``f₁ → g₁`` for a reflection at

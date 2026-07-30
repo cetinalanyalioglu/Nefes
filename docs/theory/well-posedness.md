@@ -36,7 +36,7 @@ The energy row is then $h_t$ times the mass row, the Jacobian is singular, and n
 
 Intuitively, this degeneracy is physical and not merely algebraic: at zero flow the statement "energy carried in equals energy carried out" is satisfied by *any* temperature field, so the equation genuinely says nothing there.
 The same collapse appears in characteristic variables, as it must, because the $M \to 0$ limits of the characteristic energy-flux coefficients are $\pm\varrho c^2/(\gamma-1) = \pm\varrho h$, again $h$ times the mass-flux coefficients (see [characteristics](characteristics.md)).
-Every chain of isentropic elements started from rest sits on this singularity, which is precisely why a flux-form energy balance fails on multi-element chains.
+Every chain of isentropic elements started from rest lies on this singularity, which is precisely why a flux-form energy balance fails on multi-element chains.
 The structural cure is to abandon the flux form for the *transport* form of [transport](transport.qmd).
 Its edge equation $h_{t,e} = \theta H_{\text{tail}} + (1-\theta)H_{\text{head}}$ always carries a coefficient of $1$ on $h_{t,e}$ itself, so it never loses its diagonal and cannot collapse onto the mass balance (test: `test_long_serial_chain_cold_start`, solving a long chain from exactly zero flow).
 

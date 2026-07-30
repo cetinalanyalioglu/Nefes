@@ -26,7 +26,7 @@ An eigenvalue-free tile is therefore skipped outright, rather than searched for 
 quadrature noise a self-inferred rank would mistake for modes.
 Each eigenpair is then Newton-polished on ``A(omega) v = 0`` (:func:`_refine`), and kept
 only if its residual on the *equilibrated* operator is small.
-The result is an :class:`EigenmodeResult` exposing modal frequencies, growth rates, and
+The result is an :class:`EigenmodeResult` presenting modal frequencies, growth rates, and
 mode shapes.
 
 Two scaling facts govern the design.  A network operator mixes rows in incompatible
@@ -526,7 +526,7 @@ def _refine(
         try:
             lu = spla.splu(A.tocsc())
         except RuntimeError:
-            break  # singular factorization (w sits on the eigenvalue): already converged
+            break  # singular factorization (w lies on the eigenvalue): already converged
         h = _NEWTON_FD_REL * (abs(w) + 1.0)
         Ap_x = (A_of(w + h) @ x - A_of(w - h) @ x) / (2.0 * h)  # A'(omega) x
         y = lu.solve(Ap_x)
@@ -707,7 +707,7 @@ def eigenmodes(
         :attr:`EigenmodeResult.contour`.
     n_nodes : int, optional
         Quadrature points on the contour (default 128).  Trapezoidal quadrature
-        converges exponentially, so more points buy accuracy cheaply; each costs one
+        converges exponentially, so more points buy accuracy at low cost; each costs one
         sparse factorization.
     n_probe : int, optional
         Beyn probe-block width (upper bound on the modes resolved per call).
@@ -720,7 +720,7 @@ def eigenmodes(
         pinned to zero on every edge, leaving the two acoustic waves (default False).  This
         is the standard acoustic-stability assumption -- it drops entropy/convective modes
         from the spectrum and removes the near-stagnant entropy-phase overflow entirely --
-        and uses the *same* solver, contour, and certificate machinery (no reconfiguration).
+        and uses the *same* solver, contour, and certificate layer (no reconfiguration).
     convected : str, optional
         Fine-grained wave control, overriding the all-or-nothing ``isentropic``: which
         convected families remain live -- ``"all"`` (default), ``"entropy"`` (entropy
@@ -1324,7 +1324,7 @@ class EigenmodeResult:
 
         See Also
         --------
-        sensitivity.eigenvalue_sensitivities : the underlying routine and its full knob set.
+        sensitivity.eigenvalue_sensitivities : the underlying routine and its full parameter set.
         """
         from .sensitivity import eigenvalue_sensitivities
 

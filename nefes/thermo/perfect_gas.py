@@ -107,7 +107,7 @@ def pg_solve_density(m, p, ht, K):
 def pg_state(tf, h, p, st):
     """Return scalar band-2 fields ``(T, rho, c, W)`` from static ``(h, p)``.
 
-    The scalar-tuple sibling of ``pg_update`` for the hot recover path (avoids
+    The scalar-tuple counterpart of ``pg_update`` for the hot recover path (avoids
     allocating a dtype-matched output buffer inside the kernel).
     """
     cp = tf[0]

@@ -353,7 +353,7 @@ def _burnt_seed(conn: Connectivity, flame_nodes) -> np.ndarray:
     Seeds ``b = 1`` on every edge leaving an equilibrium flame (along the *declared* tail->head
     orientations) and floods it downstream.  This is only the marker transport's **initial guess** --
     the signed-mass-flow transport self-corrects a backward-drawn flame at convergence -- so its
-    job is purely to warm the start (a correct drawing converges in one shot).
+    job is purely to warm the start (a correct drawing converges in one call).
     """
     n_edges = int(conn.n_edges)
     tail = np.asarray(conn.tail_node)

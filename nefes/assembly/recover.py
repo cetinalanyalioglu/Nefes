@@ -62,7 +62,7 @@ def recover_edge(model_id, tf, ti, mdot, p, ht, area, Z_el, marker, out, nj_io):
     """Recover one edge's full state into ``out[0:NS_EST]`` (dtype-generic).
 
     For the reacting models the equilibrium/frozen solve is the dominant cost and
-    yields ``(T, rho, c, W)`` in one shot.  The kinetic-energy coupling
+    yields ``(T, rho, c, W)`` in one call.  The kinetic-energy coupling
     ``h = h_t - u^2/2`` (``u = mdot/(rho A)``) is carried by an outer bracketed root
     on the static enthalpy wrapped around that solve (``eq_*_state_ke_*``), mirroring
     the perfect gas's density root, so every model recovers the exact static state.
@@ -115,7 +115,7 @@ def recover_edge(model_id, tf, ti, mdot, p, ht, area, Z_el, marker, out, nj_io):
     out[ES_M] = M
     out[ES_PT] = pt
     out[ES_AREA] = area
-    # Mixture molar mass and specific heat, derived from the recovered state (cheap,
+    # Mixture molar mass and specific heat, derived from the recovered state (low-cost,
     # complex-step-safe).  gamma = c^2 rho / p is the local isentropic exponent (the
     # equilibrium one on an EQ_KERNEL edge, the frozen one on an EQ_FROZEN edge, since
     # ``c`` carries that basis); cp = c^2 / (T (gamma - 1)) = gamma R / (gamma - 1) is the

@@ -57,7 +57,7 @@ $$
 
 The thermodynamic coupling is the equation of state, which the closure supplies: given the static enthalpy and the pressure, it returns the density.
 Consistency between the two — the density assumed in the kinematic coupling and the density the equation of state predicts at the resulting static enthalpy — is one scalar equation in one unknown, the density, and its root is the recovered state.
-The closure enters this construction *only* through the equation of state and its derivatives; the derivatives matter as much as the values, because they are what the recovery hands to the exact-Jacobian machinery (see the complex-step section below).
+The closure enters this construction *only* through the equation of state and its derivatives; the derivatives matter as much as the values, because they are what the recovery hands to the exact-Jacobian layer (see the complex-step section below).
 
 ### The perfect-gas instance
 

@@ -78,7 +78,7 @@ def _match(address: str, patterns) -> bool:
 def _select_addresses(inventory, params, include, exclude, layer=None) -> List:
     """The inventory rows to probe, honoring ``params`` / ``include`` / ``exclude`` / ``layer``.
 
-    ``params`` (explicit address list) wins outright; otherwise every scalar numeric row is
+    ``params`` (explicit address list) takes precedence outright; otherwise every scalar numeric row is
     taken, optionally narrowed to one solution layer and by ``include`` glob patterns,
     minus ``exclude`` matches.
     """
@@ -179,7 +179,7 @@ def eigenvalue_sensitivities(
     include, exclude : str or list of str, optional
         Glob patterns over addresses (e.g. ``include="*.length"``,
         ``exclude=["*.mdot", "*.Tt"]``).  Default: every scalar numeric parameter,
-        including the knobs of attached objects that expose them (``*.dynamic_source.*``,
+        including the parameters of attached objects that present them (``*.dynamic_source.*``,
         ``*.perturbation_bc.*``).
     layer : str, optional
         Narrow to one solution layer: ``"mean"`` or ``"perturbation"`` (see

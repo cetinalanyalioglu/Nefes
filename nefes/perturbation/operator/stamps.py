@@ -24,7 +24,7 @@ registry (``_STORAGE_BUILDERS``, keyed by residual id): a finite-volume
 :func:`~nefes.elements.catalog.cavity` contributes its mass-row compliance, the
 inline pressure elements their per-port compliance + series inertance, and the
 manifolds their chamber compliance + per-branch neck inertance -- all from
-length/volume inputs read off the same per-port machinery.  ``M`` enters the
+length/volume inputs read off the same per-port layer.  ``M`` enters the
 operator as ``i*omega*M``, and its stored energy enters the acoustic-power
 ledger (:func:`nefes.perturbation.fields.power._lumped_storage_energy`).
 
@@ -123,7 +123,7 @@ def build_duct_stamps_from_est(prob, est, u_floor=1e-8):
         tau_0 = length / u if abs(u) > u_floor else np.inf
 
         # composition scalars (transport index s = 1 .. n_scalars-1; solve var 2+s) ride the
-        # convected wave at u, just like the entropy/h_t scalar (s=0); their phase row lives on
+        # convected wave at u, just like the entropy/h_t scalar (s=0); their phase row belongs on
         # the same downstream edge.  n_scalars = n_solve - 2 (s=0 is h_t).
         tr0 = int(prob.transport_row0)
         E = int(prob.n_edges)
@@ -146,7 +146,7 @@ def build_duct_stamps_from_est(prob, est, u_floor=1e-8):
                 u=u,
                 row_f=r0,
                 row_g=r0 + 1,
-                # entropy phase relation lives on the *downstream* edge's transport row
+                # entropy phase relation belongs on the *downstream* edge's transport row
                 # (head for forward/quiescent flow, tail under backflow), leaving the
                 # genuine-inflow edge's transport row free for the boundary entropy seat.
                 row_h=tr0 + (e0 if u < -u_floor else e1),
@@ -463,7 +463,7 @@ class TMStamp:
     area-change jump.  ``w = (f, g, h)`` are the characteristic amplitudes read along each
     edge's own orientation: port ``e_up`` (the first incident edge) is the input, ``e_down`` the
     output.  Row ``i`` of the relation lands on ``rows[i]``; the ``h`` (entropy) relation of
-    a 3x3 matrix sits on the flow-downstream edge's transport row, exactly like the duct.
+    a 3x3 matrix lies on the flow-downstream edge's transport row, exactly like the duct.
     """
 
     rows: tuple  # residual rows overwritten: (node row 0, node row 1[, downstream transport])
@@ -599,7 +599,7 @@ def _terminal_scalar_seats(prob, t, bc, e, specify, freq, x_bar):
     ``d_f = 1`` and ``d_k = -xbar_k / (1 - xbar_f)`` for ``k != f``, so ``sum_k xi'_k = 0``.
     The wave therefore trades one stream for another at constant total mass, and is silent,
     carrying no ``mdot'`` and no ``p'``.
-    For free passive scalars, which do not partition unity, the seat is the lone scalar itself.
+    at no cost passive scalars, which do not partition unity, the seat is the lone scalar itself.
     Each involved scalar is seated as a diagonal identity on its own transport row.
     The seated wave still radiates sound downstream wherever the linearization is inherited,
     since the full Jacobian carries composition into acoustics at a flame, an area change, or an
@@ -726,7 +726,7 @@ def stamp_isentropic(A, prob, est, skip_edges=()):
     from ``A(omega)`` entirely -- the standard isentropic acoustic assumption, where density
     perturbations follow pressure alone.  Each edge's transport (entropy) row is overwritten
     with this constraint, so the operator keeps its size and the *same* solver / contour
-    machinery applies unchanged.
+    layer applies unchanged.
 
     ``skip_edges`` are left physical rather than pinned: the energy rows downstream of heat
     addition, covering both an active flame's source row and the steady energy jump of a passive
@@ -775,7 +775,7 @@ def heat_addition_edges(prob, est, rel_tol=1e-3):
     limit.
     The edge's energy row must therefore stay physical under the isentropic reduction (see
     :func:`stamp_isentropic`).
-    Active flames are caught independently through their dynamic source, and this catches the
+    Active flames are detected independently through their dynamic source, and this catches the
     passive ones, whose steady energy jump the entropy pin would otherwise overwrite.
     An equilibrium, reacting, flame conserves the total enthalpy and is not flagged here, since
     its temperature jump rides on the composition scalars, which the reduction already keeps.
@@ -926,7 +926,7 @@ def _inline_storage(prob, est, n):
     * **compliance** -- per-port reduced length on the mass row: each side stores
       ``l_i * A_i`` of gas, contributing ``+ l_i * A_i / c_i^2`` onto the mass row at that
       port's pressure column (the cavity's ``V/c^2``, distributed over the two ports that
-      sit at *different* perturbation pressures);
+      lie at *different* perturbation pressures);
     * **inertance** -- the series effective length ``L_eff = l_up + l_down + end_correction``
       on the pressure-drop row (``r0 + 1``), referenced to the throat (smaller) area:
       ``+ s0 * L_eff / A_ref`` onto the through-flow ``mdot`` column of port 0.  The sign
@@ -1053,7 +1053,7 @@ def storage_stamps_from_est(prob, est):
     """Per-element storage stamps from a precomputed mean edge-state table ``est``.
 
     The frozen-mean half of :func:`build_storage_stamps` (which calls this after building
-    ``est`` from ``x_bar``).  Exposed so the acoustic-power ledger can recover each
+    ``est`` from ``x_bar``).  presented so the acoustic-power ledger can recover each
     element's ``M`` contribution from a solved field without re-deriving ``est``.
     """
     if not _STORAGE_BUILDERS:

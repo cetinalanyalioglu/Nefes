@@ -33,7 +33,7 @@ from string import Template
 #  output around, and the one its label typesetting is written against.
 MATHJAX_URL = "https://cdnjs.cloudflare.com/ajax/libs/mathjax/2.7.5/MathJax.js?config=TeX-AMS-MML_SVG"
 
-#  Loads the library once per page (a front end that already exposes one is left alone)
+#  Loads the library once per page (a front end that already presents one is left alone)
 #  and holds it back from typesetting the page itself: Plotly asks for each label.
 _LOADER = Template("""<script>
 (function () {

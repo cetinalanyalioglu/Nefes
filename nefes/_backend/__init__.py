@@ -39,7 +39,7 @@ import warnings
 
 __all__ = ["BACKEND", "backend", "available", "coverage", "backend_report", "njit"]
 
-# Preference order for ``auto``: the first installed backend wins, and ``python`` is
+# Preference order for ``auto``: the first installed backend takes precedence, and ``python`` is
 # always installed, so the walk always terminates.
 #
 # numba comes before the ahead-of-time build deliberately.  Only the modules listed in
@@ -64,7 +64,7 @@ def _accel_available(accel: str = None) -> bool:
     still initializing, and importing anything under ``nefes`` here would re-enter the
     package before the kernels have a ``njit`` to bind.
 
-    What is looked for is a built extension, not the tree it sits in.
+    What is looked for is a built extension, not the tree it lies in.
     The build mirrors each kernel source into ``_accel`` before compiling it, so a tree holding
     only those copies would otherwise announce a backend that cannot run.
     Such a tree comes from an install that shipped them without a compiler, or from a build that
@@ -196,7 +196,7 @@ class _AccelRedirect:
     Registered on :data:`sys.meta_path` only under the accel backend, and only for the
     modules the build actually produced.  Every other import is untouched.
 
-    This sits ahead of the ordinary import machinery, so it is asked about every module
+    This sits ahead of the ordinary import layer, so it is asked about every module
     a session loads and must answer without importing anything itself: an import taken
     here would be asked back through this same hook.  Hence the map lookup first, and
     :mod:`importlib.util` brought in at the top of this file rather than on use.
@@ -209,7 +209,7 @@ class _AccelRedirect:
         return None
 
     def find_spec(self, fullname, path=None, target=None):
-        """Hand back the compiled module's spec when one is registered for this name."""
+        """return the compiled module's spec when one is registered for this name."""
         target_name = self._map.get(fullname)
         if target_name is None:
             return None

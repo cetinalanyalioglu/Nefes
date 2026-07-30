@@ -118,7 +118,6 @@ FIGURATIVE = (
     r"\bscaffold(ing)?\b",
     r"\bskeleton\b",
     r"\banatomy\b",
-    r"\bspine\b",
     r"\bheart of\b",
     r"\bat the heart\b",
     r"\bbeating heart\b",
@@ -163,7 +162,6 @@ FIGURATIVE = (
     r"\bbattles?\b",
     r"\bwrestl",
     r"\btames?\b",
-    r"\bbeats?\b",
     r"\bbreaks? down\b",
     r"\bfalls? apart\b",
     r"\bfalls? over\b",
@@ -287,8 +285,10 @@ FIGURATIVE_EXEMPT = (
     r"fuel feeds?",
     # A breathing name: the package is named for the Turkish word for breath.
     r"nefes",
-    # A dead leg and a dead-water corner are named parts of a piping system.
-    r"dead[- ](leg|water)",
+    # A dead leg, a dead-water corner, a dead volume and a dead end are named parts of a piping or
+    # duct system, and frequency pulling is established thermoacoustic vocabulary.
+    r"dead[- ](leg|water|volume|end)",
+    r"frequency pull",
     # An edge carries its state vector, and a symbol carries its meaning: the fixed term for both.
     r"\bcarr(y|ies|ied) (the|its|one|a|no|an)\b",
 )

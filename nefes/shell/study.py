@@ -158,7 +158,7 @@ def parameter_study(
     >>> res = parameter_study(base, {"inlet.mdot": np.linspace(0.3, 0.7, 20)},
     ...                       probe=lambda sol: {"p_drop": sol.field("p")[0] - sol.field("p")[-1]})
 
-    A 2-D grid over a composite knob and a boundary value:
+    A 2-D grid over a composite parameter and a boundary value:
 
     >>> res = parameter_study(base, {"orifice.throat_area": areas, "outlet.p": pressures})
     >>> res.probes["p_drop"].shape == (len(areas), len(pressures))

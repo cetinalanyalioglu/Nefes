@@ -69,7 +69,8 @@ w_e = \operatorname{spos}\!\big(\dot m^{\text{in}}_{P,e};\,\varepsilon\big) = \t
 $$
 
 where $w_e$ is the smooth donor weight of edge $e$, $\operatorname{spos}(\cdot;\varepsilon)$ is the regularized positive part, and $\varepsilon$ is the smoothing width in mass-flow units.
-Because $w_e \ge \varepsilon/2 > 0$, the mixture is well defined for any flow state, degrading gracefully to a plain average at complete stagnation, while at a converged state the weight of an *outflow* port decays like $\varepsilon^2/(4\,|\dot m_e|)$: a quadratically small contamination.
+Because $w_e \ge \varepsilon/2 > 0$, the mixture is well defined for any flow state, degrading in an orderly way to a plain average at complete stagnation.
+At a converged state the weight of an *outflow* port decays like $\varepsilon^2/(4\,|\dot m_e|)$, a quadratically small contamination.
 
 Boundary elements override this donor with their specification rather than mixing incoming streams.
 An inlet offers its prescribed $c_p T_t^{\text{spec}}$, while a pressure outlet offers $c_p T_t^{\text{backflow}}$, the total enthalpy a re-entering stream would carry, which is the convention field solvers adopt at pressure outlets too.
@@ -87,11 +88,11 @@ $$
 
 where $\theta$ is a smoothed Heaviside step (the regularized upwind weight): for clearly positive $\dot m_e$ it tends to $1$ and the edge inherits the tail element's donor, for clearly negative to $0$ and it inherits the head's, and near zero it blends the two — keeping the relation well-behaved at the one state where the physics genuinely cannot decide which side is upstream.
 
-Three properties carry the whole design, and the first is the reason the transport lives on the edge rather than being reassigned between an element's ports.
+Three properties carry the whole design, and the first is the reason the transport belongs on the edge rather than being reassigned between an element's ports.
 
 1. **No degeneracy.** The equation always carries a coefficient of $1$ on $h_{t,e}$ itself, so it stays independent of the balances as the flow tends to zero and cannot collapse onto another row of the system. Contrast the near-degeneracy a port-assigned convected condition would develop at rest, discussed in [well-posedness](well-posedness.md#sec-wellposed-flux-energy).
 2. **Smoothness.** The weight $\theta$ has no kink anywhere, so the residual and its Jacobian are smooth and complex-analytic through a flow reversal, and the solver may iterate *through* $\dot m_e = 0$ without a special case.
-3. **Asymptotic exactness.** At a converged state with $|\dot m_e| \gg \varepsilon$ the smooth weight differs from the exact upwind value by $\mathcal{O}\!\big((\varepsilon/\dot m_e)^2\big)$. The leak onto the downstream side is $1 - \theta \approx \tfrac{1}{4}(\varepsilon/\dot m_e)^2$, so with the default $\varepsilon = 10^{-4}\,\dot m_{\text{ref}}$ the imprint on the solution sits near the $10^{-8}$ relative level, far below any engineering tolerance (test: `test_passive_tracer_mixes_mass_weighted`, verifying the mass-weighted donor mix).
+3. **Asymptotic exactness.** At a converged state with $|\dot m_e| \gg \varepsilon$ the smooth weight differs from the exact upwind value by $\mathcal{O}\!\big((\varepsilon/\dot m_e)^2\big)$. The leak onto the downstream side is $1 - \theta \approx \tfrac{1}{4}(\varepsilon/\dot m_e)^2$, so with the default $\varepsilon = 10^{-4}\,\dot m_{\text{ref}}$ the imprint on the solution lies near the $10^{-8}$ relative level, far below any engineering tolerance (test: `test_passive_tracer_mixes_mass_weighted`, verifying the mass-weighted donor mix).
 
 The first and third properties are visible directly in the shipped weight, plotted in @fig-upwind-weight.
 Its left panel shows how $\theta$ rounds the hard upwind switch over a blend region of width set by $\varepsilon$.
@@ -174,7 +175,7 @@ Each new scalar adds exactly one unknown per edge and one transport equation per
 
 **Sources enter through the donor, not the edge.**
 The source term $\dot S^{\phi}_P$ appears only in the donor — the mixed value becomes "what flowed in, plus what the element added, spread over the throughflow mass" — while the per-edge equation is untouched.
-This is the same hook by which a boundary element overrides its donor: because the element owns its donor, sources, specifications, and overrides all live in one place and none of them alters the equation count.
+This is the same hook by which a boundary element overrides its donor: because the element owns its donor, sources, specifications, and overrides all belong in one place and none of them alters the equation count.
 A heat-addition flame is the archetype, raising the outflow total enthalpy by $\dot Q_P/|\dot m|$ through its enthalpy donor, its $|\dot m|$ floored by the same $\varepsilon$ so the jump stays bounded and smooth at zero flow (see [elements](elements.md)).
 One caveat applies: a fixed source with vanishing net throughflow has no bounded steady donor.
 As $\sum_e w_e$ falls to its regularization floor, $\dot S^{\phi}_P / \sum_e w_e$ grows large, and the floor keeps the value finite rather than undefined, but $\varepsilon$-dependent.

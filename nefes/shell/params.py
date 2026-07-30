@@ -35,7 +35,7 @@ from ..elements.parametric import is_parametric
 if TYPE_CHECKING:  # this module is reached from the network, so the import runs one way
     from .network import Network
 
-# Network-level reference parameters (dimension-preserving value knobs; the gas model is
+# Network-level reference parameters (dimension-preserving value parameters; the gas model is
 # deliberately outside this API -- reconfiguring it reshapes the problem).
 _NETWORK_PARAMS: Tuple[ParamDescriptor, ...] = (
     ParamDescriptor("p_ref", unit="Pa", lo=0.0, lo_open=True, doc="absolute-pressure gauge reference"),
@@ -49,7 +49,7 @@ _NETWORK_PARAMS: Tuple[ParamDescriptor, ...] = (
 # network parameter name -> the Network attribute that stores it
 _NETWORK_ATTR = {"p_ref": "p_ref", "T_ref": "T_ref", "mdot_ref": "_mdot_ref", "h_ref": "_h_ref"}
 
-# the per-edge flow area (areas live on edges, never on elements)
+# the per-edge flow area (areas belong on edges, never on elements)
 _AREA = ParamDescriptor("area", unit="m^2", lo=0.0, lo_open=True, doc="edge cross-sectional flow area")
 
 # Inventory table marks: theme-agnostic glyphs (inherit the notebook text color).
@@ -84,7 +84,7 @@ class ParameterInfo:
         with it everything built on top) or ``"perturbation"`` (enters only the acoustic/
         perturbation operator -- the mean state is invariant to it).
     advanced : bool
-        Whether the parameter is an advanced knob normally hidden from
+        Whether the parameter is an advanced parameter normally hidden from
         :meth:`~nefes.shell.network.Network.parameters` (still fully addressable).
     """
 
@@ -104,7 +104,7 @@ class ParameterInventory(list):
 
     A plain list with table reprs and dict-style access by address.
     The table marks each row's solution layer (``μ`` mean, ``∼`` perturbation) and
-    flags advanced knobs with ``*``.
+    flags advanced parameters with ``*``.
 
     Examples
     --------
@@ -400,7 +400,7 @@ def _resolve(net: "Network", address: str) -> Tuple[str, Any]:
             raise KeyError(f"edge {head!r} has no parameter {leaf!r}; the one edge parameter is 'area'")
         return "edge", edge_index(net, head)
     # a nested address: element, then an object-valued parameter, then that object's own
-    # knob (possibly dotted further, resolved by the object itself)
+    # parameter (possibly dotted further, resolved by the object itself)
     first, _, rest = address.partition(".")
     if first in el_names and "." in rest:
         field, _, tail = rest.partition(".")
@@ -564,7 +564,7 @@ def inventory(net: "Network", advanced: bool = False, layer: Optional[str] = Non
     """Build the full parameter inventory of a network (see :meth:`Network.parameters`).
 
     Recurses into object-valued parameters whose value implements the scalar-parameter
-    protocol (:mod:`nefes.elements.parametric`), emitting their knobs as ordinary float
+    protocol (:mod:`nefes.elements.parametric`), emitting their parameters as ordinary float
     rows under extended dotted addresses (``flame.dynamic_source.gain``).  ``layer``
     narrows the result to ``"mean"`` or ``"perturbation"`` rows.
     """
@@ -595,7 +595,7 @@ def inventory(net: "Network", advanced: bool = False, layer: Optional[str] = Non
                     advanced=d.advanced,
                 )
             )
-            # the object's own scalar knobs join the address space; anything attached to
+            # the object's own scalar parameters join the address space; anything attached to
             # the perturbation layer leaves the mean flow untouched by construction
             if d.kind == "object" and is_parametric(value):
                 for sub in value.param_descriptors():

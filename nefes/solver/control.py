@@ -209,7 +209,7 @@ def _boundary_pressure_seed(prob, edge_mdot, edge_ht, edge_xi, interior_default=
     recovery is robust to a plain reference-pressure interior and the mean would *mislead* it at a
     low-static-pressure throat.
     Otherwise they take the mean of the anchors, which the reacting seed uses, where an interior
-    chamber sits near the boundary pressure.
+    chamber lies near the boundary pressure.
     Returns ``None`` when no boundary pressure is available, as in a purely mass-flow-driven
     network, so the caller keeps its reference-pressure default.
     """
@@ -249,7 +249,7 @@ def initial_guess(prob, mdot0=None, p0=None, h0=None, z0=None):
     ``None`` (zeros), a scalar, a ``(n_elem,)`` vector (same composition on every
     edge), or a ``(n_elem, n_edges)`` array (per-edge composition).  A reacting
     network usually needs **per-edge** ``h0``/``z0``: an unburnt air edge and a
-    burnt edge sit at very different ``(h_t, Z)``, so a single uniform guess can
+    burnt edge lie at very different ``(h_t, Z)``, so a single uniform guess can
     leave a frozen ``h -> T`` inversion or an equilibrium solve far from any root.
     When the caller supplies no composition for a reacting network, this returns the
     same feed-mixing seed :func:`solve` uses (via :func:`auto_initial_guess`) rather
@@ -294,7 +294,7 @@ def auto_initial_guess(prob, mdot0=None, p0=None, max_sweeps=1000):
     """Physically-seeded per-edge initial guess by mixing the feeds through the graph.
 
     Nefes carries absolute, formation-inclusive enthalpies rather than sensible ones, so total
-    enthalpy can differ greatly between edges: an unburnt air edge and a burnt edge sit at very
+    enthalpy can differ greatly between edges: an unburnt air edge and a burnt edge lie at very
     different ``h_t``.
     A single uniform enthalpy guess is therefore often too far from any root for a robust solve.
     This routine performs a mass-weighted mixing estimate across the network, to seed each edge's
@@ -458,7 +458,7 @@ def _warn_on_cold_flame_seed(prob, flame_edges, seed_mdot, x2d, mdot_ref):
     """Report a flame whose seeded mass flow badly overstates the one the solve reached.
 
     The seeded rise varies as ``Q_dot / mdot``, so a seed flow above the realized one seeds the
-    flame cold, which is the expensive direction: it starts the iteration on the steep side of
+    flame cold, which is the costly direction: it starts the iteration on the steep side of
     that curve.  Silent when the flow is prescribed (the seed is then exact) or when the estimate
     is merely a few times off, which the solve absorbs.
     """
@@ -599,7 +599,7 @@ def _solve_stage(prob, x2d, eps, kappa, tol, max_iter, history, res_scale, var_s
             # A reacting (EQ_MARKER / EQ_KERNEL) complex-step column can drive the inner
             # equilibrium Newton to a non-finite state on a wild iterate (e.g. a flame drawn
             # both-in, whose auto-start is poor); the inner linear solve then raises.  Degrade
-            # gracefully -- end this stage non-converged -- instead of crashing the whole solve.
+            # in an orderly way -- end this stage non-converged -- instead of crashing the whole solve.
             return x2d, False, it, norm
         J_hat, R_hat = scaled_system(J, R, vcol, res_scale)
 
@@ -737,14 +737,14 @@ def solve(
     elif prob.model_id == EQ_KERNEL or np.any(np.asarray(prob.node_rid) == FLAME_HEAT_RELEASE):
         # A physically-seeded per-edge guess is needed wherever h_t spans a wide range between
         # edges, which a uniform guess cannot straddle: a reacting network (unburnt and burnt
-        # streams sit at very different absolute enthalpies) or a heat-release flame (whose
+        # streams lie at very different absolute enthalpies) or a heat-release flame (whose
         # Q_dot/|mdot| jump leaves the downstream edges hundreds of kelvin above the feed).
         x2d = auto_initial_guess(prob)
     else:
         x2d = initial_guess(prob)
     # A flame's seeded rise is only as good as the mass flow the seed divided into it, so keep
     # that flow to compare against the realized one once the solve has run.  Only for a seed of
-    # our own making: a caller-supplied x0 owes nothing to mdot_ref.
+    # our own making: a caller-supplied x0 does not depend on mdot_ref.
     flame_edges = _flame_divisor_edges(prob) if x0 is None else []
     seed_mdot = x2d[0, :].copy() if flame_edges else None
     # seed the burnt marker from the topology flood-fill (demoted to an initial guess; the

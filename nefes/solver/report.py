@@ -467,7 +467,7 @@ def _nonphysical_report(prob: Any, x2d: np.ndarray, top: int = 10) -> str:
 
     Recovers each edge in isolation and lists those whose recovered state raises or comes back
     non-finite, with the band-1 unknowns that produced it.  Used by :func:`format_residuals` as
-    a graceful fallback so a failed solve reports *which* edge broke and with what state, instead
+    a orderly fallback so a failed solve reports *which* edge broke and with what state, instead
     of propagating the inner ``LinAlgError`` from the recovery.
 
     Parameters

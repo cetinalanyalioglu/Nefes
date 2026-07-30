@@ -14,9 +14,9 @@ The numerics belong to kernels that never import the object shell, and the shell
 An object-oriented element hierarchy is perhaps the most tempting design, with a base class carrying a virtual `residual` method overridden per element type.
 It is the wrong one for this inner loop.
 Within each Newton iteration the residual and Jacobian are evaluated thousands of times over every edge of the network.
-The inner loop must therefore be a flat sweep over typed arrays that reads well from cache, not a walk over a tree of objects dispatching through virtual tables.
+The inner loop must therefore be a flat sweep over typed arrays that reads well from cache, not a step over a tree of objects dispatching through virtual tables.
 Objects are accordingly confined to the outside of the system.
-An object shell builds the network, names elements, and presents results, while the state sits on the edges as plain arrays and the equations in compiled kernel functions.
+An object shell builds the network, names elements, and presents results, while the state lies on the edges as plain arrays and the equations in compiled kernel functions.
 The shell owns no numerics and the kernels import no shell, so the two evolve independently and the hot path stays free of allocation and indirection.
 
 ## Integer dispatch on a residual identifier {#sec-kernels-dispatch}

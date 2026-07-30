@@ -80,7 +80,7 @@ Within such a pair the individual eigenvectors carry no meaning of their own, si
 
 The winding is trustworthy only where the counting contour resolves it: the phase is accumulated increment by increment, and each per-step rotation of $\arg\det\mathbf{A}$ must remain below $\pi$ for it to unwrap onto the correct branch.
 A spectrum denser than the contour can resolve folds the phase by more than $\pi$ between neighbouring nodes.
-Aliasing onto a spurious integer then happens cleanly enough that the distance to the nearest integer reveals nothing, and only the largest per-step rotation, as it approaches $\pi$, exposes it.
+Aliasing onto a spurious integer then happens cleanly enough that the distance to the nearest integer reveals nothing, and only the largest per-step rotation, as it approaches $\pi$, reveals it.
 Such is the regime of a low-Mach flowing network, whose convected entropy and composition modes are spaced by the long transit time $\tau_u = L/\overline{u}$ rather than by the acoustic $\tau_\pm = L/(\overline{c}\pm\overline{u})$.
 They therefore crowd the region far more densely than the acoustic count that sizes the contour anticipates.
 There the completeness certificate is withheld rather than asserted from an aliased count, and the acoustic spectrum is recovered instead under the isentropic reduction, which pins the convected wave to zero (tests: `test_low_mach_dense_spectrum_is_not_falsely_certified`, `test_low_mach_choked_nozzle_warns_not_crashes`).
@@ -179,7 +179,7 @@ The parameter enters the operator along two routes, and both must be in $\mathrm
 No re-solve is needed along the mean route.
 The converged mean state obeys $\mathbf{R}(\overline{\mathbf{x}}; p) = \mathbf{0}$, so its shift is $\mathrm{d}\overline{\mathbf{x}}/\mathrm{d}p = -\overline{\mathbf{J}}^{-1}\,\partial\mathbf{R}/\partial p$, one back-substitution against the mean Jacobian that complex-step differentiation already supplies exactly.
 The operator derivative is then a finite difference of the re-assembled operator along the combined path $(p, \overline{\mathbf{x}}(p))$.
-Every quantity along that path is smooth by the smoothness contract, so a small step sits at the difference-roundoff floor rather than at a corner.
+Every quantity along that path is smooth by the smoothness contract, so a small step lies at the difference-roundoff floor rather than at a corner.
 Probing a parameter therefore costs one operator re-assembly, plus one residual evaluation for its mean shift.
 A network's full parameter inventory is differentiated for a fraction of the cost of the eigenvalue search itself, against roughly one mean re-solve *and* one re-search per parameter for the direct alternative.
 Some parameters enter only the perturbation operator: a storage volume, an inertance length, a flame-response gain or lag, a boundary reflection.
@@ -187,7 +187,7 @@ Each leaves the mean state invariant by construction, so its chain term vanishes
 The parameter inventory records that distinction as a per-parameter layer tag (tests: `test_perturbation_layer_rows_leave_the_mean_residual_invariant`, `test_sensitivities_over_source_knobs_match_brute_force`).
 
 Two caveats bound the method's reach.
-The expression is the first term of a perturbation series: it ranks levers and gives local slopes, and a finite design change should be confirmed by continuation (`eigenvalue_trajectory`) along the chosen parameter.
+The expression is the first term of a perturbation series: it ranks parameters and gives local slopes, and a finite design change should be confirmed by continuation (`eigenvalue_trajectory`) along the chosen parameter.
 A nearly repeated eigenvalue, whether a symmetric pair or an accidental degeneracy, makes the normalization $\mathbf{y}^{\mathrm{H}}(\partial\mathbf{A}/\partial\omega)\,\mathbf{x}$ small.
 Such a pair responds to a parameter by splitting rather than by moving independently, so the implementation warns instead of reporting the ill-conditioned individual slopes (tests: `test_matches_brute_force_and_analytic_laws`, `test_mean_flow_route_is_the_chain_term`, `test_zero_valued_parameter_is_probed_one_sided`).
 

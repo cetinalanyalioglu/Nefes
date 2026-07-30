@@ -197,7 +197,7 @@ At $\sigma = 1$ each inflow surrenders only its excess over the weakest feed $p_
 An outflow ($\chi_k \to 0$) takes no loss and leaves at the common node total pressure.
 For any $\sigma$ the couplings hold the node total pressure at or below every inflow's, $p_t^{\mathrm{node}} \le p_{t,i}$, so no branch ever gains total pressure.
 The donor mass-averages the total enthalpy and composition, while specific entropy decreases in total pressure at fixed enthalpy and composition, and is concave in enthalpy.
-The mass-averaged outflow entropy therefore sits at or above the feed mean, so the entropy production $\dot S_{\mathrm{gen}} = \dot m\, s^{\mathrm{node}} - \sum_{\text{in}} \dot m_i\, s_i \ge 0$ holds by construction, whatever the port Mach numbers.
+The mass-averaged outflow entropy therefore lies at or above the feed mean, so the entropy production $\dot S_{\mathrm{gen}} = \dot m\, s^{\mathrm{node}} - \sum_{\text{in}} \dot m_i\, s_i \ge 0$ holds by construction, whatever the port Mach numbers.
 
 The recovery therefore trades dissipation for conditioning.
 At $\sigma = 1$ the dump term vanishes and the couplings become pure total-pressure equalities, $p_{t,k}^{\mathrm{eff}} = p_t^{\mathrm{node}} = p_t^{\min}$, carrying no relation between a port's mass flow and its pressure drop.
@@ -213,7 +213,7 @@ Lowering $\sigma$ toward $0$ gives the robust full dump.
 At low Mach number that reduces, to $\mathcal{O}(M^2)$, to a common-static-pressure header, since a fast port's dynamic head is then negligible; it is the classical junction of incompressible pipe-network practice.
 
 **Recovery set per branch.**
-Because $\sigma_k$ sits inside a per-branch expression, one factor may be given for each port instead of one for the element, in the order the branches are wired.
+Because $\sigma_k$ lies inside a per-branch expression, one factor may be given for each port instead of one for the element, in the order the branches are wired.
 This describes a manifold whose feeds do not enter alike: a sharp-edged side injection giving up its whole head ($\sigma_k = 0$) alongside a smoothly aligned main feed giving up only its excess ($\sigma_k = 1$).
 The guarantees are untouched, and for a reason worth stating plainly: the bound $p_t^{\mathrm{node}} \le p_{t,i}$ and the non-negative entropy production follow from $\ell_k \ge 0$ *on each branch separately*, and that argument never inspects how $\ell_k$ is parameterized.
 Any non-negative per-branch loss therefore preserves them, so mixing the factors across ports is safe by construction.
@@ -231,7 +231,7 @@ $$
 
 where $q_k$ is the dynamic head at port $k$ and $\delta$ is a small fixed fraction of the port total pressure.
 The dynamic head vanishes as $\dot m_k \to 0$ (quadratically, $q_k = \tfrac12\varrho_k u_k^2$), so $w_k$ is unity for a flowing branch ($q_k \gg \delta$), leaving the mean loss unchanged there, and it vanishes at $\dot m_k = 0$ together with its $\dot m_k$-derivative.
-Its purpose is to keep the closure well behaved at a *dead-leg branch* — a resonator neck or a capped bleed carrying no mean flow, so that its operating point sits at $\dot m_k = 0$.
+Its purpose is to keep the closure well behaved at a *dead-leg branch* — a resonator neck or a capped bleed carrying no mean flow, so that its operating point lies at $\dot m_k = 0$.
 The dump term already vanishes there (the dynamic head is zero at rest) and so needs no envelope, but the excess-over-weakest term does not: $p_{t,k}-p_t^{\min}$ stays finite at a stagnant branch.
 Gating such a term by the inflow indicator $\chi_k$, whose derivative at $\dot m_k = 0$ is $\mathcal{O}(1/\varepsilon)$, would leave the linearized loss with an $\mathcal{O}(1/\varepsilon)$ sensitivity to $\dot m_k'$.
 That is an acoustic resistance proportional to the smoothing scale rather than to any physical loss, and it spuriously damps a side-branch resonance in the perturbation network.
@@ -323,7 +323,7 @@ $$
 $$
 
 where $\varrho_t$ and $c_t$ are the stagnation density and sound speed recovered from the local state and $\gamma$ the local isentropic exponent.
-Because the sonic point sits in the lumped throat rather than in the domain, the application plane stays subsonic and the inherited acoustic operator is the compact choked-nozzle (Marble–Candel) reflection [@marble_candel_1977], entropy coupling included.
+Because the sonic point lies in the lumped throat rather than in the domain, the application plane stays subsonic and the inherited acoustic operator is the compact choked-nozzle (Marble–Candel) reflection [@marble_candel_1977], entropy coupling included.
 
 **Wall.**
 An impermeable termination sets $R = \sigma_{P,e}\dot m_e = 0$, admitting no mass across the face.

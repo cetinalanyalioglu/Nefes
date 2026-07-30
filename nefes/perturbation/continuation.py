@@ -11,11 +11,11 @@ magnitude/phase) is not analytic, so it cannot.
 
 Two routes close that gap, and the choice follows from the physics of the response:
 
-* If the response to a brief fluctuation **dies out after a finite time** -- true of
+* If the response to a brief fluctuation **decays to zero after a finite time** -- true of
   flames and of compact elements without an internal resonator -- fit it with
   :func:`~nefes.elements.dynamic_source.fit_impulse_response`.  The result is a finite
   sum of pure delays, which evaluates at any complex frequency with **no poles
-  anywhere**, so nothing artificial can sit inside a stability search window.  This is
+  anywhere**, so nothing artificial can lie inside a stability search window.  This is
   the recommended default.
 * If the response **rings** -- a cavity damper, a resonant end plate, anything with an
   internal resonator whose decay outlasts a reasonable memory length -- its transfer
@@ -65,7 +65,7 @@ import numpy as np
 
 # Both analytic-continuation routes are reached from here: the rational route (``rational_fit`` /
 # ``RationalFit`` below) and the impulse-response route, re-exported from ``elements.dynamic_source``
-# so the eigensolver-continuation toolkit for tabulated data lives in one place.
+# so the eigensolver-continuation toolkit for tabulated data belongs in one place.
 from ..elements.dynamic_source import (  # noqa: F401  (re-exported)
     FiniteImpulseResponse,
     TransferFunction,
@@ -96,7 +96,7 @@ class RationalFit(TransferFunction):
     """Analytically-continuable barycentric-rational fit of tabulated ``F(f)`` data.
 
     Fits the complex samples ``values`` at frequencies ``freqs`` [Hz] with the AAA
-    algorithm and exposes the result as a :class:`~nefes.elements.dynamic_source.TransferFunction`
+    algorithm and presents the result as a :class:`~nefes.elements.dynamic_source.TransferFunction`
     that can be evaluated at a **complex** frequency -- so, unlike
     :class:`~nefes.elements.dynamic_source.Tabulated`, it is usable in the stability
     eigenproblem.  It is also a bare ``freq -> complex`` callable, so it serves equally as

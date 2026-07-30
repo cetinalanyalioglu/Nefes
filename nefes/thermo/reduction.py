@@ -43,7 +43,7 @@ __all__ = [
 
 
 class SpeciesReductionWarning(UserWarning):
-    """Raised when a species-slate reduction cannot fully honour the requested dials.
+    """Raised when a species-slate reduction cannot fully honour the requested parameters.
 
     Emitted, for instance, when a species-count cap discards species that are above the
     trace threshold, when mandatory keeps already exceed the cap, or when no equilibrium
@@ -120,7 +120,7 @@ class NullReducer(SpeciesReducer):
     name = "none"
 
     def __init__(self, **kwargs):
-        # Accept and ignore the trace-threshold dials so the registry can build any reducer
+        # Accept and ignore the trace-threshold parameters so the registry can build any reducer
         # with the same call; keeping every species has no threshold to honour.
         pass
 

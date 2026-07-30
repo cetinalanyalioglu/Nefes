@@ -2,7 +2,7 @@
 
 Each factory returns an ``ElementSpec`` naming an element's residual id and its ordered
 float parameters (the order the ``@njit`` kernels expect).  The CompiledProblem builder
-that assembles these specs into a solvable problem lives in :mod:`nefes.shell.build`.
+that assembles these specs into a solvable problem belongs in :mod:`nefes.shell.build`.
 """
 
 import inspect
@@ -865,7 +865,7 @@ def junction(
     The manifold ties every port to a common *effective* total pressure.
     Each branch gives up a loss on entering the mix, as a combining branch, or on leaving it, as a
     dividing branch, and the node total pressure stays at or below every inflow's.
-    No branch therefore gains total pressure, and the mass-averaged outflow entropy sits at or
+    No branch therefore gains total pressure, and the mass-averaged outflow entropy lies at or
     above the feed mean, so entropy production is non-negative by construction, whatever the port
     Mach numbers.
     Total enthalpy and composition mix by mass through the edge donor, so mass, energy and species
@@ -1223,8 +1223,8 @@ def lossy_nozzle(
 
     A converging nozzle to the throat, a second isentropic change to the jet plane
     ``Aj = beta * A2``, then a Borda re-expansion to the downstream area.  The downstream
-    area ``A2`` is read off the attached outflow edge at build time (areas live on edges,
-    never on elements).  ``beta`` knobs the loss between the two physical limits:
+    area ``A2`` is read off the attached outflow edge at build time (areas belong on edges,
+    never on elements).  ``beta`` parameters the loss between the two physical limits:
 
     * ``beta = AT / A2`` -> the orifice (maximum loss): the second isentropic change is
       ``AT -> AT`` (trivial) and the Borda is the full ``AT -> A2``;
@@ -1330,7 +1330,7 @@ def helmholtz_resonator(volume: float, neck_length: float, neck_area: float, nam
     """Side-branch Helmholtz resonator: a tee, a neck duct, and a backing cavity.
 
     The "first user" of the composite mechanism (TODO item 3): a single element wrapping
-    the ``junction`` + ``duct`` (neck) + ``cavity`` build that is otherwise placed by hand.
+    the ``junction`` + ``duct`` (neck) + ``cavity`` build that is otherwise placed manually.
     The main line passes straight through the tee (the two external edges both attach to
     it); the neck duct and cavity hang off as an internal side branch.  Resonates at the
     lumped Helmholtz frequency ``f0 = c * sqrt(neck_area / (volume * neck_length)) / 2pi``,
@@ -1373,7 +1373,7 @@ def helmholtz_resonator(volume: float, neck_length: float, neck_area: float, nam
 
 # ---------------------------------------------------------------------------
 # Composite elements (Class-2 discretization): a continuous 1-D element resolved
-# as an N-segment chain of compact atoms.  N is a fidelity knob -- the chain
+# as an N-segment chain of compact atoms.  N is a fidelity parameter -- the chain
 # converges to the true distributed solution as N grows, and grid-refinement (solve
 # at N and 2N) *is* the verification.  Same element-independent expander as Class 1.
 # ---------------------------------------------------------------------------
@@ -1436,7 +1436,7 @@ def fanno_pipe(
         Total length ``L`` [m], hydraulic diameter ``D`` [m] and Darcy friction factor ``f``
         (see :func:`pipe`).
     n_segments : int
-        Number of pipe-atom segments ``N`` (>= 1; a fidelity knob, see
+        Number of pipe-atom segments ``N`` (>= 1; a fidelity parameter, see
         :func:`segments_for_frequency` and :func:`grid_refine`).
     name : str, optional
         Display name.

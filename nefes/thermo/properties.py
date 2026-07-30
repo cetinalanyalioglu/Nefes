@@ -1,7 +1,7 @@
 """Mixture thermodynamic properties from species polynomials.
 
 Mixture properties are composed from the per-species values. The frozen speed of sound
-lives here; the equilibrium speed of sound lives in :mod:`nefes.thermo.equilibrate`.
+belongs here; the equilibrium speed of sound belongs in :mod:`nefes.thermo.equilibrate`.
 
 All functions are complex-analytic in ``T``, ``p`` and the composition vector ``Y`` (mass
 fractions): they use only ``+ - * /``, integer powers, ``log`` and ``sqrt`` with a

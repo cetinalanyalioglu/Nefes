@@ -13,7 +13,7 @@ Two classes ship:
 - **Class 1 — fixed macro recipe.** A physical component that is exactly a short, fixed chain
   of atoms (orifice, lossy nozzle, sudden contraction, Helmholtz resonator).
 - **Class 2 — discretization.** A continuously varying 1-D element resolved as an $N$-segment
-  chain; $N$ is a fidelity knob and grid refinement (solve at $N$ and $2N$) *is* the
+  chain; $N$ is a fidelity parameter and grid refinement (solve at $N$ and $2N$) *is* the
   verification (`fanno_pipe`, `tapered_duct`).
 
 ## The catalogue
@@ -69,7 +69,7 @@ $$A_1 \xrightarrow{\text{isen}} A_T \xrightarrow{\text{Borda}} A_2.$$
 
 ### `lossy_nozzle(throat_area, beta, eps=None)`
 The general De Domenico nozzle; `orifice` and the lossless nozzle are its endpoints.
-The downstream area $A_2$ is read off the attached outflow edge at build time (areas live on edges, never on elements).
+The downstream area $A_2$ is read off the attached outflow edge at build time (areas belong on edges, never on elements).
 
 $$A_1 \xrightarrow{\text{isen}} A_T \xrightarrow{\text{isen}} A_j=\beta A_2 \xrightarrow{\text{Borda}} A_2, \qquad \beta \in \left[\tfrac{A_T}{A_2},\, 1\right].$$
 
@@ -133,7 +133,7 @@ Set `formulation="darcy-weisbach"` only when the chain should retain the low-Mac
 | `length` | $L$ | total pipe length | m | required, $>0$ |
 | `diameter` | $D$ | hydraulic diameter | m | required, $>0$ |
 | `friction_factor` | $f$ | Darcy friction factor | — | required, $\ge 0$ |
-| `n_segments` | $N$ | segment count (fidelity knob) | — | required, $\ge 1$ |
+| `n_segments` | $N$ | segment count (fidelity parameter) | — | required, $\ge 1$ |
 | `formulation` | — | segment mean-flow closure | — | `"momentum"`; or `"darcy-weisbach"` |
 
 ### `tapered_duct(area, length, n_segments=None)`
@@ -173,7 +173,7 @@ equispaced stations over $[0, L]$ (then `length` and `n_segments` are required).
 
 ## How composites interact with the rest of Nefes
 
-**Centralized, element-independent machinery.** One expander (`expand_composites`) serves every
+**Centralized, element-independent layer.** One expander (`expand_composites`) serves every
 composite; it knows only their connectivity, never what the sub-elements are. Adding a new
 composite means writing a constructor that returns a `CompositeElementSpec` — no solver,
 Jacobian or perturbation code changes.
@@ -182,8 +182,8 @@ Jacobian or perturbation code changes.
 node id; the remaining subs are appended at the tail, and internal edges are appended after all
 user edges. So every *user* node and edge id keeps its exact meaning after expansion, and
 because the user-facing API is edge-indexed (`states_table`, `transfer_matrix`,
-`scattering_matrix`), captured indices stay valid for free. A `CompositeMap` on the compiled
-problem hides the internals by default (`internal_nodes`, `internal_edges`) yet lets you read
+`scattering_matrix`), captured indices stay valid at no cost. A `CompositeMap` on the compiled
+problem omits the internals by default (`internal_nodes`, `internal_edges`) yet lets you read
 intra-element states on demand (`solution.composite(name)`).
 
 **Perturbation.** Because expansion happens before the perturbation layer, each internal edge
@@ -213,7 +213,7 @@ Two conventions to know:
 The port-explicit build path used by UI-loaded cases expands composites too: user port pins
 survive at atomic endpoints, while the expansion re-derives flow-aligned ports on the rewired
 sub-elements (`expand_composites(..., ports=...)`).
-Round-trip coverage lives in `tests/test_composite_ui_io.py`.
+Round-trip coverage belongs in `tests/test_composite_ui_io.py`.
 
 ## Known limitations (v1)
 

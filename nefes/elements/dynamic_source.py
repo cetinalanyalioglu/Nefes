@@ -61,7 +61,7 @@ if TYPE_CHECKING:  # imported inside plot(), which no solve path reaches
 # an (n, tau) pair, a plain number, or a bare function of frequency.
 TransferLike = Union["TransferFunction", Tuple[float, float], Response]
 
-# multi-term knob addresses: "terms[<k>].<name>"
+# multi-term parameter addresses: "terms[<k>].<name>"
 _TERM_ADDRESS = re.compile(r"^terms\[(\d+)\]\.(.+)$")
 
 # Reference quantities a response term may read at its edge.  Composition scalars are
@@ -95,7 +95,7 @@ class TransferFunction:
     def __call__(self, f: Quantity) -> Quantity:  # pragma: no cover - abstract
         raise NotImplementedError
 
-    # The scalar parameters a response exposes to the addressing machinery.  A response with
+    # The scalar parameters a response presents to the addressing layer.  A response with
     # none says so by returning an empty tuple, which is what the base does.
     def param_descriptors(self) -> Tuple[ParamDescriptor, ...]:
         return ()
@@ -174,7 +174,7 @@ class NTauLowpass(AttributeParams, TransferFunction):
     Bounding the instability to a finite band is what makes this the canonical model for a
     converged Nyquist stability count.
 
-    Entire in the unstable (lower-half ``omega``) plane -- the low-pass pole sits at
+    Entire in the unstable (lower-half ``omega``) plane -- the low-pass pole lies at
     ``f = i f_c`` (the *stable* upper half), so it is analytically continuable for the
     eigenproblem (as long as the search region does not reach down to growth
     ``-2 pi f_c``).
@@ -222,11 +222,11 @@ class NTauLowpass2(AttributeParams, TransferFunction):
     swings through a further half turn.  Measured V-shaped and swirl-stabilized flames
     show exactly that shape, which the first-order form cannot reproduce.
 
-    Entire in the unstable plane, the lower half in ``omega``, since both poles sit at
+    Entire in the unstable plane, the lower half in ``omega``, since both poles lie at
     ``f = f_c (i zeta +- sqrt(1 - zeta^2))``, in the *upper* half plane for every
     ``zeta > 0``.
     The model is therefore analytically continuable for the eigenproblem, provided the search
-    region does not reach the nearer of them; for ``zeta < 1`` both sit at growth
+    region does not reach the nearer of them; for ``zeta < 1`` both lie at growth
     ``-2 pi zeta f_c``.
 
     Parameters
@@ -392,7 +392,7 @@ class Tabulated(TransferFunction):
     cannot be evaluated at the complex frequencies the stability eigenproblem visits
     (:attr:`analytic` is ``False``).  Use it for the forced response / scattering sweep,
     which stay on the real axis.  For **stability** analysis from the same tabulated data,
-    fit it with :func:`fit_impulse_response`: a response that dies out after a finite time
+    fit it with :func:`fit_impulse_response`: a response that decays to zero after a finite time
     (a flame, or any compact element without an internal resonator) becomes a
     :class:`FiniteImpulseResponse`, which continues off the real axis exactly and with no
     poles.  Reserve :func:`~nefes.perturbation.continuation.rational_fit` for a response
@@ -601,7 +601,7 @@ def fit_impulse_response(
 
     This is the recommended bridge from measured (or digitized) frequency-response data
     to the stability eigenproblem.  It assumes the underlying response to a brief
-    fluctuation dies out within ``duration`` seconds -- true of flames (which forget a
+    fluctuation decays to zero within ``duration`` seconds -- true of flames (which forget a
     velocity fluctuation after a finite convective time) and of compact elements without
     an internal resonator.  Under that assumption the transfer function is a finite sum
     of pure delays, which evaluates at *any* complex frequency with no poles anywhere,
@@ -814,14 +814,14 @@ class DynamicResponseTerm:
     _GAIN_DESC = ParamDescriptor("gain", doc="real multiplier on this response term")
 
     def param_descriptors(self) -> Tuple[ParamDescriptor, ...]:
-        """This term's ``gain`` plus the transfer's own knobs (the term's name wins a clash)."""
+        """This term's ``gain`` plus the transfer's own parameters (the term's name takes precedence in a clash)."""
         descs = [self._GAIN_DESC]
         if is_parametric(self.transfer):
             descs += [d for d in self.transfer.param_descriptors() if d.name != "gain"]
         return tuple(descs)
 
     def get(self, name: str) -> float:
-        """Current value of one knob (own ``gain``, else delegated to the transfer)."""
+        """Current value of one parameter (own ``gain``, else delegated to the transfer)."""
         if name == "gain":
             return self.gain
         if is_parametric(self.transfer):
@@ -829,7 +829,7 @@ class DynamicResponseTerm:
         raise KeyError(f"this term's transfer exposes no parameter {name!r}")
 
     def with_value(self, name: str, value: float) -> Any:
-        """A copy with one knob set (own ``gain``, else rebuilt around the modified transfer)."""
+        """A copy with one parameter set (own ``gain``, else rebuilt around the modified transfer)."""
         if name == "gain":
             return replace(self, gain=self._GAIN_DESC.validate(value, where="DynamicResponseTerm"))
         if is_parametric(self.transfer):
@@ -891,7 +891,7 @@ class DynamicSource:
         return max((t.transfer.max_delay for t in self.terms), default=0.0)
 
     # -- scalar-parameter protocol (see nefes.elements.parametric) -----------------------
-    # A single-term source promotes its term's knobs to the top level ("gain", "tau"); a
+    # A single-term source promotes its term's parameters to the top level ("gain", "tau"); a
     # multi-term source prefixes them with the term index ("terms[0].gain").
 
     @staticmethod
@@ -900,7 +900,7 @@ class DynamicSource:
         return (int(m.group(1)), m.group(2)) if m else (None, name)
 
     def param_descriptors(self) -> Tuple[ParamDescriptor, ...]:
-        """The terms' knobs: promoted names for a single term, ``terms[k].`` prefixes otherwise."""
+        """The terms' parameters: promoted names for a single term, ``terms[k].`` prefixes otherwise."""
         if len(self.terms) == 1:
             return self.terms[0].param_descriptors()
         descs = []
@@ -910,7 +910,7 @@ class DynamicSource:
         return tuple(descs)
 
     def get(self, name: str) -> float:
-        """Current value of one knob (promoted or ``terms[k].``-prefixed)."""
+        """Current value of one parameter (promoted or ``terms[k].``-prefixed)."""
         k, leaf = self._split_term(name)
         if k is None:
             if len(self.terms) != 1:
@@ -921,7 +921,7 @@ class DynamicSource:
         return self.terms[k].get(leaf)
 
     def with_value(self, name: str, value: float) -> Any:
-        """A copy with one knob set on the addressed term."""
+        """A copy with one parameter set on the addressed term."""
         k, leaf = self._split_term(name)
         if k is None:
             if len(self.terms) != 1:

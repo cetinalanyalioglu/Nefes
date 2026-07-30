@@ -114,4 +114,4 @@ The assembled complex-step Jacobian is checked against a finite-difference Jacob
 Every residual is separately verified to be continuously differentiable through the zero-flow state on every edge (tests: `test_cs_jacobian_matches_finite_difference`, `test_cs_jacobian_matches_fd_off_operating_point`, `test_residual_c1_through_zero_flow_all_edges`).
 
 The complex-step engine is thus the reason the Jacobian is never itself a source of error.
-The discipline it demands, analyticity of every residual, is set out in [the smoothness contract](smoothness-contract.md); the machinery that assembles the complex-stepped kernels into a sparse operator is [assembly](assembly.md).
+The discipline it demands, analyticity of every residual, is set out in [the smoothness contract](smoothness-contract.md); the layer that assembles the complex-stepped kernels into a sparse operator is [assembly](assembly.md).

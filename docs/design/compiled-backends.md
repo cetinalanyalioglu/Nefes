@@ -16,7 +16,7 @@ def smooth_step(x, delta):
     return 0.5 * (1.0 + x / ksqrt(x * x + delta * delta))
 ```
 
-Everything that makes it C lives in a sibling declaration file, read only by the ahead-of-time build:
+Everything that makes it C belongs in a counterpart declaration file, read only by the ahead-of-time build:
 
 ``` cython
 cpdef prim_t smooth_step(prim_t x, prim_t delta) noexcept nogil
@@ -64,7 +64,7 @@ The lesson generalizes — where a kernel is slower compiled than jitted, look f
 
 ## Scratch buffers, and why the equilibrium engine is not simply mechanical {#sec-backends-scratch}
 
-A kernel that allocates its own working arrays is cheap under numba and is not cheap compiled.
+A kernel that allocates its own working arrays costs little under numba and a great deal compiled.
 numba has its own allocator and reaches an array in tens of nanoseconds; the compiled kernels go back through numpy, which is an order of magnitude dearer:
 
 | three scratch buffers, per call | |
@@ -125,7 +125,7 @@ It must never be added to these modules, however inviting the arithmetic looks.
 Numba promotes: given a call whose arguments mix real and complex, it unifies them and compiles the wider specialization.
 The ahead-of-time compiler chooses a specialization from the first argument instead and then coerces the rest, so widening a later real argument is fine and narrowing a later complex one is refused.
 
-Nothing in the solver notices, because every call site already passes the state-derived argument first and the smoothing scale last, which is the natural order to write them in.
+No part of the solver depends on it, because every call site already passes the state-derived argument first and the smoothing scale last, which is the natural order to write them in.
 What does notice is a complex-step probe, which seeds one input at a time and leaves the others real.
 Those promote every *state* argument before calling, with a zero imaginary part on the unseeded ones — precisely what numba was doing implicitly, so the derivative is unchanged and the probe reads the same on all three backends.
 The promotion stops at the state: an element's own parameters are build-time constants that are real everywhere in the package, and a probe that promotes them too is asking for a specialization the solver never runs.
@@ -139,7 +139,7 @@ Nothing raises, because complex arithmetic goes on working; the residual simply 
 
 Where such a call must stay generic it is made through a module-level name instead — a Python call, which chooses on the value rather than the declaration.
 That costs about a microsecond and is paid once per edge recovery, against a recovery that is already several.
-`test_a_real_state_stays_real_through_every_reacting_entry_point` walks the reacting entry points on real input and holds the property directly, since this is the one failure here that produces an answer rather than an error.
+`test_a_real_state_stays_real_through_every_reacting_entry_point` steps the reacting entry points on real input and holds the property directly, since this is the one failure here that produces an answer rather than an error.
 
 ## Where the compiled backend stands {#sec-backends-standing}
 
@@ -223,9 +223,9 @@ Three routines doing identical arithmetic, called the same number of times from 
 
 A declared call is a C call and costs nothing worth naming.
 Returning a tuple costs forty times that, because a real Python tuple is built and every value in it boxed: a float becomes an object, an array becomes a memoryview object.
-Calling a routine the `.pxd` does not cover costs two hundred and fifty times as much, since every argument is boxed on the way in, and an array argument is the expensive kind.
+Calling a routine the `.pxd` does not cover costs two hundred and fifty times as much, since every argument is boxed on the way in, and an array argument is the costly kind.
 
-**The inner loop is not where most of the gap lives, but it was not clean either.**
+**The inner loop is not where most of the gap is, but it was not clean either.**
 Timed over its iteration cap, where per-call cost amortizes away, one Newton iteration of `equilibrate_hp` was **324 ns jitted against 500 ns compiled -- 1.54x**.
 That was first read as the floor, on the grounds that everything the loop calls is declared.
 Reading the disassembly rather than the timings said otherwise.
@@ -243,10 +243,10 @@ Named so far, per closure call:
 
 - `_attach_equil_imag` is deliberately absent from the `.pxd` -- it asks what type its arguments are, which no declaration can express -- so its call boxes seven arrays and enters Python: **~580 ns**, the largest single item found.
 - Four or five tuple returns in the chain, at ~91 ns each: **~400 ns**.
-- The bundle accessors hand back several memoryviews at once, each of which becomes an object.
+- The bundle accessors return several memoryviews at once, each of which becomes an object.
 - The warm closure still allocates its elemental vector and its composition guess through `kzeros`, at roughly 180 ns each compiled against 14 ns jitted.
 
-So the direction is fewer and cheaper crossings rather than faster maths, and 1.54x is the floor those changes approach rather than parity.
+So the direction is fewer and less costly crossings rather than faster maths, and 1.54x is the floor those changes approach rather than parity.
 One crossing was removed while measuring.
 The solve handed its moles back through `np.asarray`, which compiled is a module-global lookup, an attribute lookup and a call into numpy on the way out of every solve.
 That is a tenth of the closure, and it moved to the one public caller that wants an array.
@@ -283,12 +283,12 @@ Those are the tuple returns still in the chain, the bundle accessors handing bac
 ## Coverage within a module, not merely of it {#sec-backends-coverage}
 
 `backend_report()` counts modules, and a module reported as compiled can still hold a function the declarations do not cover.
-Cython gives that one a Python signature -- every argument boxed on the way in, an array argument the expensive kind -- and nothing anywhere says so.
+Cython gives that one a Python signature -- every argument boxed on the way in, an array argument the costly kind -- and nothing anywhere says so.
 That is how the equilibrium splice came to cost 583 ns a call against 2.3 for a declared one, while the report read ten of ten and was not wrong.
 
 So a kernel function must be either declared or explained, and `tests/test_backend_coverage.py` holds it:
 
-- every module-level function in a kernel body is named in its sibling `.pxd`, as a declaration or in a comment saying why not;
+- every module-level function in a kernel body is named in its counterpart `.pxd`, as a declaration or in a comment saying why not;
 - the routines of the reacting hot chain are named individually, since an undeclared one there is a mistake rather than a judgement;
 - the engine's constants are C globals, since each one left Python is a dictionary lookup per use.
 
@@ -408,7 +408,7 @@ Compiling one out of turn does not merely lose speed; it stops the call working 
 ## Knowing what is compiled {#sec-backends-coverage}
 
 That fallback is the one failure in this design that would otherwise look like success.
-Under the ahead-of-time backend there is no run-time compiler to catch a module that was not built; it simply runs interpreted, and a solve that has become a hundred times slower still returns the right answer.
+Under the ahead-of-time backend there is no run-time compiler to detect a module that was not built; it simply runs interpreted, and a solve that has become a hundred times slower still returns the right answer.
 So coverage is reported rather than assumed.
 
 `nefes.backend_report()` names the active backend and every kernel module running interpreted under it, and a session that selects the compiled backend with an incomplete build says so on import rather than waiting to be profiled:
@@ -423,4 +423,4 @@ running as plain Python, orders of magnitude slower than either compiler:
 ```
 
 One inventory in `nefes/_backend/_kernel_modules.py` is what both the build and the report read, and a module is ported precisely when a declaration file appears beside it — so the build list is derived rather than repeated, and the two cannot drift.
-A test walks the package for modules that apply the backend's decoration and fails if the inventory has fallen behind them.
+A test steps the package for modules that apply the backend's decoration and fails if the inventory has fallen behind them.

@@ -8,7 +8,7 @@ synonyms.) Every element maps to one integer `residual_id` — the `@njit` dispa
 
 ## How an element is defined
 
-State lives on **edges** (intermediate flow states); an element is a **node** that imposes
+State belongs on **edges** (intermediate flow states); an element is a **node** that imposes
 residual equations coupling its incident edges. The band-1 unknowns per edge are the mass
 flow $\dot m$, the static pressure $p$ and the total enthalpy $h_t$ (plus transported
 scalars — mixture fractions, the burnt marker). An element of degree $d$ (its port count)

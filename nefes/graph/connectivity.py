@@ -1,6 +1,6 @@
 """Network connectivity: CSR (node->edges) and CSC (edge->endpoints) views.
 
-State lives on edges; conservation equations are assembled at nodes.  Both
+State belongs on edges; conservation equations are assembled at nodes.  Both
 assembly directions read one of two views of the same sparsity pattern:
 
   * **CSR node-row view** (``row_ptr, col_edge, orient, port``): node n -> its

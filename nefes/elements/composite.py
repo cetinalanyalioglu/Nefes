@@ -20,7 +20,7 @@ composite's own node id; the rest are appended at the tail, and internal edges a
 appended after the user edges.  So every *user* node and edge id keeps its exact
 meaning after expansion. Because the whole user-facing API is edge-indexed
 (``states_table``, ``transfer_matrix``, ``scattering_matrix``), captured indices stay
-valid for free.  (SuperLU re-permutes internally, so the tail append costs nothing at
+valid at no cost.  (SuperLU re-permutes internally, so the tail append costs nothing at
 solve time; a bandwidth reduction is not attempted therefore).
 """
 
@@ -56,7 +56,7 @@ class CompositeElementSpec:
         (no junction needed for a serial chain).  An area may be a callable
         ``f(a_up, a_down) -> float`` resolved at expansion from the areas of the
         composite's external inflow/outflow edges, so a recipe can size itself relative
-        to the edges it is wired to (areas live on edges, never on elements).
+        to the edges it is wired to (areas belong on edges, never on elements).
     upstream_sub : int, optional
         Local index of the sub-element the inflow (external head) edge attaches to
         (default 0, the first sub-element, which keeps the composite's node id).
@@ -97,7 +97,7 @@ class CompositeMap:
     """Projects an expanded graph back to the user-facing (Case) topology.
 
     Built by :func:`expand_composites` and carried on the compiled problem so callers can
-    hide a composite's internals by default, yet read its intra-element states on demand.
+    omit a composite's internals by default, yet read its intra-element states on demand.
 
     Attributes
     ----------
@@ -105,9 +105,9 @@ class CompositeMap:
         ``user_node_to_expanded[n]`` is the expanded node ids a user node maps to (a
         single ``(n,)`` for an atomic element, the sub-element ids for a composite).
     internal_nodes : frozenset of int
-        Expanded node ids that are composite internals (hidden by default).
+        Expanded node ids that are composite internals (not reported by default).
     internal_edges : frozenset of int
-        Expanded edge ids that are composite internals (hidden by default).
+        Expanded edge ids that are composite internals (not reported by default).
     composite_name : dict of int -> str
         User node id -> composite display name, for every composite element.
     composite_kind : dict of int -> str
@@ -515,7 +515,7 @@ def expand_composites(elements, edges, ports=None):
             new_edges.append((slots[i][ts], slots[i][hs], _resolve_area(i, el, j, a)))
             pins.append((None, None))
 
-    # Wire explicit ports, exactly as a user connecting a serial chain by hand: a fixed 2-port
+    # Wire explicit ports, exactly as a user connecting a serial chain manually: a fixed 2-port
     # element takes its inflow (the edge it heads) on port 0 and its outflow (the edge it tails)
     # on port 1, so the flow axis is always port 0 -> port 1.  This is load-bearing because the
     # internal edges are appended at the tail: without pinning, a sub-element's inflow edge can

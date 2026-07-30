@@ -68,7 +68,7 @@ def _role_color(type_name):
 def _layers(n, edges):
     """Longest-path layer (x rank) of each node from the sources.
 
-    Sources (no incoming edge) sit at layer 0; every other node is one past the
+    Sources (no incoming edge) lie at layer 0; every other node is one past the
     deepest predecessor.  Relaxed up to ``n`` passes so a cyclic graph (e.g. a
     recirculation) still terminates, capping the layer at ``n - 1``.
     """
@@ -111,7 +111,7 @@ def _positions(n, edges):
 def _edge_field(network, solution, name, n_edges, kind):
     """Per-edge values of a field for an overlay (clear errors on misuse).
 
-    ``area`` lives on the network edges, so it is available without a solve (the geometry-weighted
+    ``area`` belongs on the network edges, so it is available without a solve (the geometry-weighted
     diagram of an unsolved network); every other field is read from the converged ``solution``.
     """
     if name not in _FIELD_INFO:
@@ -210,11 +210,11 @@ def plot_network_topology(
             raise ValueError(f"positions must have shape ({n}, 2) for {n} elements, got {pts.shape}")
         x, y = pts[:, 0], pts[:, 1]
 
-    # Every overlay field but ``area`` (which lives on the network) needs a converged solution.
+    # Every overlay field but ``area`` (which belongs on the network) needs a converged solution.
     if any(f and f != "area" for f in (color_by, width_by)) and solution is None:
         raise ValueError("color_by / width_by need a converged `solution` of this network")
 
-    # -- field overlays (edge-centric: Nefes state lives on edges; area lives on the network)
+    # -- field overlays (edge-centric: Nefes state belongs on edges; area belongs on the network)
     cvals = _edge_field(network, solution, color_by, len(edges), "color_by") if color_by else None
     wvals = _edge_field(network, solution, width_by, len(edges), "width_by") if width_by else None
     edge_colors = None

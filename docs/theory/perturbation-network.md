@@ -1,7 +1,7 @@
 # The perturbation network
 
 The consistency goal that motivates the entire framework is realized in this document: **the operator assembled for the mean flow, differentiated at the converged operating point, *is* the acoustic network.**
-One operator serves both problems — the steady balance and the linear acoustics — so that the care taken to keep every mean-flow residual smooth and complex-analytic pays off a second time, as the exact linearization the acoustics require.
+One operator serves both problems — the steady balance and the linear acoustics — so that the care taken to keep every mean-flow residual smooth and complex-analytic is worthwhile a second time, as the exact linearization the acoustics require.
 This document assembles that operator block by block and shows, for each block, whether it is *inherited* from the base Jacobian or *stamped* onto it.
 
 The acoustic model is posed under three standing assumptions, stated once and relied on throughout.

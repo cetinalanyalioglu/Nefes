@@ -146,7 +146,7 @@ class FreqMatrix:
         return self.ports
 
     def _new(self, data, *, basis=None, ports=None):
-        """A sibling of the same concrete class with new data (metadata inherited)."""
+        """A counterpart of the same concrete class with new data (metadata inherited)."""
         return type(self)(
             self.freqs,
             data,

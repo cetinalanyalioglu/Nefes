@@ -1,7 +1,7 @@
 """Named-parameter descriptors for network elements (the parameter schema).
 
 Every physical parameter an element carries is declared here once, by name: which
-``fparams`` slot (or named ``ElementSpec`` field, or composite knob) it lives in, its SI
+``fparams`` slot (or named ``ElementSpec`` field, or composite parameter) it belongs in, its SI
 unit, its admissible range, and how to validate a new value.  The schema is the single
 source of truth the generic parameter API (:meth:`nefes.shell.network.Network.get` /
 ``set`` / ``with_params`` / ``parameters``) reads and writes through, so names, order,
@@ -55,10 +55,10 @@ ROUNDTRIP = ("yes", "partial", "no")
 
 @dataclass(frozen=True)
 class ParamDescriptor:
-    """One named element parameter: where it lives, its unit, bounds and validation.
+    """One named element parameter: where it is defined, its unit, bounds and validation.
 
     A descriptor's target is exactly one of: an ``fparams`` slot (``slot`` set), a named
-    ``ElementSpec`` field (``field`` set), a composite knob (neither set -- it lives in
+    ``ElementSpec`` field (``field`` set), a composite parameter (neither set -- it belongs in
     ``CompositeElementSpec.params``), or, for ``kind="vector"``, the whole ``fparams``
     list.  Validation is fail-closed: :meth:`validate` raises a named error rather than
     accepting a value the element's factory would have rejected.
@@ -698,7 +698,7 @@ def _sub_eps(el: CompositeElementSpec):
 def rebuild_composite(el: CompositeElementSpec, updates: Dict[str, object]) -> CompositeElementSpec:
     """Re-run a composite's factory with its stored params merged with ``updates``.
 
-    The one safe write path for a composite: editing the named knob and re-deriving the
+    The one safe write path for a composite: editing the named parameter and re-deriving the
     sub-elements and internal edges together, so they can never drift apart (patching
     ``sub_elements`` / ``internal_edges`` in place is exactly the failure mode this
     design removes).  The composite's name and any embedded smoothing override are

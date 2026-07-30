@@ -4,7 +4,7 @@ A *terminal* is a single-port boundary element (an inlet, an outlet, or a wall) 
 its one incident edge -- the place where an incoming characteristic enters the
 domain and the reflected/transmitted one leaves.  Both the measurement driver
 (``response.py``) and the physical boundary stamp (``stamps.py``) iterate terminals,
-so the definition lives here to keep them decoupled.
+so the definition belongs here to keep them decoupled.
 """
 
 from dataclasses import dataclass

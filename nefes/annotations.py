@@ -87,7 +87,7 @@ Response = Union[complex, Callable[[complex], complex]]
 
 #: A measured response: matching arrays of frequency in Hz and value.  Read by interpolation
 #: along the real axis, so it does not continue off it and an eigenvalue search cannot use it
-#: -- fit it first (``fit_impulse_response`` for a termination whose reflection dies out,
+#: -- fit it first (``fit_impulse_response`` for a termination whose reflection decays to zero,
 #: ``rational_fit`` for a resonant one).
 FrequencyTable = Tuple[ArrayLike, ArrayLike]
 

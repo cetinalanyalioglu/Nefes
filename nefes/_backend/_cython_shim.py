@@ -107,7 +107,7 @@ complex = _Type("complex")  # noqa: A001
 
 
 def declare(typ=None, value=None, **kwargs):
-    """Declare a typed local.  Uncompiled it simply hands back the initial value."""
+    """Declare a typed local.  Uncompiled it simply returns the initial value."""
     return value
 
 

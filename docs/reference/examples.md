@@ -3,7 +3,7 @@
 This is an annotated index of the runnable notebooks under `examples/`, each tagged with the theory and validation documents it demonstrates.
 The notebooks are the executable companion to the documentation.
 Where a theory document derives a relation, and a validation document cites the test that checks it, an example *shows* it in a complete, runnable network.
-They live in subfolders by the layer they exercise, and are grouped the same way below: `getting-started/`, `flow/`, `combustion/`, `acoustics/`, `thermoacoustics/`, and `validation/`.
+They belong in subfolders by the layer they exercise, and are grouped the same way below: `getting-started/`, `flow/`, `combustion/`, `acoustics/`, `thermoacoustics/`, and `validation/`.
 A reader new to the tool is best served by starting with `getting-started/`.
 
 ## Getting started

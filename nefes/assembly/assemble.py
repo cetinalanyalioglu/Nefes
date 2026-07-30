@@ -7,7 +7,7 @@ the node balances (mass / momentum via the CSR node-edge map) and the edge
 transport rows (upwinded advection of ``h_t`` and composition along each edge).
 
 ``jacobian_fill`` builds the sparse Jacobian by complex-step differentiation.
-Each band-1 unknown lives on a single edge, so perturbing it only re-recovers
+Each band-1 unknown belongs on a single edge, so perturbing it only re-recovers
 that edge's state and only disturbs the residual rows that read it: the two
 endpoint node blocks and the transport rows of the edges sharing those nodes.
 Each column recomputes just those rows and scatters ``Im/h`` into the fixed CSC
@@ -229,7 +229,7 @@ def jacobian_fill(
             #     column index instead of being recomputed for every edge that reads it.
             mdot_e = est[ES_MDOT]
             # Two sides, walked by index: written as a loop over a pair, each pass builds
-            # a tuple of two boxed integers, and this sits inside the column sweep.
+            # a tuple of two boxed integers, and this lies inside the column sweep.
             for side in range(2):
                 nd = nt if side == 0 else nh
                 for k in range(row_ptr[nd], row_ptr[nd + 1]):

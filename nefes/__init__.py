@@ -5,7 +5,7 @@ for the steady mean flow and the linear perturbation behavior around it (two
 acoustic characteristics plus the entropy wave), without resolving the full 3-D
 field.  Reacting flows and their thermoacoustics are among the target applications.
 
-State lives on edges ``(mdot, p, h_t)``; equations live on nodes (elements)
+State belongs on edges ``(mdot, p, h_t)``; equations belong on nodes (elements)
 plus one transport equation per edge, giving a square ``3E`` system that is
 invariant to the choice of edge directions.  All residual math is smooth and
 complex-step-safe; the Jacobian is obtained by complex-step differentiation and
@@ -16,7 +16,7 @@ The common workflow is reachable from this top-level namespace: build a
 :func:`perfect_gas` or :func:`equilibrium`, :meth:`Network.solve` it, sweep with
 :func:`parameter_study`, set acoustic terminations with :class:`PerturbationBC`, and
 load or save cases with :func:`load_case` / :func:`save_case`.  The acoustic analyses
-(``eigenmodes``, ``forced_response``, ...) live in :mod:`nefes.perturbation`.
+(``eigenmodes``, ``forced_response``, ...) belong in :mod:`nefes.perturbation`.
 
 The kernels underneath run on one of three interchangeable backends -- compiled at
 run time by numba, compiled ahead of time by Cython, or plain Python -- reported by

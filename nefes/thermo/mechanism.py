@@ -36,7 +36,7 @@ __all__ = ["Reaction", "Mechanism"]
 class Reaction:
     """Elementary reaction with modified-Arrhenius parameters.
 
-    Stored for the finite-rate path. The rate machinery itself is not implemented; only the
+    Stored for the finite-rate path. The rate layer itself is not implemented; only the
     data and the shared ``K_c`` route (via species Gibbs energies) are wired.
     """
 

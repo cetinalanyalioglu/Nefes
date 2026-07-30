@@ -8,7 +8,7 @@ When in doubt, prefer the patterns in this document over anything found in older
 
 ## The golden rule
 
-Nefes exposes a small, deliberate public surface.
+Nefes presents a small, deliberate public surface.
 Use it, and do not reach into internal modules for things the surface already covers.
 
 ```python
@@ -17,7 +17,7 @@ import nefes  # Network, Solution, parameter_study, load_case/save_case, cat, pe
 ```
 
 The common workflow is reachable straight off `nefes`: `nefes.cat` (element factories), `nefes.perfect_gas` / `nefes.equilibrium` (gas models), and `nefes.PerturbationBC` (acoustic terminations).
-The acoustic analyses (`eigenmodes`, `forced_response`, `perturbation_response`, ...) live in `nefes.perturbation`.
+The acoustic analyses (`eigenmodes`, `forced_response`, `perturbation_response`, ...) belong in `nefes.perturbation`.
 Sub-package imports (`from nefes.elements import catalog as cat`, `from nefes.perturbation import eigenmodes`) remain valid and are equivalent; the examples below use whichever reads clearest.
 
 The whole workflow is: **build a `Network` -> `solve()` it to a `Solution` -> read named fields -> (optionally) run the perturbation layer on top.**
@@ -101,7 +101,7 @@ spec = net.element("flame")             # the element itself, by name or index
 e = net.edge_between("cold", "flame")   # the edge id joining two elements (e.g. a flame's ref_edge)
 ```
 
-When only one endpoint is known, walk the topology instead of hand-counting: `edges_of` gives an element's incident edges (and `nodes_of` inverts it), so you never reach into a private edge list.
+When only one endpoint is known, step the topology instead of hand-counting: `edges_of` gives an element's incident edges (and `nodes_of` inverts it), so you never reach into a private edge list.
 Both take a name or a node index, and the ids they return index the same edge table as `connect`, so they read straight off a solution (`sol.edge(e)`, `sol.field(name)[e]`).
 
 ```python
@@ -123,7 +123,7 @@ Element names are unique (a factory default like `duct` is auto-numbered `duct-1
 net = nefes.load_case("case.yaml")  # == nefes.Network.from_yaml("case.yaml")
 ```
 
-**Areas live on edges, not on elements.**
+**Areas belong on edges, not on elements.**
 An area change reads the areas of its incident edges; you never pass an "outlet area" to the element factory.
 Ports auto-assign in attachment order; pin them only when you must (`edges=[(t, h, area, tail_port, head_port)]`).
 
@@ -222,7 +222,7 @@ Heat can still be *added* to a perfect gas with `heat_release_flame(Qdot)`; you 
 
 **Reacting (HP-equilibrium chemistry).**
 Declare the feed compositions, use `equilibrium()` with no arguments, and let an `equilibrium_flame` gate the reaction.
-You never hand-curate a species list.
+You never curate a species list.
 The product slate is derived from the feeds over the packaged data when the network is built, and the transported scalars are the feed-stream mixture fractions, one per distinct injected composition, discovered automatically from the element compositions.
 
 ```python
@@ -242,7 +242,7 @@ sol = net.solve()
 ```
 
 `equivalence_ratio_mixture` and `equilibrium()` both fall back to the packaged NASA Glenn / CEA data when given no species set, so a premixed reacting teaser needs no imports beyond `nefes.chem`.
-The `equilibrium_flame` with no `edge_models` gates the frozen/burnt split off the transported burnt marker, labelling the edges downstream of the flame automatically, so the recipe never pins a per-edge closure by hand.
+The `equilibrium_flame` with no `edge_models` gates the frozen/burnt split off the transported burnt marker, labelling the edges downstream of the flame automatically, so the recipe never pins a per-edge closure manually.
 The slate is resolved once, when the network is built, and stays inspectable afterwards:
 
 ```python
@@ -252,7 +252,7 @@ net.gas.species_set.reduction_report  # which candidates were kept, and why
 ```
 
 **Tuning the automatic slate.**
-Five keyword dials on `equilibrium()` size the automatic set without hand-listing species.
+Five keyword parameters on `equilibrium()` size the automatic set without hand-listing species.
 The five settings act as follows:
 
 - `reducer="none"` keeps every candidate;
@@ -365,7 +365,7 @@ sol.heat_release()  # {flame_name: Q_watts} — each flame's heating power off t
 `heat_release()` reproduces the `Qdot` parameter of a `heat_release_flame` and, for an `equilibrium_flame` (whose power is an outcome of the equilibrium, not an input), evaluates the exact formation-enthalpy drop from frozen reactants to equilibrium products.
 The same number de-normalizes an attached flame transfer function when its `q_mean` is not given explicitly.
 
-Structural / diagnostic reads: `sol.composite(name)` (hidden interior of a composite), `sol.composites`, `sol.unchoked_nozzles()`, `sol.cuton_report()` (plane-wave validity ceiling), `sol.verify()`.
+Structural / diagnostic reads: `sol.composite(name)` (internal state of a composite), `sol.composites`, `sol.unchoked_nozzles()`, `sol.cuton_report()` (plane-wave validity ceiling), `sol.verify()`.
 
 ---
 
@@ -403,8 +403,8 @@ Composite elements are rebuilt through their factory on a write, never patched.
 Address forms: `"element.field"`, `"edge.area"`, and for a single-port or constant-area element `"element.area"` fans out to its incident edges; bare `"p_ref"`, `"T_ref"` (and advanced `"mdot_ref"`, `"h_ref"`) address the network references.
 
 **Build once; vary with addresses.**
-Construct the `Network` once, then change lengths, areas, feeds, dynamic-source knobs, and perturbation BCs with `with_params` / `set` / `set_perturbation_bc`.
-Do not wrap construction in a parameterized `build(Lm=..., drive=...)` just to pass knobs — that is what the parameter API is for.
+Construct the `Network` once, then change lengths, areas, feeds, dynamic-source parameters, and perturbation BCs with `with_params` / `set` / `set_perturbation_bc`.
+Do not wrap construction in a parameterized `build(Lm=..., drive=...)` just to pass parameters — that is what the parameter API is for.
 A second construction (or a custom `build(p)` for continuation) is warranted only when the change is structural: topology, element *kind*, or gas/species set (those reshape the problem and are outside this API).
 
 **Nested addresses.** An object attached to an element can present its own scalar parameters.
@@ -419,7 +419,7 @@ net.with_params({"flame.dynamic_source.gain": 0.5,  # blend the FTF halfway towa
 # a multi-term source indexes its terms: "flame.dynamic_source.terms[1].gain"
 ```
 
-**Layer tags.** Every inventory row carries `layer`: `"mean"` (reshapes the mean flow — feed conditions, lengths, areas) or `"perturbation"` (enters only the acoustic operator — storage volumes, inertance lengths, source and boundary knobs; the mean state is invariant to them by construction).
+**Layer tags.** Every inventory row carries `layer`: `"mean"` (reshapes the mean flow — feed conditions, lengths, areas) or `"perturbation"` (enters only the acoustic operator — storage volumes, inertance lengths, source and boundary parameters; the mean state is invariant to them by construction).
 `net.parameters(layer=...)` filters on it, and the eigenvalue sensitivities use it to skip the mean-flow chain term where it vanishes identically.
 
 ---
@@ -470,7 +470,7 @@ The linear acoustic/entropy behaviour is solved *on top of a converged mean flow
 
 **Call the analyses as methods on the `Solution`.**
 The four everyday analyses are bound methods: `sol.eigenmodes(...)`, `sol.forced_response(freqs)`, `sol.perturbation_response(freqs)`, `sol.nyquist_stability(freqs)`.
-Parameter-swept stability lives on the `Network`: `net.eigenvalue_trajectory(address, params, ...)` and `net.nyquist_stability_map(address, params, freqs)`.
+Parameter-swept stability belongs on the `Network`: `net.eigenvalue_trajectory(address, params, ...)` and `net.nyquist_stability_map(address, params, freqs)`.
 The free functions in `nefes.perturbation` still exist and also accept a `Solution` as their first argument (`eigenmodes(sol, ...)`, `identify_transfer_function(sol, measured, ...)`, ...); use them for the analyses without a bound method (identification, terminals, verification). The lowest-level `(prob, x_bar)` pair keeps working too, but there is no reason to unpack a `Solution` yourself.
 
 **Set the boundary closures first.**
@@ -585,7 +585,7 @@ sol.nyquist_stability(freqs, convected="entropy")  # same knob on the real-frequ
 ```
 
 Always check `modes.certified`: `True` means the number found matched the argument-principle count (a completeness guarantee); `False` means the count could not be confirmed and the solver **warns why** — it never silently returns a partial spectrum.
-The common uncertified cases are a mode sitting on the search-region boundary (shift/widen `freq_band` or `growth_band`) and near-degenerate modes.
+The common uncertified cases are a mode lying on the search-region boundary (shift/widen `freq_band` or `growth_band`) and near-degenerate modes.
 An *exactly* degenerate eigenvalue — the azimuthal pair of a rotationally symmetric ring, say — is resolved and reported as two entries at the same frequency, so it neither collapses to one mode nor blocks the certificate.
 Within such a pair the individual mode shapes are an arbitrary basis of the eigenspace; read the pair together.
 One genuine limit: at **very low mean-flow Mach** the entropy characteristic ill-conditions the operator, so a choked or near-quiescent mean flow may yield an uncertified or empty result with a warning.
@@ -689,7 +689,7 @@ Two routes; choose by the physics of the response:
 A flame forgets a velocity fluctuation after a convective time; compact elements have no internal resonator.
 The fit is a finite sum of pure delays, so it has **no poles anywhere** and cannot put anything artificial in a stability window.
 
-Both continuation routes live under `nefes.perturbation`:
+Both continuation routes belong under `nefes.perturbation`:
 
 ```python
 from nefes.perturbation import fit_impulse_response, rational_fit, continuation_warning
@@ -750,7 +750,7 @@ report = auto_refine(build=lambda N: my_network(N), n_start=4, probe=lambda sol:
 
 Plotly only, with the bundled Nefes theme, which comes in a light mode (on white) and a dark mode matching the documentation pages and the Nemo interface.
 Every figure built by `nefes.plotting` carries the theme already, so nothing has to be called for a themed plot.
-Switch modes with `set_theme`, which also makes the theme Plotly's default template, so figures assembled by hand match:
+Switch modes with `set_theme`, which also makes the theme Plotly's default template, so figures assembled manually match:
 
 ```python
 from nefes.plotting import set_theme, palette
@@ -758,7 +758,7 @@ set_theme("dark")  # or "light" (the default)
 ```
 
 For hand-built traces, `palette()` returns the colours of the active mode: `palette().colorway` (the categorical series colours, in draw order), `.accent`, `.ink`, `.muted`, `.rule`.
-`COLORWAY` remains the light-mode series list for code that wants a fixed palette.
+`COLORWAY` remains the light-mode series list for code needing a fixed palette.
 
 The analysis objects carry their own plotters (`modes.plot_spectrum()`, `resp.plot_transfer_matrix(a, b)`, `fr.plot_response()`, `traj.plot_vs_param()`, `fit.plot_fit()`).
 The standalone helpers in `nefes.plotting` take raw arrays when you want a custom figure:
@@ -773,9 +773,9 @@ The standalone helpers in `nefes.plotting` take raw arrays when you want a custo
 | `plot_pole_map(fit)` / `plot_fit(fit)` | a continuation fit |
 
 `net.plot()` and `sol.plot()` are the topology diagram directly from the object.
-For hand-built `go.Figure`s, pull series colors from `COLORWAY`; the theme supplies axes, grid, and fonts.
+For hand-built `go.Figure`s, take series colours from `COLORWAY`; the theme supplies axes, grid, and fonts.
 Give each series its colour explicitly whenever one figure holds several panels.
-Plotly walks the colorway once per trace, so a loop that adds two traces per case, one per panel, takes every second colour and begins repeating after four cases.
+Plotly steps the colorway once per trace, so a loop that adds two traces per case, one per panel, takes every second colour and begins repeating after four cases.
 
 Subplot titles are ordinary annotations that Plotly seats on the top edge of their panel, with no gap of its own.
 The theme lifts every annotation that does not place itself by 6 px (`annotationdefaults.yshift`), which is what separates a subplot title from its panel.
@@ -808,7 +808,7 @@ fig.update_xaxes(title_text=mathify(r"f\;[\mathrm{Hz}]"))  # "$f\;[\mathrm{Hz}]$
 
 `use_latex(False)` is the way out on a machine that cannot reach MathJax at all: the shipped plotters then label themselves in Unicode, while a hand-written `$...$` keeps showing its source.
 
-Do not inject offline-Plotly or MathJax `<script>` blocks into notebooks by hand; `use_nefes_theme()` and `use_mathjax()` are enough.
+Do not inject offline-Plotly or MathJax `<script>` blocks into notebooks manually; `use_nefes_theme()` and `use_mathjax()` are enough.
 
 ---
 
@@ -857,7 +857,7 @@ The residual `history` tells you which of two very different situations you are 
 High-pressure reacting cold-starts now converge on their own (the seed reads the boundary pressures), so warm-starting is an accelerant, not a necessity.
 
 **Subsonic scope is enforced automatically.** The steady rows admit a spurious *supersonic* isentropic branch beside the physical subsonic one, and a cold start can occasionally land on it. `solve()` guards against this by detecting a genuinely supersonic edge and re-solving once from a near-stagnation seed that reaches the subsonic branch.
-A bare `net.solve()` therefore returns the subsonic root with no seeding by hand, and real choking is untouched, since a throat still pins at M=1. It is on by default; opt out with `nefes.config.enforce_subsonic = False` (or `net.solve(enforce_subsonic=False)`) for the deferred supersonic work. If a case is *genuinely* supersonic in the mean, the re-solve cannot remove it and `solve()` warns rather than returning it silently.
+A bare `net.solve()` therefore returns the subsonic root with no manual seeding, and real choking is untouched, since a throat still pins at M=1. It is on by default; opt out with `nefes.config.enforce_subsonic = False` (or `net.solve(enforce_subsonic=False)`) for the deferred supersonic work. If a case is *genuinely* supersonic in the mean, the re-solve cannot remove it and `solve()` warns rather than returning it silently.
 
 **When an acoustic analysis raises or will not certify**
 
@@ -880,7 +880,7 @@ A bare `net.solve()` therefore returns the subsonic root with no seeding by hand
 | Found in notebooks | Use instead | Why |
 | :-- | :-- | :-- |
 | `from nefes.shell import build_problem` | `nefes.Network(gas, nodes, edges)` | the one-shot constructor supersedes it |
-| parameterized `def build(Lm=..., drive=...)` around construction | build once; `with_params` / `set` / `eigenvalue_trajectory("address", ...)` | scalar and nested knobs (including perturbation-layer) are already addressable; reserve a custom `build(p)` for topology / element-kind / gas changes (§5) |
+| parameterized `def build(Lm=..., drive=...)` around construction | build once; `with_params` / `set` / `eigenvalue_trajectory("address", ...)` | scalar and nested parameters (including perturbation-layer) are already addressable; reserve a custom `build(p)` for topology / element-kind / gas changes (§5) |
 | `from nefes.solver import solve; solve(prob)` | `net.solve()` | Solution auto-verifies and gives named access |
 | `from nefes.solver.report import states_table` + `ES_M`/`ES_P` indexing | `sol.field("M")`, `sol.edge(i)`, `sol.print_states()` | `ES_*` are internal state indices |
 | `from nefes.perturbation.operator.boundary_bc import PerturbationBC` | `from nefes.perturbation import PerturbationBC` | it is re-exported one level up |

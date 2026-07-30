@@ -10,7 +10,7 @@ Result data
 -----------
 The UI binds a dataset's ``values[i]`` to the element whose ``index`` is ``i``,
 and validates that an item supplies exactly one value per element of its target
-(``node`` or ``edge``).  Nefes mean-flow state lives on edges, so the converged
+(``node`` or ``edge``).  Nefes mean-flow state belongs on edges, so the converged
 :class:`~nefes.shell.network.Solution` fields are emitted as **edge** datasets.
 Pass ``node_data=True`` to additionally emit each (non-phase) edge field reduced
 onto the nodes as the mean over each node's incident edges -- a provision until
@@ -620,7 +620,7 @@ def _solver_state(solution, dataset_name):
 
     Rows are named rather than numbered so a reload matches them to the problem it is rebuilding
     -- the same rule the mixture fractions already follow -- and an edited network is told what
-    it no longer has instead of silently taking the row that happens to sit in that position.
+    it no longer has instead of silently taking the row that happens to lie in that position.
     """
     if solution is None:
         return None
@@ -1153,7 +1153,7 @@ def _global_attributes(network, prov=None):
         prov_global = (prov.doc.get("model") or {}).get("globalAttributes", {}) if prov else {}
         mech = str(prov_global.get("mechanismFile") or "")
         # The Newton initial-temperature guesses (t_init / t_init_frozen) are solver
-        # internals with robust defaults -- not exposed in the UI, so not emitted here.
+        # internals with robust defaults -- not presented in the UI, so not emitted here.
         g = {
             "thermoModel": "equilibrium",
             # A YAML list, not a joined string: CEA species names carry commas (``C2H2,acetylene``),

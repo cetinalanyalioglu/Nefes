@@ -8,9 +8,9 @@ Each benchmark states the case, the reference it is compared against, and the qu
 The steady mean-flow solver is benchmarked against Example 3 of [@greyvenstein_laurie_1994], a compressed-air pipe network solved in that work by an independent method and reported as a table of branch mass flows and nodal pressures.
 
 The network is assembled as a Nefes model with the corresponding pipe, junction, and boundary elements, solved from a cold start, and compared entry by entry against the published table.
-The converged branch mass flows and nodal pressures match the reference table, and the flow is confirmed to sit in the low-Mach regime the original analysis assumes, so the comparison is like-for-like (tests: `test_converges`, `test_mass_flows_match_table_iv`, `test_node_pressures_match_table_iv`, `test_low_mach_regime`).
+The converged branch mass flows and nodal pressures match the reference table, and the flow is confirmed to lie in the low-Mach regime the original analysis assumes, so the comparison is like-for-like (tests: `test_converges`, `test_mass_flows_match_table_iv`, `test_node_pressures_match_table_iv`, `test_low_mach_regime`).
 
-This case exercises the mean-flow machinery end to end (friction-pipe losses, many junction couplings, boundary conditions, and the continuation that finds the operating point) against an external result rather than an internal consistency check.
+This case exercises the mean-flow layer end to end (friction-pipe losses, many junction couplings, boundary conditions, and the continuation that finds the operating point) against an external result rather than an internal consistency check.
 Because that is the model the paper derives, the authoritative comparison retains the atomic pipe's default `darcy-weisbach` closure.
 A separate low-Mach comparison replaces every pipe by the compressible `momentum` closure.
 The maximum Mach number then stays below $0.046$, every branch mass flow lies within $1.2\%$ of both the Darcy solve and the published values, and the largest nodal-pressure discrepancy from the table stays below $0.007\;\mathrm{bar}$ (test: `test_momentum_formulation_remains_close_in_the_low_mach_regime`).
@@ -69,7 +69,7 @@ That is the negative control matching the indirect-noise benchmark below, where 
 The comparison is like-for-like only once two conventions of [@li_oscilos_2017] are matched.
 Those are its calorically perfect gas with $\gamma = 1.4$ held on both sides of the flame, and its treatment of the flame plane as a Borda–Carnot expansion followed by constant-area heat addition.
 Both are stated in its source, and nothing else about the Nefes model is fitted to it.
-The example notebook `examples/thermoacoustics/em2c_combustor.ipynb` walks the case through.
+The example notebook `examples/thermoacoustics/em2c_combustor.ipynb` steps the case through.
 
 ## BRS combustor: acoustic and intrinsic thermoacoustic modes {#sec-bench-brs-combustor}
 
@@ -122,7 +122,7 @@ Those figures are the three-system spectrum, the modulation sweep that assigns e
 
 ## Indirect combustion noise {#sec-bench-indirect-noise}
 
-The entropy-coupling machinery is benchmarked against indirect noise: an entropy fluctuation generated at a flame is convected downstream and converted to sound at a compact nozzle, the mechanism by which combustion generates noise without a direct acoustic source.
+The entropy-coupling layer is benchmarked against indirect noise: an entropy fluctuation generated at a flame is convected downstream and converted to sound at a compact nozzle, the mechanism by which combustion generates noise without a direct acoustic source.
 Three steps make up the established chain.
 An unsteady heat release generates an entropy fluctuation, the fluctuation convects to the nozzle with the duct's entropy phase, and the nozzle converts it to a reflected acoustic wave through the Marble–Candel entropy coupling.
 The framework reproduces each step (generation at the flame, convection to the nozzle, and conversion to sound) and, as a deliberate negative control, confirms that an isentropic analysis with the entropy wave suppressed misses the indirect noise entirely.
@@ -134,7 +134,7 @@ The compact-orifice and nozzle two-ports underlying this chain are additionally 
 The transfer-matrix layer is benchmarked against cases with a known closed-form two-port.
 A lossless isentropic nozzle in a quiescent duct must transmit an acoustic wave with unit magnitude and reflect nothing, which the computed scattering matrix reproduces (test: `test_isentropic_nozzle_unit_transmission_zero_reflection`).
 Likewise a straight duct must contribute exactly the lossless propagation phase $e^{-\mathrm{i}\omega L/\overline{c}}$, which the transmission coefficient matches (test: `test_duct_scattering_is_lossless_phase`).
-These small cases anchor the two-port machinery to analytic values before it is trusted on the composite elements and networks of the larger benchmarks.
+These small cases anchor the two-port layer to analytic values before it is trusted on the composite elements and networks of the larger benchmarks.
 
 ## Parrott helicopter exhaust muffler {#sec-bench-parrott-muffler}
 
@@ -158,8 +158,8 @@ Solving the mean flow at the design mass flow recovers the operating point the r
 It also confirms that the mean flow barely moves the anechoic transmission loss, shifting the sharp resonances by about $0.1\,\%$ and leaving the smooth band within a few tenths of a decibel (test: `test_mean_flow_leaves_anechoic_tl_nearly_unchanged`).
 That is Parrott's own conclusion, namely that the internal flow corrections are insignificant.
 The muffler's measured field transmission losses, its Table II, are carried in the notebook as context.
-As in the reference's own Fig 17, the reactive-muffler prediction captures where the attenuation falls, but sits above the measured lower bounds, which the finite source impedance and the muffler self-noise contaminate.
-The example notebook `examples/validation/parrott_helicopter_muffler.ipynb` walks the case through.
+As in the reference's own Fig 17, the reactive-muffler prediction captures where the attenuation falls, but lies above the measured lower bounds, which the finite source impedance and the muffler self-noise contaminate.
+The example notebook `examples/validation/parrott_helicopter_muffler.ipynb` steps the case through.
 
 Taken together, the benchmarks confirm that the framework reproduces five things:
 

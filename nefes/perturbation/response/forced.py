@@ -239,7 +239,7 @@ class ForcedResponse:
         network.  Boundary flux is deliberately excluded: this is the energy *held*
         in the domain, a probe-independent resonance indicator that peaks at every
         lightly-damped mode -- unlike a single-point transfer function, it cannot be
-        blinded by a probe sitting on a pressure node.
+        blinded by a probe lying on a pressure node.
 
         Parameters
         ----------
@@ -264,7 +264,7 @@ class ForcedResponse:
         A first-look resonance map for a forced sweep: peaks mark the lightly-damped
         modes and their height/width the damping.  It plots :meth:`stored_energy` --
         the whole-domain energy, with no probe and no boundary flux -- so it cannot be
-        fooled by a sensor that happens to sit on a pressure node.
+        fooled by a sensor that happens to lie on a pressure node.
 
         Parameters
         ----------

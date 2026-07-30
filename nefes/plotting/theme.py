@@ -9,7 +9,7 @@ Importing this module registers three templates with Plotly: ``"nefes-light"``, 
 and ``"nefes"``, the last being an alias for whichever mode is active.  Every plotting routine
 in :mod:`nefes.plotting` draws with ``"nefes"``, so figures follow the active mode with no call
 on the user's part.  :func:`set_theme` switches the mode (and points the Plotly default at it);
-:func:`palette` returns the colours of the active mode for figures assembled by hand.
+:func:`palette` returns the colours of the active mode for figures assembled manually.
 
 This module exports :func:`set_theme`, :func:`theme_mode`, :func:`palette`, :func:`colorway`,
 :func:`nefes_template` and :class:`Palette`.
@@ -283,7 +283,7 @@ def set_theme(mode: ThemeMode = "light") -> str:
 
     The plotting routines of :mod:`nefes.plotting` draw with the Nefes template already, so
     they follow the mode set here without further action.  The Plotly process-wide default is
-    pointed at the same template, so figures built by hand match as well.
+    pointed at the same template, so figures built manually match as well.
 
     Parameters
     ----------

@@ -35,7 +35,7 @@ Each of the two pressure-wave conditions is carried once per port, giving $2E$, 
 The familiar special cases recover the classical picture — a through-flow component supplies $2 + 1 = 3$ jump conditions, an inlet supplies $2$, an outlet $1$.
 
 The flaw is that $n_{\text{out}}(P)$ changes discretely when a port reverses.
-With one inflow and two outflows a three-port junction owes five equations, but with two inflows and one outflow only four.
+With one inflow and two outflows a three-port junction contributes five equations, but with two inflows and one outflow only four.
 A solver iterating across a flow reversal would therefore see the system change size part-way through.
 No amount of damping or line search can absorb that, since it is a change in the shape of the problem rather than in its conditioning.
 It should be emphasized that the offending conditions are exactly the *convected* ones: the two pressure-wave conditions per port are direction-independent, and only the carried condition migrates from port to port as the flow turns.

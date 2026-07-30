@@ -78,7 +78,7 @@ The diagnostic is the per-frequency condition number $\operatorname{cond}(\cdot)
 A large condition number at a frequency says that the excitations there are too nearly parallel to separate the unknown.
 For a multi-input flame it says that the reference fluctuations of the several terms are nearly parallel, so their gains cannot be resolved independently.
 The recovered value at such a frequency is not to be trusted.
-The recovery degrades gracefully rather than failing catastrophically as the conditioning worsens, so the diagnostic is the honest reading of *where* the identification is reliable (tests: `test_identify_noise_degrades_gracefully`, `test_identify_multi_input_ftf`).
+The recovery degrades in an orderly way rather than failing catastrophically as the conditioning worsens, so the diagnostic is the honest reading of *where* the identification is reliable (tests: `test_identify_noise_degrades_gracefully`, `test_identify_multi_input_ftf`).
 
 Two interpretive points deserve to be stated plainly.
 First, transfer-matrix identification can target an interior element that also carries active flame feedback.

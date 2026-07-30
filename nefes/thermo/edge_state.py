@@ -85,8 +85,8 @@ STATE_SLOT = 8
 MARKER_GATE_WIDTH = 0.1
 
 # Candidate-species count above which the automatic (CEA-style) product slate is reduced to
-# its non-trace members before packing: past this the equilibrium Newton solve is expensive
-# enough that reducing pays off (hydrocarbon/air admits ~115); below it, run the slate raw.
+# its non-trace members before packing: past this the equilibrium Newton solve costs a great deal
+# enough that reducing is worthwhile (hydrocarbon/air admits ~115); below it, run the slate raw.
 AUTO_REDUCE_THRESHOLD = 40
 
 # Kinetic-energy density root (see _ke_root_real).
@@ -310,7 +310,7 @@ def eq_kernel_state_from_Z_warm(tf, ti, Z_el, h, p, cache, st):
     cut = Np + 3
     span = equil_scratch_len(Np, Ne, ng)
     solve_span = _cs_scratch_len(Np, Ne, ng)
-    # The row's tail carries the state the solve hands back -- the moles and four
+    # The row's tail carries the state the solve returns -- the moles and four
     # scalars -- so the sound speed's own region stops short of it.
     state_at = cut + span - 2 * Np - 8
     if cache.shape[0] >= cut + span:
@@ -473,7 +473,7 @@ def eq_total_pressure(M, p, T, c, W):
 # ---------------------------------------------------------------------------
 # The ``ke`` wrappers solve the outer static-enthalpy root ``h = h_t - u^2/2``
 # described in the module docstring.  ``frozen`` selects the inner closure
-# (0 = HP equilibrium / burnt, 1 = frozen / unburnt) so the same machinery serves
+# (0 = HP equilibrium / burnt, 1 = frozen / unburnt) so the same layer serves
 # both legs; the marker blend runs the two separately, each with its own density
 # and hence its own ``u`` and ``h``.
 
@@ -637,7 +637,7 @@ def _ke_state_complex(frozen, tf, ti, xi, mdot, p, ht, area, cache, h_s, st):
     # Two complex copies of the composition: one carrying its seed, one with it stripped.
     # Built rather than cast, since a typed buffer has no ``astype``.  The wanted dtype is
     # named by a literal rather than taken from ``xi``, which reaches here real whenever the
-    # seed sits on one of the scalars.
+    # seed lies on one of the scalars.
     n_xi = xi.shape[0]
     xc = kzeros(n_xi, mdot)
     xr = kzeros(n_xi, mdot)
@@ -693,7 +693,7 @@ def eq_kernel_state_ke_warm(tf, ti, xi, mdot, p, ht, area, cache, st):
     """Burnt (HP-equilibrium) state with the kinetic-energy coupling ``h = h_t - u^2/2``.
 
     Warm-started from ``cache`` (moles + temperature); the outer KE root reuses it on
-    every inner evaluation so the bracketed solve stays cheap.
+    every inner evaluation so the bracketed solve stays low-cost.
     """
     _ke_solve(0, tf, ti, xi, mdot, p, ht, area, cache, st)
 
@@ -712,7 +712,7 @@ def eq_marker_state_ke_warm(tf, ti, xi, marker, mdot, p, ht, area, cache, st):
     """Marker-gated blend of the KE-coupled frozen and equilibrium states.
 
     Each leg solves its **own** kinetic-energy root (its own density, hence its own
-    ``u`` and static enthalpy), so the weighted-out leg always sits at a physical
+    ``u`` and static enthalpy), so the weighted-out leg always lies at a physical
     state -- the frozen leg never inherits the burnt edge's large kinetic energy.
     """
     leg = _blend_slot(cache, mdot)
@@ -723,7 +723,7 @@ def eq_marker_state_ke_warm(tf, ti, xi, marker, mdot, p, ht, area, cache, st):
 
 
 # See :func:`nefes._backend.jit_kernels`.  ``_attach_ke_state`` is absent: it is the base
-# of a numba specialization, and decorating it would hide that registration.
+# of a numba specialization, and decorating it would conceal that registration.
 jit_kernels(
     __name__,
     (

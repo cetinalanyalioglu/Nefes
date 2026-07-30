@@ -60,7 +60,7 @@ The transfer-matrix and scattering-matrix representations of a two-port are conv
 Strongest of all is the identification round-trip.
 A known element is placed in a network, its acoustic response is computed forward, and identification is then asked to recover the element from that response, given a model of the rest.
 The recovered transfer matrix or flame transfer function must match the element it was measured from (tests: `test_identify_transfer_matrix_cascade`, `test_identify_single_input_ftf`).
-Where a measurement cannot separate the unknown, the reported condition number rises and the recovery degrades gracefully rather than returning a confident wrong answer (test: `test_identify_noise_degrades_gracefully`).
+Where a measurement cannot separate the unknown, the reported condition number rises and the recovery degrades in an orderly way rather than returning a confident wrong answer (test: `test_identify_noise_degrades_gracefully`).
 
 Together these checks verify that the implementation realizes the mathematics: exact derivatives, honoured invariances, a faithful closure, and consistent forward and inverse acoustics.
 The literature comparisons in [benchmarks](benchmarks.md) examine whether the equations match physical reality.

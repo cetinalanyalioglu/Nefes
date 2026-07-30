@@ -27,7 +27,7 @@ the papers assembly, not authorship.
 
 Non-goal (for now): API reference. Names and signatures are unstable until the tagged release,
 so we document *concepts and contracts*, and only name a routine when the concept is inseparable
-from where it lives (e.g. the smoothness primitives in `nefes/assembly/smooth.py`).
+from where it is defined (e.g. the smoothness primitives in `nefes/assembly/smooth.py`).
 
 ---
 
@@ -60,7 +60,7 @@ under `reference/` and are cross-linked, not rewritten.
 | T3 | `state-and-recovery.qmd` | Unknown set (ṁ, p, hₜ), the implicit density/enthalpy recovery, derived state, why not (pₜ, Tₜ); figures embedded as executable Quarto cells. | theory §4 |
 | T4 | `equation-structure.md` | Square-system bookkeeping (per-port rows, per-edge transport), the fixed split, direction discovery. | theory §5 |
 | T5 | `transport.qmd` | Total-enthalpy transport, donor/upwind form, generalization to carried scalars, why mass is not one. Inline figure: smooth upwind weight vs. hard Heaviside + quadratic error decay. | theory §6 |
-| T6 | `elements.md` | Constitutive residual of each element class (area change, loss, junction, boundaries, stabilization term); the blackbox **transfer-matrix 2-port** — mean-flow-passive (an isentropic area change), acoustically a prescribed/measured matrix (its stamp lives in T11/T13). | theory §7 + code |
+| T6 | `elements.md` | Constitutive residual of each element class (area change, loss, junction, boundaries, stabilization term); the blackbox **transfer-matrix 2-port** — mean-flow-passive (an isentropic area change), acoustically a prescribed/measured matrix (its stamp belongs in T11/T13). | theory §7 + code |
 | T7 | `well-posedness.md` | Why naive flux-form / hard-switch formulations fail; zero-flow stationarity. | theory §8 |
 | T8 | `characteristics.md` | 1-D Euler decomposition, exact maps to network variables, Newton-invariance. | theory §9 |
 | T9 | `choking.qmd` | Emergent choking via smoothed complementarity; the validated operating map; what stays non-emergent. Inline figure: solver-computed converging-nozzle operating map (back-pressure sweep). | theory §11 |
@@ -114,7 +114,7 @@ Every Theory/Validation document adheres to:
 3. **Claim → evidence traceability.** Every falsifiable claim carries a `(test: …)` or
    `(example: …)` pointer, and appears in the `validation-map`. A claim with no check is flagged
    as such, not left ambiguous.
-4. **Single-source notation.** All symbols live in `nomenclature.md`; documents link rather than
+4. **Single-source notation.** All symbols belong in `nomenclature.md`; documents link rather than
    redefine. Sign and orientation conventions are stated once and reused.
 5. **Citations.** `references.bib` is the one bibliography. Standard results are cited to
    primary sources (complex-step: Lyness–Moler 1967, Squire–Trapp 1998, Martins et al. 2003;
@@ -124,7 +124,7 @@ Every Theory/Validation document adheres to:
 6. **Figures are reproducible.** Every figure is generated inline by an executable Quarto code
    cell embedded in its document (plotly, per repo convention), regenerable from a pinned
    environment; the code is folded by default (`code-fold`). Standalone runnable demos remain as
-   notebooks under `examples/`, but a figure that belongs to a document lives in that document.
+   notebooks under `examples/`, but a figure that belongs to a document belongs in that document.
 
 ---
 

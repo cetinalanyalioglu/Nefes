@@ -4,7 +4,7 @@ The mean-flow solve transports the **feed-stream mixture fractions** ``xi`` (one
 distinct injected composition), not chemical species.  This module recovers the actual
 species per edge from a converged state, for diagnostics / output:
 
-* a **burnt** (``EQ_KERNEL``) edge sits at HP equilibrium, its product-species moles
+* a **burnt** (``EQ_KERNEL``) edge lies at HP equilibrium, its product-species moles
   are captured by passing a sized warm-start cache to :func:`~nefes.derive.recover_all`
   (the equilibrium kernel writes its converged composition there);
 * an **unburnt** (``EQ_FROZEN``) edge is the forward blend of the feed streams -- its

@@ -18,7 +18,7 @@ from .theme import NEFES_TEMPLATE_NAME, palette
 def _contour_to_fg(c, n=181):
     """Map a search contour to ``(frequency [Hz], growth [1/s])`` points.
 
-    A contour lives in the complex ``omega`` plane (rad/s); a node ``omega`` plots at
+    A contour belongs in the complex ``omega`` plane (rad/s); a node ``omega`` plots at
     ``(Re(omega)/2*pi, -Im(omega))``.  A :class:`~nefes.perturbation.stability.contour.Contour` (with
     ``center``/``rx``/``ry``) is redrawn as a smooth ellipse; anything else is treated as an
     array of complex nodes and closed.

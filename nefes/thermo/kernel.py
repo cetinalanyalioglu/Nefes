@@ -139,7 +139,7 @@ def _mix_cp_h(coeffs, Tint, nj, T, out):
     Ns = coeffs.shape[0]
     m = Tint.shape[1]
     Tr = kreal(T)
-    lnT = klog(T)  # unused for cp/h but keeps one code path; cheap
+    lnT = klog(T)  # unused for cp/h but keeps one code path; low-cost
     Tinv = 1.0 / T
     Tinv2 = Tinv * Tinv
     T2 = T * T
@@ -253,7 +253,7 @@ def equil_scratch_len(Ns, Ne, ng):
     True
     """
     # The trailing width is the state itself: the moles and the four scalars the solve
-    # hands back, at two floats a value so the complex path fits in the same room.
+    # returns, at two floats a value so the complex path fits in the same room.
     return _cs_scratch_len(Ns, Ne, ng) + _sound_scratch_len(Ns, Ne) + 2 * Ns + 8
 
 
@@ -1229,7 +1229,7 @@ def frozen_state_from_moles_cs(feed_coeffs, feed_Tint, n_feed, h, p, T_init, st)
 
 
 # See :func:`nefes._backend.jit_kernels`.  ``_attach_equil_imag`` is deliberately absent:
-# it is the base of a numba specialization, and decorating it would hide that
+# it is the base of a numba specialization, and decorating it would conceal that
 # registration behind a dispatcher, leaving numba to compile a body whose two branches
 # return different types.
 jit_kernels(

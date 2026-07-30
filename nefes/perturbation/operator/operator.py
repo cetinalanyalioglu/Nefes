@@ -123,7 +123,7 @@ def build_acoustic_blocks(prob, x_bar, eps=None, eps_fb=1e-6, u_floor=1e-8, isen
 
     ``J_alg`` is assembled with the regularizations turned down (``kappa = 0``).  ``M``
     is the storage block (all-zero when no storage element is present).  The duct phase
-    data is precomputed here and restamped cheaply per frequency.
+    data is precomputed here and restamped at low cost per frequency.
 
     Parameters
     ----------

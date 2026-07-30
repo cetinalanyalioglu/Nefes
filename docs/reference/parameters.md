@@ -1,7 +1,7 @@
 # Modifying parameters and running studies
 
 A loaded case (from YAML or built in code) rarely stays fixed: parameter studies, calibration and design sweeps all need the same model solved at many operating points.
-Nefes therefore gives every physical parameter a **name and a dotted address**, and one generic machinery to read and write it: `parameters()`, `get`, `set`, `update`, `with_params` and the sweep driver `parameter_study`.
+Nefes therefore gives every physical parameter a **name and a dotted address**, and one generic layer to read and write it: `parameters()`, `get`, `set`, `update`, `with_params` and the sweep driver `parameter_study`.
 Parameter writes never touch topology, so the compiled problem keeps its layout and a previous solution remains a valid warm start.
 This page is the user guide; the internal architecture is described in the [parameter schema](parameter-schema.md).
 
@@ -10,8 +10,8 @@ This page is the user guide; the internal architecture is described in the [para
 An address is a dotted `"name.parameter"` string; the head names an element or an edge by its display name, and the leaf names one of its declared parameters:
 
 - `"inlet.mdot"` — a parameter of the element named `inlet`;
-- `"orifice.throat_area"` — a composite's own knob (never its expanded internals);
-- `"e3.area"` — an edge's flow area (areas live on edges, never on elements);
+- `"orifice.throat_area"` — a composite's own parameter (never its expanded internals);
+- `"e3.area"` — an edge's flow area (areas belong on edges, never on elements);
 - `"p_ref"`, `"T_ref"` — the bare (dot-free) network-level references.
 
 Element and edge names are assigned at construction (`name=` on the factories, `Network.connect(name=...)`) or by the UI; `Network.add` makes element names unique.
@@ -23,7 +23,7 @@ A silent no-op is designed out.
 ## The inventory
 
 `net.parameters()` returns every addressable parameter with its current value, SI unit and admissible range.
-The table marks each row's solution layer (`μ` mean, `∼` perturbation) and flags advanced knobs with `*`:
+The table marks each row's solution layer (`μ` mean, `∼` perturbation) and flags advanced parameters with `*`:
 
 ```python
 >>> net.parameters()
@@ -41,7 +41,7 @@ p_ref                101325  Pa     > 0     μ
 ```
 
 The result is a list of `ParameterInfo` rows with dict-style access by address (`inv["inlet.mdot"].value`).
-Advanced knobs that are usually left alone (the smoothing `eps`, the loss `ref_port`, the solver seed references) are hidden by default; pass `advanced=True` to include them (they show `*` in the `adv` column).
+Advanced parameters that are usually left alone (the smoothing `eps`, the loss `ref_port`, the solver seed references) are not reported by default; pass `advanced=True` to include them (they show `*` in the `adv` column).
 Narrow to one layer with `layer="mean"` or `layer="perturbation"`.
 
 ## Reading and writing
@@ -65,7 +65,7 @@ Three write paths deserve a remark:
 
 1. **Composites are rebuilt, never patched.**
    Setting `"orifice.throat_area"` re-runs the orifice factory with the merged parameters and swaps in the fresh spec, so the derived sub-elements and internal edges are regenerated consistently.
-   Editing `sub_elements` or `internal_edges` by hand is exactly the drift this design removes.
+   Editing `sub_elements` or `internal_edges` manually is exactly the drift this design removes.
 2. **Constant-area elements fan out their area.**
    A duct, pipe, flame or mass source requires all incident edges to share one area, so `net.set("duct1", area=...)` writes that area to every incident edge (and a single-port boundary's `area` is its one edge).
    An area-change element carries genuinely per-edge areas; address them as `"e3.area"`.
@@ -94,7 +94,7 @@ for mdot in np.linspace(0.3, 0.7, 20):
     prev = sol
 ```
 
-The one exception worth noting is a discretization composite's segment count (`fanno_pipe.n_segments`): it is addressable as a fidelity knob, but changing it re-discretizes the interior and therefore invalidates warm starts across that write.
+The one exception worth noting is a discretization composite's segment count (`fanno_pipe.n_segments`): it is addressable as a fidelity parameter, but changing it re-discretizes the interior and therefore invalidates warm starts across that write.
 
 ## The sweep driver: `parameter_study`
 
@@ -131,14 +131,14 @@ The object-valued fields are reachable by the same generic `set`, but not all of
 | `perturbation_bc` | boundary terminals | partial | rigid / open / constant specific impedance round-trip; anechoic, reflection, choked, driven and table/callable forms are code-only |
 | `transfer_matrix` | `transfer_matrix_element` | none | the loader builds the node empty; attach post-load (`net.set(node, transfer_matrix=...)`); the `UnknownTransferMatrix` identification marker is accepted |
 | `dynamic_source` | flames, mass source | none | attach post-load; `set_dynamic_source` is the named alias |
-| `composition` + `basis` | inlets, outlet backflow, mass source | yes | the prime reacting study knob; validated against the species set |
+| `composition` + `basis` | inlets, outlet backflow, mass source | yes | the prime reacting study parameter; validated against the species set |
 | `marker` | inlets, outlet backflow, mass source | yes | burnt marker in $[0, 1]$; marker-gated networks only |
 | `back_pressure` | choked nozzle outlet | yes | post-solve choke diagnostic |
 | `eps` | sudden area change, loss | no | smoothing-width override (advanced) |
 
 ## What is deliberately outside this API
 
-The network-level references `p_ref` and `T_ref` (and the advanced `mdot_ref` / `h_ref` seeds) are addressable: they are value knobs that preserve the state-vector dimension, so they are warm-start-safe.
+The network-level references `p_ref` and `T_ref` (and the advanced `mdot_ref` / `h_ref` seeds) are addressable: they are value parameters that preserve the state-vector dimension, so they are warm-start-safe.
 
 The **gas model is not**: `thermoModel`, the gas constants, the species slate, the reducer and the mechanism file determine the species set and the number of transported scalars.
 Changing any of them reshapes the problem, since `n_solve` changes, and invalidates every warm start.

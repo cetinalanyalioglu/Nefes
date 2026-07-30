@@ -1,4 +1,4 @@
-"""Global runtime configuration, exposed as ``nefes.config``.
+"""Global runtime configuration, presented as ``nefes.config``.
 
 Attributes
 ----------

@@ -30,12 +30,12 @@ The scaling therefore follows the flow once it establishes, without collapsing a
 
 Newton converges from a guess lying within the region of attraction of the root.
 The one quantity that can place a guess far outside it is the total enthalpy, which the network spreads across its edges while the pressure and the mass flow stay comparatively uniform.
-A single uniform enthalpy is therefore an adequate start only when every edge sits near the same $h_t$; where it does not, the solver seeds each edge by propagating the feeds through the graph.
+A single uniform enthalpy is therefore an adequate start only when every edge lies near the same $h_t$; where it does not, the solver seeds each edge by propagating the feeds through the graph.
 The mass flows are propagated first (inlets and sources inject, junctions sum, splitters divide), and the advected scalars, $h_t$ and the mixture fractions, are then blended mass-weighted by that flow.
 Because conserved scalars mix linearly, each edge lands at its adiabatic-mixing state, from which the closure recovers the temperature.
 
 Two kinds of network spread $h_t$ far enough to need this.
-A reacting network carries absolute, formation-inclusive enthalpies, so an unburnt air edge and a burnt edge sit at very different $h_t$.
+A reacting network carries absolute, formation-inclusive enthalpies, so an unburnt air edge and a burnt edge lie at very different $h_t$.
 A network carrying a heat-release flame does the same for a different reason: the flame raises the total enthalpy of its outflow by
 
 $$
@@ -50,7 +50,7 @@ A network fed through a total-pressure inlet leaves its mass flow to the solve, 
 On its own the estimate errs in a forgiving direction.
 Measured cold, it does not account for heat release throttling the flow, so it sits *below* the true value, which overstates the rise and seeds the flame hot.
 An error in that direction is inexpensive: the solve absorbs it, taking more steps as the discrepancy grows.
-The expensive direction is a reference set well *above* the true flow, which understates the rise and seeds the flame cold, on the steep side described below.
+The costly direction is a reference set well *above* the true flow, which understates the rise and seeds the flame cold, on the steep side described below.
 A solve therefore compares the flow its flame seed assumed against the one it reached, and reports a flame seeded from a mass flow an order of magnitude too large, naming $\dot m_{\text{ref}}$ as the quantity to reconsider (tests: `test_cold_flame_seed_is_reported`, `test_pt_inlet_flame_converges_from_default_seed`).
 Leaving $\dot m_{\text{ref}}$ unset is the reliable choice: it is then derived from the boundary specification, where the error stays in the forgiving direction.
 
@@ -99,7 +99,7 @@ Driving $\kappa$ to zero instead leaves no trace of the regularization in the co
 
 ## Warm-start caches {#sec-solver-warmstart}
 
-Several kinds of reuse keep repeated solves cheap.
+Several kinds of reuse keep repeated solves fast.
 Within a solve, each continuation stage begins from the converged state of the previous stage, so the friction is removed by a sequence of easy corrections rather than a single hard solve.
 Across the reacting recovery, each edge carries a small cache of its last converged composition and temperature, together with the density its kinetic-energy root settled at.
 There is one such density per closure leg, since a marker-gated edge solves the frozen and the burnt leg separately, and the two settle at very different densities.

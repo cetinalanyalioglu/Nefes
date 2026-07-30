@@ -18,8 +18,8 @@ from typing import Callable
 def _is_solution(obj) -> bool:
     """True when ``obj`` stands in for a ``(problem, mean state)`` pair.
 
-    A :class:`nefes.Solution` exposes both the compiled problem (``.problem``) and the
-    converged mean state (``.x``); a ``CompiledProblem`` exposes neither.  Testing for the
+    A :class:`nefes.Solution` presents both the compiled problem (``.problem``) and the
+    converged mean state (``.x``); a ``CompiledProblem`` presents neither.  Testing for the
     two attributes distinguishes them without importing the shell layer, which would be a
     circular import.
     """

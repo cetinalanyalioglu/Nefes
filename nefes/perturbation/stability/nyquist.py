@@ -394,7 +394,7 @@ class NyquistResponse:
 
     @property
     def closed(self) -> bool:
-        """Whether the band edge sits in a quiet region (``D(f_max) ~ 1``, ``|L| -> 0``).
+        """Whether the band edge lies in a quiet region (``D(f_max) ~ 1``, ``|L| -> 0``).
 
         The count is taken with the band edge closed through the value at infinity, ``D -> 1``,
         which is sound only when the top frequency lands between resonances, where the return
@@ -528,7 +528,7 @@ class NyquistResponse:
 
         These are the **least-stable, or onset,** frequencies, where a real-axis sample comes
         closest to the critical point.
-        A mode at onset, with growth tending to zero, sits on the real axis and pins ``|D| -> 0``
+        A mode at onset, with growth tending to zero, lies on the real axis and pins ``|D| -> 0``
         here, so its onset frequency is read off directly.
         Lying well off the real axis, a *strongly* unstable or strongly damped mode need not
         produce a ``|D|`` dip, so in general these are not the unstable-mode frequencies; use
@@ -582,7 +582,7 @@ class NyquistResponse:
             ) from exc
         f = np.asarray(self.freqs, dtype=float)
         D = np.asarray(self.D, dtype=np.complex128)
-        # The fit announces a failure to converge as a warning and then hands back the best
+        # The fit announces a failure to converge as a warning and then returns the best
         # it reached, so the warning is caught here rather than left to the caller's filters:
         # what the fit is worth is a property of the result, and the properties below read it.
         with warnings.catch_warnings(record=True) as caught:
@@ -635,7 +635,7 @@ class NyquistResponse:
         measured / tabulated FTF, a dense convected entropy/composition spectrum).
 
         It is an estimate from a finite, band-limited fit: trust modes well inside the swept band,
-        and refine the grid or widen ``freqs`` if an estimate sits at the edge.  Check
+        and refine the grid or widen ``freqs`` if an estimate lies at the edge.  Check
         :attr:`fit_converged` before reading much into the list: where the fit did not reach its
         tolerance the modes it names are indicative, and how many of them there are is not stable
         under changes that leave the sweep itself alone.
@@ -675,7 +675,7 @@ class NyquistResponse:
         The Nyquist count is ``N_unstable(A) - N_unstable(A_0)``, and it equals the absolute
         unstable-mode number only when ``A_0`` is itself stable.
         That premise can therefore be **checked**: any passive resonance with ``growth_rate > 0``
-        is an unstable passive mode the encirclement count would otherwise hide.
+        is an unstable passive mode the encirclement count would otherwise conceal.
 
         Returns
         -------
@@ -1074,7 +1074,7 @@ def nyquist_stability_map(
     build : callable
         ``build(p)`` returning the network at parameter value ``p`` -- an **unsolved**
         :class:`nefes.shell.Network` (solved here, warm-started when ``warm_start``) or an
-        already-solved solution (exposing ``.problem``, ``.x``, ``.converged``).  The network must
+        already-solved solution (presenting ``.problem``, ``.x``, ``.converged``).  The network must
         carry at least one dynamic source (a flame FTF / fluctuating injector) at every value.
     params : array_like
         Parameter values to sweep, in sweep order (e.g. ``np.linspace(1.0, 0.0, 41)``).

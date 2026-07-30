@@ -22,7 +22,7 @@ A result set is a named collection of numeric series.
 Each series is tied to the network by position: the *i*-th value belongs to the element with index *i* on edges or nodes, as declared for that series.
 Elements are not referenced by name or type; that positional rule is the entire coupling between solver and UI.
 
-Mean-flow quantities live on edges.
+Mean-flow quantities belong on edges.
 They can optionally be averaged onto the nodes for display; phase angles are never averaged in that way.
 
 ## One element drawn, several solved

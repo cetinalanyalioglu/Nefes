@@ -7,6 +7,7 @@ as plain code, and change nothing on a second run.
 """
 
 import importlib.util
+import re
 import sys
 from collections import Counter
 from pathlib import Path
@@ -148,6 +149,37 @@ def test_fenced_code_is_left_alone(inv) -> None:
     assert "#  :meth:`solve`" in out
 
 
+def test_target_without_a_heading_stays_plain(inv) -> None:
+    """A documented attribute has no heading of its own, so a link to it would land nowhere."""
+    anchors = {"shell.Network": {"nefes.shell.Network.solve"}}
+    out = rr.rewrite_text("Read :attr:`problem` and call :meth:`solve`.", "shell.Network", inv, None, anchors)
+    assert out == "Read `problem` and call [`solve`](#nefes.shell.Network.solve)."
+
+
+def test_dead_summary_link_is_reduced_to_its_name(inv) -> None:
+    """The generated summary tables link attributes that have no heading; those links go."""
+    anchors = {"shell.Network": {"nefes.shell.Network.solve"}}
+    text = "| [problem](#nefes.shell.Network.problem) | The compiled problem. |\n"
+    text += "| [solve](#nefes.shell.Network.solve) | Solve the mean flow. |\n"
+    out = rr.rewrite_text(text, "shell.Network", inv, None, anchors)
+    assert out.startswith("| problem | The compiled problem. |\n")
+    assert "[solve](#nefes.shell.Network.solve)" in out
+
+
+def test_summary_links_are_untouched_without_the_heading_list(inv) -> None:
+    text = "| [problem](#nefes.shell.Network.problem) | The compiled problem. |\n"
+    assert rr.rewrite_text(text, "shell.Network", inv) == text
+
+
+def test_collect_anchors_reads_the_heading_markers(tmp_path: Path) -> None:
+    page = tmp_path / "shell.Network.qmd"
+    page.write_text(
+        "# shell.Network { #nefes.shell.Network }\n\n" "## Attributes\n\n" "### solve { #nefes.shell.Network.solve }\n",
+        encoding="utf-8",
+    )
+    assert rr.collect_anchors(tmp_path) == {"shell.Network": {"nefes.shell.Network", "nefes.shell.Network.solve"}}
+
+
 def test_second_run_changes_nothing(inv) -> None:
     """The output holds no markers, so the pass is safe to run over its own result."""
     text = "Call :meth:`solve`, see :class:`Solution`, and :func:`nothing_here`.\n"
@@ -172,8 +204,26 @@ def test_missing_inventory_reads_as_empty(tmp_path: Path) -> None:
 
 def test_generated_pages_carry_no_markers_left() -> None:
     """Whatever is on disk under reference/api has already been through the pass."""
+    pages = _generated_pages()
+    offenders = [p.name for p in pages if rr.ROLE_PATTERN.search(p.read_text(encoding="utf-8"))]
+    assert offenders == []
+
+
+def test_generated_pages_have_no_link_that_lands_nowhere() -> None:
+    """Every same-page link on the generated pages points at a heading that exists."""
+    pages = _generated_pages()
+    anchors = rr.collect_anchors(pages[0].parent)
+    dead = []
+    for page in pages:
+        for _tick, _name, fragment in re.findall(r"\[(`?)([^\]]+)\1\]\(#([^)\s]+)\)", page.read_text()):
+            if fragment not in anchors[page.stem]:
+                dead.append((page.name, fragment))
+    assert dead == []
+
+
+def _generated_pages() -> list[Path]:
+    """The API pages, or a skip when the docs have not been built in this checkout."""
     pages = sorted((REPO_ROOT / "docs" / "reference" / "api").glob("*.qmd"))
     if not pages:
         pytest.skip("the API pages are generated at doc build time and are not checked in")
-    offenders = [p.name for p in pages if rr.ROLE_PATTERN.search(p.read_text(encoding="utf-8"))]
-    assert offenders == []
+    return pages

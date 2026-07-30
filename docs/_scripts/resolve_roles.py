@@ -27,6 +27,11 @@ link at all.  The third match additionally requires that both names are the same
 thing, either both members of a class or both not, so a module-level function never
 links to a same-named method.
 
+A page offers a destination only for the objects it gives a heading to, and a class
+attribute reaches the summary table without one.  The pass therefore reads the headings it
+finds and keeps only the links that land somewhere, which also drops the dead links
+quartodoc writes into those summary tables; the attribute name stays, as text.
+
 Only generated pages are rewritten, and the docstrings themselves are never touched.
 Running the script twice changes nothing the second time, because the output holds no
 markers.  This runs as a Quarto ``pre-render`` step configured in
@@ -62,6 +67,14 @@ FENCE_PATTERN = re.compile(r"^[ \t]*(```+|~~~+).*?^[ \t]*\1[ \t]*$", re.DOTALL |
 #  A module is never the final component of a documented function or class, so the
 #  final-component match is skipped for module targets.
 NO_FINAL_MATCH = frozenset({"mod"})
+
+#  quartodoc marks the place a link can land by putting an identifier in braces after the
+#  heading, as in ``### solve { #nefes.shell.Network.solve }``.
+ANCHOR_PATTERN = re.compile(r"^#+[ \t]+.*\{[ \t]*#([^\s}]+)[ \t]*\}[ \t]*$", re.MULTILINE)
+
+#  A link quartodoc writes in its own summary tables, as in
+#  ``| [problem](#nefes.shell.Network.problem) | The compiled problem ... |``.
+SUMMARY_LINK_PATTERN = re.compile(r"\[([^\]`\n]+)\]\(#([^)\s]+)\)")
 
 #  How many unresolved targets to name before summarizing the rest.
 REPORT_LIMIT = 20
@@ -210,7 +223,23 @@ def _display(target: str) -> str:
     return target.lstrip(".")
 
 
-def rewrite_text(text: str, stem: str, inv: Inventory, tally: Counter[str] | None = None) -> str:
+def collect_anchors(directory: Path) -> dict[str, set[str]]:
+    """The identifiers each generated page offers as a link destination, keyed by file name.
+
+    The inventory names every documented object, but a page carries a destination only for
+    the objects it gives a heading to.  Class attributes appear in a summary table without
+    one, so a link to an attribute would land nowhere and is not worth making.
+    """
+    return {p.stem: set(ANCHOR_PATTERN.findall(p.read_text(encoding="utf-8"))) for p in directory.glob("*.qmd")}
+
+
+def rewrite_text(
+    text: str,
+    stem: str,
+    inv: Inventory,
+    tally: Counter[str] | None = None,
+    anchors: dict[str, set[str]] | None = None,
+) -> str:
     """Replace every cross-reference marker in one page's text.
 
     Parameters
@@ -222,7 +251,12 @@ def rewrite_text(text: str, stem: str, inv: Inventory, tally: Counter[str] | Non
     inv : Inventory
         The documented objects.
     tally : Counter, optional
-        Collects ``"linked"``, ``"plain"``, and one entry per unresolved target.
+        Collects ``"linked"``, ``"plain"``, ``"unlinked"``, and one entry per unresolved
+        target.
+    anchors : dict of {str : set of str}, optional
+        Link destinations per page, from ``collect_anchors``.  When given, a target whose
+        destination is absent is left as plain code, and a summary-table link with no
+        destination is reduced to its name.
 
     Returns
     -------
@@ -237,12 +271,16 @@ def rewrite_text(text: str, stem: str, inv: Inventory, tally: Counter[str] | Non
         role, target = match.group(1), match.group(2)
         shown = _display(target)
         uri = resolve(role, target.lstrip("~."), owner, inv)
+        page, _, fragment = uri.partition("#")
+        if uri and anchors is not None and fragment not in anchors.get(Path(page).stem, set()):
+            #  The object is documented, but not under a heading of its own.
+            uri = ""
+            counts["no-heading"] += 1
         if not uri:
             counts["plain"] += 1
             counts[f"unresolved:{target}"] += 1
             return f"`{shown}`"
         counts["linked"] += 1
-        page, _, fragment = uri.partition("#")
         if Path(page).stem == stem:
             #  An object on this very page is reached by its heading alone, which jumps
             #  instead of reloading.
@@ -250,20 +288,35 @@ def rewrite_text(text: str, stem: str, inv: Inventory, tally: Counter[str] | Non
         relative = os.path.relpath(DOCS_DIR / page, here)
         return f"[`{shown}`]({relative}#{fragment})" if fragment else f"[`{shown}`]({relative})"
 
+    def summary(match: re.Match[str]) -> str:
+        name, fragment = match.group(1), match.group(2)
+        if anchors is None or fragment in anchors.get(stem, set()):
+            return match.group(0)
+        counts["unlinked"] += 1
+        return name
+
+    def both(chunk: str) -> str:
+        return SUMMARY_LINK_PATTERN.sub(summary, ROLE_PATTERN.sub(one, chunk))
+
     parts: list[str] = []
     at = 0
     for fence in FENCE_PATTERN.finditer(text):
-        parts.append(ROLE_PATTERN.sub(one, text[at : fence.start()]))
+        parts.append(both(text[at : fence.start()]))
         parts.append(fence.group(0))
         at = fence.end()
-    parts.append(ROLE_PATTERN.sub(one, text[at:]))
+    parts.append(both(text[at:]))
     return "".join(parts)
 
 
-def rewrite_page(path: Path, inv: Inventory, tally: Counter[str] | None = None) -> bool:
+def rewrite_page(
+    path: Path,
+    inv: Inventory,
+    tally: Counter[str] | None = None,
+    anchors: dict[str, set[str]] | None = None,
+) -> bool:
     """Rewrite one generated page in place, reporting whether anything changed."""
     text = path.read_text(encoding="utf-8")
-    new = rewrite_text(text, path.stem, inv, tally)
+    new = rewrite_text(text, path.stem, inv, tally, anchors)
     if new == text:
         return False
     path.write_text(new, encoding="utf-8")
@@ -293,15 +346,18 @@ def main(argv: list[str] | None = None) -> int:
         return 1
 
     inv = load_inventory()
+    anchors = collect_anchors(args.directory)
     tally: Counter[str] = Counter()
     changed = 0
     for page in sorted(args.directory.glob("*.qmd")):
-        changed += rewrite_page(page, inv, tally)
+        changed += rewrite_page(page, inv, tally, anchors)
 
     unresolved = sorted((k.split(":", 1)[1], n) for k, n in tally.items() if k.startswith("unresolved:"))
     print(
         f"resolve_roles: {tally['linked']} linked, {tally['plain']} left as code "
-        f"({len(unresolved)} undocumented targets) in {changed} pages"
+        f"({len(unresolved)} undocumented targets, {tally['no-heading']} of them documented "
+        f"without a heading), {tally['unlinked']} dead summary links dropped, "
+        f"in {changed} pages"
     )
     shown = unresolved if args.verbose else unresolved[:REPORT_LIMIT]
     for target, count in shown:

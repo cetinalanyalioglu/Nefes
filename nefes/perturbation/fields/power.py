@@ -636,11 +636,11 @@ def transmission_loss(resp: Any, e_in: int, e_out: int) -> np.ndarray:
     """Anechoic transmission loss in dB between an inlet and an outlet edge.
 
     Transmission loss is a ratio of incident to transmitted *power*, evaluated with a
-    reflection-free outlet.  The scattering matrix supplies the transmitted wave
-    amplitude with ``r_out = 0`` built in, but an amplitude ratio is not a power ratio:
-    the Myers flux carried by a downstream wave is
-    ``W+ = 1/2 rho c (1+M)^2 |f|^2 A``, so the two ports' areas, characteristic
-    impedances and Mach numbers all enter, given as
+    reflection-free outlet.
+    The scattering matrix supplies the transmitted wave amplitude with ``r_out = 0`` already in
+    place, although an amplitude ratio is not a power ratio.
+    The Myers flux carried by a downstream wave is ``W+ = 1/2 rho c (1+M)^2 |f|^2 A``, so the two
+    ports' areas, characteristic impedances and Mach numbers all enter, given as
 
     .. math::
 
@@ -709,14 +709,16 @@ class ForcedPowerBalance:
 
         generation + boundary_reflection + boundary_source  ~  0   ( = -dissipation ).
 
-    The three buckets are the net power produced by the interior elements (:attr:`generation`,
-    the flame's Rayleigh source ``> 0``), the flux through the boundary *reflectors*
-    (:attr:`boundary_reflection`, ``~0`` -- a rigid wall ``u'=0`` or open end ``p'=0`` carries no
-    net flux of its own), and the power injected by the boundary *excitation*
-    (:attr:`boundary_source`, the drive).  Keeping the excitation out of the reflector flux is the
-    point of the split: the reflectors stay near zero and the drive mirrors the generation.  All
-    terms are real time-averaged powers in arbitrary (drive-scale) units; read them by shape and
-    sign.
+    The three parts are as follows.
+    :attr:`generation` is the net power produced by the interior elements, the flame's Rayleigh
+    source, which is ``> 0``.
+    :attr:`boundary_reflection` is the flux through the boundary *reflectors*, which is ``~0``,
+    since a rigid wall ``u'=0`` or an open end ``p'=0`` carries no net flux of its own.
+    :attr:`boundary_source` is the power injected by the boundary *excitation*, that is the drive.
+    Keeping the excitation out of the reflector flux is the point of the split: the reflectors stay
+    near zero and the drive matches the generation.
+    All terms are real time-averaged powers in arbitrary drive-scale units, so read them by shape
+    and sign.
 
     Attributes
     ----------

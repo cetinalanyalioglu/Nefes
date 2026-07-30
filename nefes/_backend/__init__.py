@@ -64,10 +64,11 @@ def _accel_available(accel: str = None) -> bool:
     still initializing, and importing anything under ``nefes`` here would re-enter the
     package before the kernels have a ``njit`` to bind.
 
-    What is looked for is a built extension, not the tree it sits in.  The build
-    mirrors each kernel source into ``_accel`` before compiling it, so a tree that
-    holds only those copies -- an install that shipped them without a compiler, or a
-    build that stopped part way -- would otherwise announce a backend that cannot run.
+    What is looked for is a built extension, not the tree it sits in.
+    The build mirrors each kernel source into ``_accel`` before compiling it, so a tree holding
+    only those copies would otherwise announce a backend that cannot run.
+    Such a tree comes from an install that shipped them without a compiler, or from a build that
+    stopped part way.
 
     Parameters
     ----------
@@ -335,12 +336,13 @@ if BACKEND == "accel":
 def jit_kernels(module_name, names, **options):
     """Compile a module's kernels in place, on the backends that compile at run time.
 
-    A kernel module cannot carry ``@njit`` on its definitions.  The ahead-of-time
-    compiler needs to see a bare ``def`` to give it a C calling convention, and a
-    decorator applied at run time hides that.  So the decoration happens here instead,
-    once the module is fully defined, by rebinding each name in the module's own
-    namespace -- which is also the namespace the kernels resolve each other through, so
-    a kernel calling another still reaches the compiled one.
+    A kernel module cannot carry ``@njit`` on its definitions.
+    The ahead-of-time compiler needs to see a bare ``def`` to give it a C calling convention, and
+    a decorator applied at run time hides that.
+    The decoration therefore happens here instead, once the module is fully defined, by rebinding
+    each name in the module's own namespace.
+    That is also the namespace the kernels resolve each other through, so a kernel calling
+    another still reaches the compiled one.
 
     Does nothing under the ahead-of-time and plain-Python backends: the first is already
     compiled, and the second is deliberately not.

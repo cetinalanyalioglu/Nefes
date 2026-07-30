@@ -12,10 +12,10 @@ species per edge from a converged state, for diagnostics / output:
 
 A perfect-gas edge carries no chemical species (its scalars, if any, are passive).
 
-Beyond the compositions themselves, :func:`edge_formation_enthalpy` evaluates the
-chemical part of an edge's absolute-enthalpy datum, and :func:`node_heat_release` turns
-it into the heating power of a two-port element -- exact for the equilibrium flame,
-where the temperature jump rides on the composition change alone.
+Beyond the compositions themselves, :func:`edge_formation_enthalpy` evaluates the chemical part
+of an edge's absolute-enthalpy datum.
+:func:`node_heat_release` turns it into the heating power of a two-port element, which is exact
+for the equilibrium flame, where the temperature jump rides on the composition change alone.
 """
 
 import numpy as np
@@ -290,13 +290,14 @@ def node_heat_release(prob, x, n, *, est=None, moles=None):
     """Heat release rate [W] of the two-port element ``n`` from its converged edge states.
 
     The sensible total-enthalpy rise of the through-flow,
-    ``Q = mdot [ (h_t - h_form)_out - (h_t - h_form)_in ]``, with each edge's formation
-    enthalpy at the 298.15 K reference (:func:`edge_formation_enthalpy`).  For the
-    perfect-gas heat-addition flame this recovers its ``Qdot`` parameter from the
-    solution; for the reacting equilibrium flame -- which conserves the absolute total
-    enthalpy -- it equals the formation-enthalpy drop from frozen reactants to
-    equilibrium products, the exact heating power with no specific-heat approximation.
-    Positive heats the flow; an adiabatic element returns ``~ 0``.
+    ``Q = mdot [ (h_t - h_form)_out - (h_t - h_form)_in ]``, with each edge's formation enthalpy
+    at the 298.15 K reference (:func:`edge_formation_enthalpy`).
+    For the perfect-gas heat-addition flame this recovers its ``Qdot`` parameter from the
+    solution.
+    For the reacting equilibrium flame, which conserves the absolute total enthalpy, it equals
+    the formation-enthalpy drop from frozen reactants to equilibrium products, the exact heating
+    power with no specific-heat approximation.
+    A positive value heats the flow, and an adiabatic element returns ``~ 0``.
 
     Parameters
     ----------

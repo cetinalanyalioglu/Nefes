@@ -1,13 +1,14 @@
 """Transfer- and scattering-matrix algebra for the N-variable perturbation network.
 
-A **transfer matrix** (TM) relates the perturbation variables of two stations
-(edges) along their own arrow: ``v_b = T_ba @ v_a``.  A **scattering matrix**
-(SM) relates the *incoming* waves of the two stations to the *outgoing* ones,
-the split coming from characteristic analysis -- the sign of each wave speed
-``(u+c, u-c, u)`` at the mean state.  The two encode identical information and
-convert into each other; a TM additionally re-expresses in any flavor
-(:func:`~nefes.perturbation.operator.characteristics.basis_matrix`) by a
-per-station similarity.
+A **transfer matrix** (TM) relates the perturbation variables of two stations, that is two
+edges, along their own orientation: ``v_b = T_ba @ v_a``.
+A **scattering matrix** (SM) relates the *incoming* waves of the two stations to the *outgoing*
+ones, the split coming from characteristic analysis, through the sign of each wave speed
+``(u+c, u-c, u)`` at the mean state.
+The two carry identical information and convert into each other.
+A TM can additionally be re-expressed in any basis
+(:func:`~nefes.perturbation.operator.characteristics.basis_matrix`), by a per-station
+similarity.
 
 Everything here is plain NumPy and dimension-generic (``n = 3`` for inert flow,
 larger with reacting scalars): inputs are single ``(n, n)`` matrices or batched

@@ -815,10 +815,12 @@ def _saved_state(doc: dict, prob, dataset: str):
     ``"<dataset> chemistry"`` sibling.  The mixture fractions are matched to their rows by *name*
     (``prob.scalar_names``), so a reload is robust to any reordering.
 
-    A composite element makes the two differ: it is one node on the canvas and several once
-    expanded.  The series under ``data`` then cover the drawn elements alone, because that is
-    what the UI binds them to, and the state over every edge travels in a ``solverState`` section
-    the UI neither reads nor keeps.  This prefers that section when it is there.
+    A composite element makes the two differ, being one node on the canvas and several once
+    expanded.
+    The series under ``data`` then cover the drawn elements alone, because that is what the UI
+    binds them to, and the state over every edge travels in a ``solverState`` section the UI
+    neither reads nor keeps.
+    This prefers that section when it is there.
 
     Parameters
     ----------

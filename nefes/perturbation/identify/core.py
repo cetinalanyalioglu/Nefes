@@ -1,9 +1,10 @@
 """Identify an element's dynamic response from a measured network transfer matrix.
 
-Given a converged network model in which one element is marked *unknown* and a transfer
-matrix ``M_meas`` measured between two of its edges, recover the unknown -- the element's
-2-port transfer matrix (:func:`identify_transfer_matrix`) or the transfer function(s) of a
-flame / mass-source feedback (:func:`identify_transfer_function`).
+Given a converged network model in which one element is marked *unknown*, and a transfer matrix
+``M_meas`` measured between two of its edges, recover the unknown.
+That unknown is either the element's 2-port transfer matrix (:func:`identify_transfer_matrix`),
+or the transfer functions of a flame or mass-source feedback
+(:func:`identify_transfer_function`).
 
 Method
 ------

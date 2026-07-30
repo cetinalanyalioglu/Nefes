@@ -1,8 +1,9 @@
 """Spatially-resolved perturbation fields inside the ducts.
 
-A ``DUCT`` is the only length-bearing element, and it is uniform and lossless: its two
-end edges (tail and head) share one mean state ``(c, u)``, so the perturbation field
-inside it is known in closed form -- the same phase relations the duct stamp imposes
+A ``DUCT`` is the only length-bearing element, and it is uniform and lossless.
+Its two end edges, tail and head, share one mean state ``(c, u)``, so the perturbation field
+inside it is known in closed form.
+That closed form is the same phase relations the duct stamp imposes
 (:func:`nefes.perturbation.operator.stamps.stamp_propagation`), evaluated at every interior
 station instead of only at the head end::
 

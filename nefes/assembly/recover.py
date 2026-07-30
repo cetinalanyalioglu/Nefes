@@ -6,12 +6,13 @@ dtype-generic and complex-step-safe: on the seeded (complex) path every derived
 quantity is recomputed inline, never read back from a cache (a stale real value
 would drop the imaginary seed).
 
-The recovered state is packed into a fixed-width "edge-state table" column
-``est[:, e]`` with the slot layout below.  The state proper (slots ``0..ES_CP``)
-is filled inline by ``recover_edge``; the two caloric-derivative slots
-(``ES_DHDRHO``/``ES_DHDP``) are filled separately by :func:`enrich_caloric` at a
-converged (real) state, because a reacting edge takes them from a complex step of
-its closure -- which cannot ride the already-seeded residual/Jacobian recovery.
+The recovered state is packed into a fixed-width edge-state table column ``est[:, e]``, with
+the slot layout below.
+The state proper, slots ``0..ES_CP``, is filled inline by ``recover_edge``.
+The two caloric-derivative slots, ``ES_DHDRHO`` and ``ES_DHDP``, are filled separately by
+:func:`enrich_caloric` at a converged real state, because a reacting edge takes them from a
+complex step of its closure, which cannot ride the already-seeded residual and Jacobian
+recovery.
 """
 
 import cython
@@ -127,13 +128,16 @@ def recover_edge(model_id, tf, ti, mdot, p, ht, area, Z_el, marker, out, nj_io):
 def recover_all(edge_model, tf, ti, x, area, n_elem, marker_row, est, nj_cache):
     """Recover every edge state into ``est[NS_EST, E]`` (per-edge thermo model).
 
-    ``edge_model[e]`` selects the thermo model for edge ``e`` -- so a frozen
-    (unburnt) approach edge and an equilibrium (burnt) edge can coexist in one
-    network, with the flame element bridging them.  ``marker_row`` is the band-1 row of
-    the transported burnt marker (``< 0`` when the network carries none -- perfect gas, or
-    a hard-closure reacting network); it gates the ``EQ_MARKER`` blend per edge.  ``nj_cache``
-    is the per-edge equilibrium warm-start cache, shape ``(E, Ns + 1)`` (moles + temperature,
-    or ``(E, 0)`` to disable); row ``e`` seeds and stores edge ``e``'s converged state.
+    ``edge_model[e]`` selects the thermo model for edge ``e``, so a frozen, unburnt, approach
+    edge and an equilibrium, burnt, edge can coexist in one network, with the flame element
+    between them.
+    ``marker_row`` is the band-1 row of the transported burnt marker, and it gates the
+    ``EQ_MARKER`` blend per edge.
+    It is ``< 0`` when the network carries no marker, as for a perfect gas or a hard-closure
+    reacting network.
+    ``nj_cache`` is the per-edge equilibrium warm-start cache, of shape ``(E, Ns + 1)`` holding
+    moles and temperature, or ``(E, 0)`` to disable it.
+    Row ``e`` seeds and stores edge ``e``'s converged state.
     """
     E = x.shape[1]
     has_marker = marker_row >= 0
@@ -150,13 +154,15 @@ def recover_all(edge_model, tf, ti, x, area, n_elem, marker_row, est, nj_cache):
 def enrich_caloric(edge_model, tf, ti, x, est, n_elem, marker_row, nj_cache=None):
     """Fill the caloric-derivative columns ``ES_DHDRHO``/``ES_DHDP`` of ``est`` per edge.
 
-    The perturbation network needs each edge's caloric coupling ``dh_t = a d_rho + u d_u +
-    b d_p`` with ``a = (dh/drho)_p`` and ``b = (dh/dp)_rho`` -- the two model-dependent
-    partials of static enthalpy (``m = u`` is kinematic and already ``ES_U``).  Each edge's
-    own thermo model supplies them: a perfect-gas edge from the closed form ``(-K p/rho^2,
-    K/rho)`` with ``K = cp/R``; a reacting edge from a complex step of its converged closure
-    at the static enthalpy ``h = h_t - u^2/2`` (the state ``J_alg`` linearizes about), the
-    equilibrium composition free to shift.
+    The perturbation network needs each edge's caloric coupling
+    ``dh_t = a d_rho + u d_u + b d_p``, with ``a = (dh/drho)_p`` and ``b = (dh/dp)_rho``.
+    Those are the two model-dependent partials of static enthalpy, since ``m = u`` is kinematic
+    and already ``ES_U``.
+    Each edge's own thermo model supplies them.
+    A perfect-gas edge gives the closed form ``(-K p/rho^2, K/rho)`` with ``K = cp/R``.
+    A reacting edge gives a complex step of its converged closure at the static enthalpy
+    ``h = h_t - u^2/2``, the state ``J_alg`` linearizes about, with the equilibrium composition
+    free to shift.
 
     Runs on a **real** (converged) state: it complex-steps ``thermo_state`` internally, so it
     cannot be folded into the already-seeded residual/Jacobian recovery.  ``est`` must already

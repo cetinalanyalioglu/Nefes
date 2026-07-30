@@ -206,14 +206,15 @@ class FreqMatrix:
     def continue_(self, method="rational", **fit_kwargs):
         """A copy that evaluates at **complex** frequency via a per-entry fit.
 
-        Continue in **scattering** form, not transfer form.  The entries of a scattering
-        matrix are causal responses of outgoing waves to incoming ones, so for a compact
-        element they die out after a finite time and both fit methods below describe them
-        faithfully.  The entries of a *transfer* matrix are an algebraic rearrangement of
-        those responses: they mix delays of both signs (a plain duct already has
-        ``cosh``/``sinh`` entries that grow off the real axis in both directions) and the
-        rearrangement divides by the transmission response, creating genuine poles.  So:
-        :meth:`TransferMatrix.to_scattering` first, continue there, and convert back --
+        Continue in **scattering** form rather than in transfer form.
+        The entries of a scattering matrix are causal responses of outgoing waves to incoming
+        ones, so for a compact element they decay to zero after a finite time, and both fit
+        methods below describe them faithfully.
+        The entries of a *transfer* matrix are an algebraic rearrangement of those responses, and
+        they mix delays of both signs, as a plain duct already does with ``cosh`` and ``sinh``
+        entries that grow off the real axis in both directions.
+        That rearrangement also divides by the transmission response, which creates genuine poles.
+        Call :meth:`TransferMatrix.to_scattering` first, continue there, and convert back, since
         the conversions preserve analyticity.
 
         ``method="impulse"`` fits each entry with
@@ -312,11 +313,13 @@ class TransferMatrix(FreqMatrix):
 
     Notes
     -----
-    ``N`` is the characteristic count and fixes whether the convected **scalar (entropy) wave**
-    is carried: ``N = 2`` is acoustics-only, ``(f, g)``, with no scalar wave; ``N = 3`` adds the
+    ``N`` is the characteristic count, and it fixes whether the convected **scalar, or entropy,
+    wave** is carried.
+    ``N = 2`` is acoustics-only, ``(f, g)``, with no scalar wave, whereas ``N = 3`` adds the
     entropy amplitude ``h`` as the third characteristic, so a scalar wave is present exactly when
-    ``N = 3``.  The 2-D case uses the classic 2x2 acoustic conventions (``matrices.tm_fg_to_sm2``
-    etc.); the 3-D case the general characteristic algebra.
+    ``N = 3``.
+    The 2-D case uses the classic 2x2 acoustic conventions, such as ``matrices.tm_fg_to_sm2``,
+    and the 3-D case the general characteristic algebra.
     """
 
     kind = "transfer"

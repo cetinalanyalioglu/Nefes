@@ -305,25 +305,28 @@ def _marker_s(prob):
 def _warm_cache(prob):
     """Fresh per-edge reacting warm-start cache and working space for one assembly pass.
 
-    Each row opens ``Np + 3`` wide: ``Np`` product moles and the temperature seed the equilibrium
-    composition, and the two slots after them seed the outer kinetic-energy density root, one
-    per leg -- ``Np + 1`` for the equilibrium leg, ``Np + 2`` for the frozen one, since a
-    marker-gated edge solves both at its own density.  Reacting models only; the perfect gas
-    gets a row of ``KE_STATE_SLOTS`` alone, which carries the recovered state.
+    Each row opens ``Np + 3`` wide.
+    ``Np`` product moles and the temperature seed the equilibrium composition, and the two slots
+    after them seed the outer kinetic-energy density root, one per leg: ``Np + 1`` for the
+    equilibrium leg and ``Np + 2`` for the frozen one, since a marker-gated edge solves both at
+    its own density.
+    That applies to reacting models only, and the perfect gas gets a row of ``KE_STATE_SLOTS``
+    alone, which carries the recovered state.
 
-    After those comes the equilibrium engine's working space, one edge's worth per row.  An
-    equilibrium solve wants about a dozen working arrays and converges in microseconds, so
-    reaching for them costs more than the arithmetic once a network is solved thousands of
-    times -- and several times more again where the kernels are compiled ahead of time and an
-    array comes back through numpy rather than from numba's allocator.  Owning the space here
-    makes that cost one allocation per assembly pass instead.
+    After those comes the equilibrium engine's working space, one edge's worth per row.
+    An equilibrium solve needs about a dozen working arrays and converges in microseconds, so
+    obtaining them costs more than the arithmetic once a network is solved thousands of times.
+    It costs several times more again where the kernels are compiled ahead of time and an array
+    comes back through numpy rather than from numba's allocator.
+    Owning the space here makes that cost one allocation per assembly pass instead.
 
-    Both assembly passes reuse within themselves.  The Jacobian re-solves each edge's closure
-    once per (variable, edge) complex-step column and seeds it from the freshly-recovered base
-    state; the residual recovers each edge once, but the kinetic-energy root evaluates the
-    closure repeatedly along the way, and each of those evaluations seeds from the last.  The
-    array is allocated fresh per call either way -- no stale cross-iterate state to risk
-    diverging the cold first solve.
+    Both assembly passes reuse within themselves.
+    The Jacobian re-solves each edge's closure once per (variable, edge) complex-step column, and
+    seeds it from the freshly-recovered base state.
+    The residual recovers each edge once, although the kinetic-energy root evaluates the closure
+    repeatedly along the way, and each of those evaluations seeds from the last.
+    The array is allocated fresh per call either way, so no state carries over between iterates to
+    risk diverging the cold first solve.
     """
     if prob.model_id == PERFECT_GAS or np.size(prob.ti) <= 7:
         # No chemistry to warm-start, but a row still carries the recovered state,

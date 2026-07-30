@@ -10,10 +10,10 @@ Exports the aliases below; nothing here runs at solve time.
 
 Notes
 -----
-Kernels are deliberately absent.  They are generic over real and complex arguments -- the
-Jacobian comes from a complex step, so a routine annotated ``float`` would be wrong on
-exactly the pass that matters -- and their types are declared in the ``.pxd`` files the
-ahead-of-time build reads, not in Python.
+Kernels are deliberately absent.
+They are generic over real and complex arguments, since the Jacobian comes from a complex step,
+so a routine annotated ``float`` would be wrong on exactly the pass that matters.
+Their types are declared in the ``.pxd`` files the ahead-of-time build reads, not in Python.
 """
 
 from typing import Callable, Literal, Mapping, Sequence, Tuple, Union

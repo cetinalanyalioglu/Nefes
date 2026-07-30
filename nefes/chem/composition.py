@@ -1,21 +1,21 @@
 """Composition descriptors: species-named mixtures -> the transported **feed-stream
 mixture fractions** ``xi``.
 
-The reacting network transports one conserved band-1 scalar per **feed stream**
-(each distinct injected composition: an oxidizer, a diluent, a fuel, ...).  A feed
-stream's mass is conserved through every junction, mass source and flame
-(combustion conserves elemental -- hence stream-origin -- mass), so its transport
-is source-free and acoustically neutral.  The mixture fractions ``xi`` reconstruct
-the unburnt speciation exactly by a forward blend ``Y = sum_k xi_k Y_k``, so an
-arbitrary number of co-mixed fuels is admissible.
+The reacting network transports one conserved band-1 scalar per **feed stream**, that is per
+distinct injected composition, whether an oxidizer, a diluent, or a fuel.
+A feed stream's mass is conserved through every junction, mass source and flame, since
+combustion conserves elemental mass and so stream-origin mass, which makes its transport
+source-free and acoustically neutral.
+The mixture fractions ``xi`` reconstruct the unburnt speciation exactly by a forward blend
+``Y = sum_k xi_k Y_k``, so an arbitrary number of co-mixed fuels is admissible.
 
 The feed streams come from one of two modes.  In **auto** mode the streams are the
 *distinct injected compositions* (auto-merged), so their number equals the distinct
-feeds.  In **declared** mode the streams are named up front (``equilibrium(streams=...)``)
-and each feed states its composition as a blend over them (:func:`resolve_stream_blend`);
-a premixed feed then keeps its constituent streams separate, so its mixture fraction (an
-equivalence ratio) stays a live degree of freedom even with a single inlet.  Either way
-the two reconstructions the kernels consume are both forward linear maps of ``xi``:
+feeds.  In **declared** mode the streams are named up front (``equilibrium(streams=...)``), and
+each feed states its composition as a blend over them (:func:`resolve_stream_blend`).
+A premixed feed then keeps its constituent streams separate, so its mixture fraction, an
+equivalence ratio, stays a live degree of freedom even with a single inlet.
+Either way the two reconstructions the kernels read are both forward linear maps of ``xi``:
 
 * unburnt (frozen) species moles ``n_feed = sum_k xi_k n_k`` (each stream's fixed
   per-kg mole vector over the feed-species union);

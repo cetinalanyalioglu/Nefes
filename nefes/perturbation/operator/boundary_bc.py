@@ -140,11 +140,12 @@ def _eval(value: Coefficient, freq: complex) -> complex:
 def _gamma_minus_one(rho: float, c: float, p: Optional[float]) -> float:
     """Effective ``gamma - 1`` for the Marble--Candel coefficients, from the mean state.
 
-    The local isentropic exponent ``gamma = rho c^2 / p`` is exact for a perfect gas and is
-    the value consistent with the sound speed the acoustics already use for a reacting /
-    variable-composition gas, so ``gamma - 1 = rho c^2 / p - 1`` is read straight from the
-    terminal's own mean state -- no gas-model constant.  Shared by
-    :meth:`PerturbationBC.reflection_coefficient` and
+    The local isentropic exponent ``gamma = rho c^2 / p`` is exact for a perfect gas, and for a
+    reacting or variable-composition gas it is the value consistent with the sound speed the
+    acoustics already use.
+    ``gamma - 1 = rho c^2 / p - 1`` is therefore read straight from the terminal's own mean
+    state, with no gas-model constant.
+    Shared by :meth:`PerturbationBC.reflection_coefficient` and
     :meth:`PerturbationBC.entropy_coupling_coefficient`.
     """
     if p is None:

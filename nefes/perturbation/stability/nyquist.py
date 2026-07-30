@@ -396,12 +396,13 @@ class NyquistResponse:
     def closed(self) -> bool:
         """Whether the band edge sits in a quiet region (``D(f_max) ~ 1``, ``|L| -> 0``).
 
-        The count is taken with the band edge closed through the value at infinity
-        (``D -> 1``); that is clean only when the top frequency lands between resonances
-        where the return ratio is small.  A realistic flame (FTF gain roll-off) and a
-        damped network reach ``|L| -> 0``, so the locus closes and the count converges; an
-        idealized lossless duct with a constant-gain delay does not (infinitely many
-        unstable modes), and the count is then only the tally up to ``f_max``.
+        The count is taken with the band edge closed through the value at infinity, ``D -> 1``,
+        which is sound only when the top frequency lands between resonances, where the return
+        ratio is small.
+        A realistic flame, with its FTF gain roll-off, together with a damped network, reaches
+        ``|L| -> 0``, so the locus closes and the count converges.
+        An idealized lossless duct with a constant-gain delay does not, since it carries
+        infinitely many unstable modes, and the count is then only the tally up to ``f_max``.
         """
         return bool(abs(self.D[-1] - 1.0) < 0.2)
 
@@ -525,13 +526,14 @@ class NyquistResponse:
         the class docstring): its magnitude ``|D|`` measures how close the return-ratio locus
         passes to the critical point, and ``|D| -> 0`` marks a mode reaching the real axis.
 
-        These are the **least-stable / onset** frequencies -- where a real-axis sample comes
-        closest to the critical point.  A mode at onset (growth -> 0) sits on the real axis and
-        pins ``|D| -> 0`` here, so its onset frequency is read off directly; a *strongly*
-        unstable (or strongly damped) mode lies well off the real axis and need not produce a
-        ``|D|`` dip, so these are not, in general, the unstable-mode frequencies (use
-        :meth:`mode_estimates` or :func:`eigenmodes` for the off-axis mode locations).  The
-        encirclement :attr:`n_unstable` is the robust quantity.
+        These are the **least-stable, or onset,** frequencies, where a real-axis sample comes
+        closest to the critical point.
+        A mode at onset, with growth tending to zero, sits on the real axis and pins ``|D| -> 0``
+        here, so its onset frequency is read off directly.
+        A *strongly* unstable or strongly damped mode lies well off the real axis and need not
+        produce a ``|D|`` dip, so in general these are not the unstable-mode frequencies; use
+        :meth:`mode_estimates` or :func:`eigenmodes` for the off-axis mode locations.
+        The encirclement :attr:`n_unstable` is the robust quantity.
 
         Parameters
         ----------
@@ -668,11 +670,12 @@ class NyquistResponse:
     ) -> List[dict]:
         """Resonances of the **passive** operator ``A_0``, recovered as the poles of the ``D`` fit.
 
-        Since ``D = det A / det A_0``, the poles of the AAA fit (:meth:`mode_estimates` uses its
-        zeros) are exactly ``A_0``'s modes.  The Nyquist count is ``N_unstable(A) - N_unstable(A_0)``
-        and equals the absolute unstable-mode number only when ``A_0`` is itself stable; this lets
-        that premise be **checked** -- any passive resonance with ``growth_rate > 0`` is an unstable
-        passive mode the encirclement count would otherwise hide.
+        Since ``D = det A / det A_0``, the poles of the AAA fit are exactly ``A_0``'s modes, where
+        :meth:`mode_estimates` uses its zeros.
+        The Nyquist count is ``N_unstable(A) - N_unstable(A_0)``, and it equals the absolute
+        unstable-mode number only when ``A_0`` is itself stable.
+        That premise can therefore be **checked**: any passive resonance with ``growth_rate > 0``
+        is an unstable passive mode the encirclement count would otherwise hide.
 
         Returns
         -------
@@ -695,9 +698,11 @@ class NyquistResponse:
         """Whether the rational fit of ``D(omega)`` reached its tolerance.
 
         The fit is what :meth:`mode_estimates` and :meth:`passive_resonances` read their poles and
-        zeros off.  Where it did not converge it still returns the best approximant it reached, and
-        that one interpolates the sweep without its pole locations being pinned by it -- so the
-        estimates remain indicative while any count of them does not survive an unrelated change.
+        zeros off.
+        Where it did not converge it still returns the best approximant it reached, and that one
+        interpolates the sweep without having its pole locations pinned by it.
+        The estimates therefore remain indicative, while any count of them does not survive an
+        unrelated change.
 
         See also
         --------
@@ -720,10 +725,11 @@ class NyquistResponse:
         encirclement reading :attr:`n_unstable` is no longer the absolute count (add this).  An
         estimate from the rational fit -- see :meth:`passive_resonances`.
 
-        ``None`` where that fit did not converge (:attr:`fit_converged`).  A count read off an
-        approximant that never settled is not reproducible -- it moves under changes that leave the
-        encirclement count, the margin and the verdict identical -- so no number is reported rather
-        than a precise-looking one the fit cannot support.
+        ``None`` where that fit did not converge (:attr:`fit_converged`).
+        A count read off an approximant that never settled is not reproducible, since it moves
+        under changes that leave the encirclement count, the margin and the outcome identical.
+        No number is therefore reported, rather than a precise-looking one the fit cannot
+        support.
         """
         if not self.fit_converged:
             return None
@@ -850,13 +856,14 @@ class NyquistResponse:
 class NyquistStabilityMap:
     """Nyquist stability verdict of a network over a one-parameter sweep.
 
-    The robust real-frequency analog of :class:`nefes.perturbation.TrajectoryResult`: rather than
-    tracking eigenvalue *positions* (which needs an analytic flame model and an off-axis-stable
-    operator), it records, at each parameter value, the **integer unstable-mode count** (the
-    encirclement number), the **stability margin** ``min|D|``, and the **onset frequencies** where
-    the locus skims the critical point.  Stepping the count locates a stability boundary; the
-    margin collapsing to zero pins where (and the crossing pins at what frequency) a mode crosses
-    it.  Works in the entropy / composition / tabulated-FTF regime where the eigenvalue trajectory
+    The robust real-frequency counterpart of :class:`nefes.perturbation.TrajectoryResult`.
+    Rather than tracking eigenvalue *positions*, which needs an analytic flame model and an
+    off-axis-stable operator, it records three quantities at each parameter value: the **integer
+    unstable-mode count**, that is the encirclement number; the **stability margin** ``min|D|``;
+    and the **onset frequencies** where the locus passes closest to the critical point.
+    A step in the count locates a stability boundary, the margin falling to zero pins where a mode
+    crosses it, and the crossing pins at what frequency.
+    It works in the entropy, composition and tabulated-FTF regime, where the eigenvalue trajectory
     cannot be drawn.
 
     Attributes
@@ -955,10 +962,11 @@ class NyquistStabilityMap:
     def plot(self, *, title: Optional[str] = None, **layout: Any) -> "go.Figure":
         """Stability map: unstable-mode count, margin, and onset frequencies versus the parameter.
 
-        Three stacked panels sharing the parameter axis: the integer unstable-mode count (a step
-        plot -- each step is a stability boundary), the margin ``min|D|`` (its dips mark the
-        boundaries), and the near-critical crossing frequencies (the onset frequencies, where a
-        mode reaches the real axis).
+        Three stacked panels share the parameter axis.
+        The first is the integer unstable-mode count, drawn as a step plot in which each step is a
+        stability boundary; the second the margin ``min|D|``, whose dips mark those boundaries;
+        the third the near-critical crossing frequencies, that is the onset frequencies where a
+        mode reaches the real axis.
 
         Returns
         -------

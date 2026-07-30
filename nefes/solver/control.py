@@ -1,28 +1,32 @@
 """Newton control loop with nondimensionalization, globalization, and continuation.
 
-The solve runs a short artificial-resistance continuation in the coefficient ``kappa``:
+The solve runs a short artificial-resistance continuation in the coefficient ``kappa``, over
 stages ``kappa in (0.1, 0.01, 0.0)``, each warm-started from the previous, with the
-smoothing width ``eps = max(0.3*kappa, 1e-4) * mdot_ref``.  ``kappa`` scales an artificial
-resistance (a fictitious pressure drop proportional to mass flow) stamped into the interior
-pressure rows; it injects first-order flow sensitivity that regularizes the otherwise
-singular Jacobian of the ``|mdot|*mdot`` pressure-loss law at rest, and driving it to zero
-recovers the exact equations.  Each stage is a damped Newton: a sparse-LU step with a
-backtracking line search on the scaled residual norm, and a Levenberg-Marquardt fallback
-when the LU step stalls or the Jacobian is singular.  The final stage solves the exact
-equations (``kappa = 0``).
+smoothing width ``eps = max(0.3*kappa, 1e-4) * mdot_ref``.
+``kappa`` scales an artificial resistance, a fictitious pressure drop proportional to mass
+flow, stamped into the interior pressure rows.
+It injects the first-order flow sensitivity that regularizes the otherwise singular Jacobian
+of the ``|mdot|*mdot`` pressure-loss law at rest, and driving it to zero recovers the exact
+equations.
+Each stage is a damped Newton step: a sparse-LU step with a backtracking line search on the
+scaled residual norm, and a Levenberg-Marquardt fallback when the LU step stalls or the
+Jacobian is singular.
+The final stage solves the exact equations, at ``kappa = 0``.
 
 The continuation and globalization follow standard treatments (Allgower & Georg,
 *Numerical Continuation Methods*).  The artificial-resistance regularization addresses
-the same zero-flow singularity that hydraulic-network solvers face: the ``|Q|^(n-1) Q``
-loss law has vanishing flow derivative at rest, so the Jacobian degenerates there and
-the global gradient algorithm of Todini & Pilati fails by division by zero.  Elhay &
-Simpson (*J. Hydraul. Eng.* 137(10):1216-1224, 2011) prove the singularity -- it bites
-when the zero-flow passages form a loop or a path between fixed-head nodes -- and
-introduce the linear-surrogate remedy.  The difference here is that ``kappa`` is a
-homotopy parameter driven to zero, so the final stage solves the unmodified equations
-and the regularization leaves no trace in the converged state; a permanent local
-surrogate instead perturbs the solution it converges to (Gorev et al., *Water Resour.
-Manage.* 36(5):1679-1691, 2022).
+the same zero-flow singularity that hydraulic-network solvers face.
+The ``|Q|^(n-1) Q`` loss law has vanishing flow derivative at rest, so the Jacobian
+degenerates there, and the global gradient algorithm of Todini & Pilati fails by division by
+zero.
+Elhay & Simpson (*J. Hydraul. Eng.* 137(10):1216-1224, 2011) prove the singularity, which
+appears when the zero-flow passages form a loop or a path between fixed-head nodes, and they
+introduce the linear-surrogate remedy.
+The difference here is that ``kappa`` is a continuation parameter driven to zero, so the
+final stage solves the unmodified equations and the regularization leaves no trace in the
+converged state.
+A permanent local surrogate instead perturbs the solution it converges to (Gorev et al.,
+*Water Resour. Manage.* 36(5):1679-1691, 2022).
 """
 
 import time
@@ -196,15 +200,18 @@ def _max_boundary_pressure(prob):
 def _boundary_pressure_seed(prob, edge_mdot, edge_ht, edge_xi, interior_default=None):
     """Per-edge static-pressure seed derived from the network's own boundary pressures.
 
-    Whenever pressure information is present -- a total-pressure inlet, a static-pressure outlet, or
-    a choked nozzle (whose chamber pressure is estimated from the critical mass flux) -- the seed is
-    scaled to it instead of the gauge reference, so a 200-bar network starts near 200 bar rather than
-    at ``p_ref``.  Boundary-incident edges take their own boundary pressure.  Interior edges take
-    ``interior_default`` if given (used by the perfect-gas seed, whose recovery is robust to a plain
-    reference-pressure interior and would be *misled* by the mean at a low-static-pressure throat),
-    otherwise the mean of the anchors (the reacting seed, where an interior chamber sits near the
-    boundary pressure).  Returns ``None`` when no boundary pressure is available (e.g. a purely
-    mass-flow-driven network), so the caller keeps its reference-pressure default.
+    Whenever pressure information is present, the seed is scaled to it instead of to the gauge
+    reference, so a 200-bar network starts near 200 bar rather than at ``p_ref``.
+    That information is a total-pressure inlet, a static-pressure outlet, or a choked nozzle,
+    whose chamber pressure is estimated from the critical mass flux.
+    Boundary-incident edges take their own boundary pressure.
+    Interior edges take ``interior_default`` if given, which the perfect-gas seed uses, since its
+    recovery is robust to a plain reference-pressure interior and the mean would *mislead* it at a
+    low-static-pressure throat.
+    Otherwise they take the mean of the anchors, which the reacting seed uses, where an interior
+    chamber sits near the boundary pressure.
+    Returns ``None`` when no boundary pressure is available, as in a purely mass-flow-driven
+    network, so the caller keeps its reference-pressure default.
     """
     N, E = prob.n_nodes, prob.n_edges
     rid = np.asarray(prob.node_rid)
@@ -286,17 +293,19 @@ def initial_guess(prob, mdot0=None, p0=None, h0=None, z0=None):
 def auto_initial_guess(prob, mdot0=None, p0=None, max_sweeps=1000):
     """Physically-seeded per-edge initial guess by mixing the feeds through the graph.
 
-    Nefes carries absolute (formation-inclusive) enthalpies rather than sensible ones, so
-    total enthalpy can differ enormously between edges -- an unburnt air edge and a burnt
-    edge sit at very different ``h_t`` -- and a single uniform enthalpy guess is often too
-    far from any root for a robust solve.  This routine performs a mass-weighted mixing
-    estimate across the network to seed each edge's mass flow, total enthalpy, and reacting
-    scalars: it propagates the feed mass flows (inlets/sources inject, junctions sum,
-    splitters divide) and blends the advected scalars (``h_t`` and the feed mixture
-    fractions) mass-weighted by that flow.  Because conserved scalars mix linearly, each
-    edge lands at its adiabatic-mixing ``(h_t, xi)``, from which the closure recovers the
-    temperature.  A heat-release flame adds its ``Q_dot / |mdot|`` enthalpy rise on top of
-    that mixing, so the edges downstream of it are seeded burnt rather than unburnt.
+    Nefes carries absolute, formation-inclusive enthalpies rather than sensible ones, so total
+    enthalpy can differ greatly between edges: an unburnt air edge and a burnt edge sit at very
+    different ``h_t``.
+    A single uniform enthalpy guess is therefore often too far from any root for a robust solve.
+    This routine performs a mass-weighted mixing estimate across the network, to seed each edge's
+    mass flow, total enthalpy, and reacting scalars.
+    It propagates the feed mass flows, where inlets and sources inject, junctions sum, and
+    splitters divide, and blends the advected scalars, ``h_t`` and the feed mixture fractions,
+    mass-weighted by that flow.
+    Because conserved scalars mix linearly, each edge lands at its adiabatic-mixing
+    ``(h_t, xi)``, from which the closure recovers the temperature.
+    A heat-release flame adds its ``Q_dot / |mdot|`` enthalpy rise on top of that mixing, so the
+    edges downstream of it are seeded burnt rather than unburnt.
 
     Parameters
     ----------
@@ -436,8 +445,8 @@ def _flame_divisor_edges(prob):
     """Each heat-release flame paired with the edge whose mass flow scales its enthalpy rise.
 
     The flame kernel raises its outflow total enthalpy by ``Q_dot / |mdot|`` taken on its first
-    port (the outflow edge), and the seed estimates the same rise on the same edge, so this is
-    the one flow whose seed error carries straight into the seeded temperature.
+    port, the outflow edge, and the seed estimates the same rise on the same edge.
+    This is therefore the one flow whose seed error carries straight into the seeded temperature.
     """
     rid = np.asarray(prob.node_rid)
     row_ptr = np.asarray(prob.row_ptr)
@@ -506,13 +515,14 @@ class SolveResult:
 def _merit(prob, x2d, eps, kappa, res_scale):
     """Scaled residual 2-norm; +inf if the state is non-physical.
 
-    Pressure must stay positive for every model.  The transported scalar in row 2
-    is the absolute total enthalpy ``h_t``: for a perfect gas ``h_t = cp*Tt > 0``,
-    but with the reacting backend's formation-inclusive datum (D-1) ``h_t`` is
-    legitimately **negative** for fuels with a negative formation enthalpy (e.g.
-    CH4), so the positivity guard applies only to the perfect gas.  Physicality of
-    a reacting state is then enforced by the closure (a failed ``h -> T`` inversion
-    raises and is caught below).
+    Pressure must stay positive for every model.
+    The transported scalar in row 2 is the absolute total enthalpy ``h_t``.
+    For a perfect gas ``h_t = cp*Tt > 0``, whereas with the reacting backend's
+    formation-inclusive datum (D-1) ``h_t`` is legitimately **negative** for fuels with a
+    negative formation enthalpy, such as CH4.
+    The positivity check therefore applies only to the perfect gas, and the closure then
+    enforces the physicality of a reacting state, since a failed ``h -> T`` inversion raises and
+    is caught below.
     """
     if np.any(x2d[1, :] <= 0.0):
         return np.inf, None

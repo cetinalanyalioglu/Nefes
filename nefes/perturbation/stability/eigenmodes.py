@@ -301,9 +301,10 @@ def _band_subcontours(
     the taller tiles :func:`_tile` draws over it.
 
     Returns ``(subcontours, bound, n_probe, geom)``.
-    Those are the list of search ellipses; the region ellipse itself, which the tiles cover and
-    which both the completeness count and the in-region test use, so the two agree by
-    construction; the probe width, possibly defaulted; and the region geometry
+    Those are the list of search ellipses, and the region ellipse itself, which the tiles cover
+    and which both the completeness count and the in-region test use, so the two agree by
+    construction.
+    They are followed by the probe width, possibly defaulted, and the region geometry
     ``(c_re, c_im, rx, ry)`` for adaptive re-tiling.
     """
     f_lo, f_hi = float(freq_band[0]), float(freq_band[1])

@@ -10,6 +10,7 @@
 - [ ] We would prefer numbered, hierarchical sections for ease in referencing
 - [ ] "Solution variables and state recovery", the section describes the thermo derivatives for the case of perfect gas, but we'd like to see here how the equilibrium solver gets into play through derivative (without going into internals of equilibrium solver)
 - [ ] A proper flowchart for mean flow solver
+- [ ] The API reference lists 90 objects, but the docstrings cross-reference 22 further public ones that have no page (`CompiledProblem`, `ParameterInventory`/`ParameterInfo`, `DynamicSource`, `TransferFunction`, `n_tau_flame`, `heat_release_response`, `fit_impulse_response`, `RationalFit`, `Contour`, `CutOnReport`, `CompositeView`, the free `eigenvalue_trajectory` / `nyquist_stability_map` / `nyquist_stability`, `reconstruct_field`, `print_residuals`, `nefes.shell.checks`); each reads as plain code where a link belongs. Add them to `quartodoc.sections` in `docs/_quarto.yml`. Separately, quartodoc's page style gives a class attribute no heading, so no `:attr:` reference can ever link.
 
 ## To verify
 

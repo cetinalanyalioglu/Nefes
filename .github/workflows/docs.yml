@@ -43,8 +43,9 @@ jobs:
         run: python -m ipykernel install --user --name python3
 
       # QUARTO_PYTHON points Quarto's own execution at the same interpreter. The `full`
-      # profile runs the pre-render steps (quartodoc build, build_examples.py) and
-      # writes docs/_site. (Local single-page authoring uses `--profile preview`.)
+      # profile runs the pre-render steps (quartodoc build, resolve_roles.py,
+      # build_examples.py) and writes docs/_site. (Local single-page authoring uses
+      # `--profile preview`.)
       - name: Render the site
         env:
           QUARTO_PYTHON: python

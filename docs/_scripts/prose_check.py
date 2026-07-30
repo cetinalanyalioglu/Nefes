@@ -739,8 +739,14 @@ def _series_items(sentence: str) -> list[str]:
 
 
 def _first_word(text: str) -> str:
+    """The opening word of a sentence, or "" for a hard-wrapped continuation line."""
     m = re.match(r"[\"'“(\[]*([A-Za-z][\w'-]*)", text)
-    return m.group(1).lower() if m else ""
+    if not m:
+        return ""
+    # A fragment that opens in lower case continues the previous line rather than starting a
+    # sentence, so it carries no opening of its own.
+    word = m.group(1)
+    return word.lower() if word[0].isupper() else ""
 
 
 def _figurative_hits(sentence: str) -> list[str]:

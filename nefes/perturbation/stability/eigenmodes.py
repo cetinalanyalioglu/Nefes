@@ -5,26 +5,29 @@ The stability question is the nonlinear eigenproblem
     det A(omega) = 0,   omega = omega_r + i*omega_i in C,
 
 whose roots are the network's free oscillations: ``omega_r/(2*pi)`` is the modal
-frequency (Hz) and ``omega_i`` sets the growth rate.  ``A(omega)`` is the *same*
-assembled operator the forced/scattering driver uses
+frequency (Hz) and ``omega_i`` sets the growth rate.
+``A(omega)`` is the *same* assembled operator the forced and scattering routines use
 (:func:`operator.assemble_acoustic`), searched now for the complex frequencies that
-make it singular rather than solved against a forcing, so the stability analysis
-adds no new operator and no new kernel.  Every ``omega``-dependence (``i*omega*M``,
-the duct phases, and any source/BC transfer function) is already summed into
-``A(omega)``, so an active element (e.g. a flame ``S(omega)``) drops into the
-spectrum with no change here.
+make it singular rather than solved against a forcing.
+The stability analysis therefore adds no new operator and no new kernel.
+Every ``omega``-dependence is already summed into ``A(omega)``, namely ``i*omega*M``,
+the duct phases, and any source or boundary transfer function.
+An active element, such as a flame ``S(omega)``, therefore enters the spectrum with no
+change here.
 
-The driver takes a converged mean state, builds the frozen blocks once, and sweeps
-the operator over a quadrature *contour* in the complex plane (rather than a
-real-frequency line).  The search region is tiled into overlapping sub-contours; on
-each, the argument principle (:func:`contour.winding_count`) first counts how many
+The search takes a converged mean state, builds the frozen blocks once, and sweeps
+the operator over a quadrature *contour* in the complex plane rather than along a
+real-frequency line.
+Its region is tiled into overlapping sub-contours.
+On each, the argument principle (:func:`contour.winding_count`) first counts how many
 eigenvalues are enclosed, and that integer is handed to :func:`contour.beyn` as the
-rank of its moment matrix.  An eigenvalue-free tile is therefore skipped outright
-rather than mined for the quadrature noise that a self-inferred rank would mistake
-for modes.  Each eigenpair is then Newton-polished on ``A(omega) v = 0``
-(:func:`_refine`) and kept only if its residual on the *equilibrated* operator is
-small.  The result is an :class:`EigenmodeResult` exposing modal frequencies, growth
-rates, and mode shapes.
+rank of its moment matrix.
+An eigenvalue-free tile is therefore skipped outright, rather than searched for the
+quadrature noise a self-inferred rank would mistake for modes.
+Each eigenpair is then Newton-polished on ``A(omega) v = 0`` (:func:`_refine`), and kept
+only if its residual on the *equilibrated* operator is small.
+The result is an :class:`EigenmodeResult` exposing modal frequencies, growth rates, and
+mode shapes.
 
 Two scaling facts govern the design.  A network operator mixes rows in incompatible
 units (pressure, velocity, mass flow), so ``cond(A)`` is routinely ``1e12`` or worse
@@ -178,10 +181,11 @@ def build_operator(
     """Assemble the frozen perturbation operator ``A(omega)`` about a mean state.
 
     The returned ``A_of`` is the *same* boundary-stamped operator that :func:`eigenmodes`
-    searches for singularities and :func:`nefes.perturbation.forced_response` solves against a
-    forcing -- so any caller that needs ``A(omega)`` (a stability search, a Nyquist sweep, a
-    continuation/eigenvalue-trajectory tracker) shares one kernel, including the near-stagnant
-    entropy-wave decoupling baked in below.
+    searches for singularities, and that :func:`nefes.perturbation.forced_response` solves
+    against a forcing.
+    Any caller needing ``A(omega)`` therefore shares one kernel, whether a stability search, a
+    Nyquist sweep, or an eigenvalue-trajectory continuation, including the near-stagnant
+    entropy-wave decoupling set out below.
 
     Parameters
     ----------
@@ -296,10 +300,11 @@ def _band_subcontours(
     imaginary half-axis is clamped to keep the duct phases from overflowing, allowing for
     the taller tiles :func:`_tile` draws over it.
 
-    Returns ``(subcontours, bound, n_probe, geom)``: the list of search ellipses, the region
-    ellipse itself (which the tiles cover and which both the completeness count and the
-    in-region test use, so the two agree by construction), the (possibly defaulted) probe
-    width, and the region geometry ``(c_re, c_im, rx, ry)`` for adaptive re-tiling.
+    Returns ``(subcontours, bound, n_probe, geom)``.
+    Those are the list of search ellipses; the region ellipse itself, which the tiles cover and
+    which both the completeness count and the in-region test use, so the two agree by
+    construction; the probe width, possibly defaulted; and the region geometry
+    ``(c_re, c_im, rx, ry)`` for adaptive re-tiling.
     """
     f_lo, f_hi = float(freq_band[0]), float(freq_band[1])
     if not f_hi > f_lo:
@@ -348,14 +353,14 @@ class _Factorizer:
     """Nudge-guarded sparse factorization of ``A(z)``, shared by the Beyn solves and the
     argument-principle count.
 
-    A quadrature node must not coincide with an eigenvalue (where ``A(z)`` is exactly
-    singular); if it does, the node is nudged by a negligible fraction of ``|z|`` -- far
-    below the contour scale, so neither the moment integral nor the winding phase is
-    affected -- and then factorized.
+    A quadrature node must not coincide with an eigenvalue, where ``A(z)`` is exactly singular.
+    Should it do so, the node is moved by a negligible fraction of ``|z|`` and then factorized.
+    That displacement is far below the contour scale, so it affects neither the moment integral
+    nor the winding phase.
 
-    Both the winding count and the moment integral visit the *same* quadrature nodes of a
-    tile, so the factorization of each node is cached and reused across the two passes; the
-    cache is dropped between tiles (:meth:`clear`) and disabled entirely above
+    Both the winding count and the moment integral visit the *same* quadrature nodes of a tile,
+    so the factorization of each node is cached and reused across the two passes.
+    The cache is dropped between tiles (:meth:`clear`), and disabled entirely above
     :data:`_LU_CACHE_MAX_DIM`, where one LU per node would dominate memory.
     """
 
@@ -762,30 +767,33 @@ def eigenmodes(
 
     Notes
     -----
-    Convected scalar waves.  With ``isentropic=False`` (the default) the convected
-    entropy wave ``h`` is carried in ``A(omega)`` like the two acoustic waves, so
-    entropy/convective modes appear in the spectrum -- except on a near-stagnant duct,
-    where its transit time diverges and its phase ``e^{-i*omega*tau_0}`` would overflow at
-    complex ``omega``; there it is decoupled (below ``_ENTROPY_DECOUPLE_MACH``, exact for
-    the acoustic band, see :func:`build_operator`).  ``isentropic=True`` pins ``h = 0`` on
-    every edge, dropping the convected/entropy modes entirely and leaving the acoustic
-    spectrum.  A dense convected spectrum (long ducts, low Mach) is where the contour
-    method struggles and :func:`nyquist.open_loop_response` is the robust tool instead.
+    Convected scalar waves.  With ``isentropic=False``, the default, the convected entropy wave
+    ``h`` is carried in ``A(omega)`` like the two acoustic waves, so convected modes appear in
+    the spectrum.
+    The exception is a near-stagnant duct, where its transit time diverges and its phase
+    ``e^{-i*omega*tau_0}`` would overflow at complex ``omega``.
+    There it is decoupled, below ``_ENTROPY_DECOUPLE_MACH``, which is exact for the acoustic
+    band (see :func:`build_operator`).
+    ``isentropic=True`` pins ``h = 0`` on every edge, dropping the convected modes entirely and
+    leaving the acoustic spectrum.
+    A dense convected spectrum, from long ducts at low Mach number, is where the contour method
+    is least reliable, and :func:`nyquist.open_loop_response` is the robust tool instead.
 
     ``omega``-dependent table/impedance BCs are evaluated at the *complex* contour
     frequency; a tabulated reflection (interpolated on a real grid) is not
     analytically continuable and is unsupported for stability -- use a constant or
     closed-form BC.
 
-    The completeness certificate (``certify``) counts *algebraic* multiplicity, so a
-    genuine repeated root contributes more than one to :attr:`EigenmodeResult.expected`
-    while the de-duplicated mode list holds it once; such (non-generic) exact
-    degeneracies therefore read as uncertified.  The count is likewise withheld (and
-    warned about) when the counting contour does not resolve the determinant phase --
-    a per-step phase jump near ``pi``, whether from a mode grazing the region boundary
-    or, at low mean-flow Mach, a convected/entropy spectrum too dense for the contour,
-    which aliases the winding onto a spurious (often zero) count.  The acoustic modes
-    are then recovered with ``isentropic=True``.
+    The completeness certificate (``certify``) counts *algebraic* multiplicity, so a genuine
+    repeated root contributes more than one to :attr:`EigenmodeResult.expected`, while the
+    de-duplicated mode list holds it once.
+    Such exact degeneracies, which are not generic, therefore read as uncertified.
+    The count is likewise withheld, with a warning, when the counting contour does not resolve
+    the determinant phase, which shows as a per-step phase jump near ``pi``.
+    That happens either from a mode close to the region boundary, or, at low mean-flow Mach
+    number, from a convected spectrum too dense for the contour, which aliases the winding onto a
+    spurious and often zero count.
+    The acoustic modes are then recovered with ``isentropic=True``.
 
     See also
     --------
@@ -1486,13 +1494,14 @@ class EigenmodeResult:
         one shows one trace per root->leaf path, with compact elements marked where the
         field jumps.
 
-        Several quantities can share the figure.  Pass a list of ``variable`` names, or a
-        ``basis`` flavor (which expands to its three components), to overlay variables; pass
-        a list for ``i`` to overlay modes.  Overlaid modes generally have different
-        frequencies, so they animate on a common real-time axis: the **first** listed mode
-        is the reference and completes exactly one cycle per loop, while the others advance
-        at ``f_k / f_ref`` and beat against it (their relative phase drifts -- this is
-        physical, not an artefact).
+        Several quantities can share the figure.
+        Pass a list of ``variable`` names, or a ``basis`` name, which expands to its three
+        components, to overlay variables; pass a list for ``i`` to overlay modes.
+        Overlaid modes generally have different frequencies, so they animate on a common
+        real-time axis.
+        The **first** listed mode is the reference and completes exactly one cycle per loop,
+        while the others advance at ``f_k / f_ref`` and beat against it.
+        Their relative phase therefore drifts, which is physical rather than an artefact.
 
         Parameters
         ----------

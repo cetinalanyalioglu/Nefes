@@ -21,17 +21,18 @@ incoming amplitude; the rest stay prescribed, but to **zero**.  The default
 ``excite=("acoustic",)`` drives only the acoustic waves and pins the incoming
 entropy to zero -- a clean, well-conditioned ``2 x 2`` acoustic response.  Adding
 ``"entropy"`` drives the entropy wave too for the ``3 x 3`` acoustic+entropy
-response.  A reacting network's transported scalars extend the set the *same* way:
-each scalar is a passively-convected mode (it rides the mean speed ``u`` and is its
-own characteristic), seated on its transport row at every inflow exactly like
-entropy, so naming it in ``excite`` (its label from ``prob.scalar_names``) drives
-it and the matrices grow to the full ``n_solve x n_solve`` block.
+response.  A reacting network's transported scalars extend the set the *same* way.
+Each scalar is a passively-convected mode: it rides the mean speed ``u`` and is its own
+characteristic, seated on its transport row at every inflow exactly like entropy.
+Naming it in ``excite``, by its label from ``prob.scalar_names``, therefore drives it, and the
+matrices grow to the full ``n_solve x n_solve`` block.
 
-The ``freeze`` argument keeps chosen terminals at their physical boundary condition
-instead of neutralizing them into measurement ports: a frozen terminal retains its
-closure (an explicit ``PerturbationBC`` or the inherited mean row), folding an
-interior branch terminated by a wall -- a closed stub or side resonator -- into the
-operator, so the measured network reduces to its genuine open ports.
+The ``freeze`` argument keeps chosen terminals at their physical boundary condition, instead of
+neutralizing them into measurement ports.
+A frozen terminal retains its closure, either an explicit ``PerturbationBC`` or the inherited
+mean row, which brings an interior branch terminated by a wall into the operator.
+Such a branch is a closed stub or a side resonator, so the measured network reduces to its
+genuine open ports.
 
 Each individual excitation -- "drive these wave families at this boundary node" --
 is handled by ``excite_perturbation``, exposed standalone so the raw perturbation
@@ -80,11 +81,12 @@ _CHAR_OF_FAMILY = {"acoustic": (0, 1), "entropy": (2,)}
 class TransferMatrixWarning(UserWarning):
     """A fitted transfer/scattering matrix may not be a genuine 2-port descriptor.
 
-    Raised (as a warning, never an exception) by :meth:`PerturbationResponse.transfer_matrix`
-    and :meth:`~PerturbationResponse.scattering_matrix` when the two edges straddle an internal
-    branch point -- so no transfer matrix exists and the returned matrix is only a least-squares
-    best fit -- or when the response is too under-determined to verify either way.  Silence it
-    with :func:`warnings.filterwarnings` once you have understood the diagnostic.
+    Raised as a warning, never as an exception, by :meth:`PerturbationResponse.transfer_matrix`
+    and :meth:`~PerturbationResponse.scattering_matrix`.
+    It is raised when the two edges lie either side of an internal branch point, so that no
+    transfer matrix exists and the returned matrix is only a least-squares best fit.
+    It is raised as well when the response is too under-determined to verify either way.  Silence
+    it with :func:`warnings.filterwarnings` once you have understood the diagnostic.
     """
 
 
@@ -243,11 +245,11 @@ class _Prescription:
 def _seats_entropy(t: Terminal, est: np.ndarray, u_floor: float) -> bool:
     """Whether an incoming entropy wave enters the domain at terminal ``t``.
 
-    Decided by the mean flow direction (not the element type): entropy is incoming
-    wherever the convected wave propagates *into* the domain.  :func:`matrices.partition`
-    settles this from the wave-speed sign, including the genuine inlet/outlet of a
-    reversed-flow boundary and the quiescent fallback (entropy pinned downstream at
-    ``|u| < u_floor``, so a quiescent *tail* seats it).
+    Decided by the mean flow direction rather than by the element type: entropy is incoming
+    wherever the convected wave propagates *into* the domain.
+    :func:`matrices.partition` settles this from the wave-speed sign, covering the genuine inlet
+    and outlet of a reversed-flow boundary, and the quiescent fallback in which entropy is pinned
+    downstream at ``|u| < u_floor``, so a quiescent *tail* seats it.
     """
     u, c = float(est[ES_U, t.edge]), float(est[ES_C, t.edge])
     incoming, _ = mat.partition(u, c, "a" if t.at_tail else "b", u_floor=u_floor)
@@ -271,10 +273,11 @@ def _prescriptions(prob: Any, terms: Sequence[Terminal], est: np.ndarray, u_floo
     terminal left at its (reflecting) inherited mean BC would close a spurious cavity and
     inject resonances.
 
-    Every transported reacting scalar convects with the flow exactly like entropy, so each
-    one is seated alongside it on its own transport row (the j-th scalar on ``s = 1 + j``,
-    characteristic ``3 + j``) at the same genuine-inflow terminals, pinned to zero unless
-    driven -- nothing floats at an inflow boundary.
+    Every transported reacting scalar convects with the flow exactly like entropy, so each one is
+    seated alongside it on its own transport row: the j-th scalar on ``s = 1 + j``, characteristic
+    ``3 + j``.
+    They sit at the same genuine-inflow terminals, pinned to zero unless driven, since nothing is
+    left unconstrained at an inflow boundary.
     """
     pres = [_Prescription(t.node, "acoustic", t.row, t.edge, t.incoming) for t in terms]
     scalar_names = tuple(getattr(prob, "scalar_names", ()) or ())
@@ -291,10 +294,10 @@ def _prescriptions(prob: Any, terms: Sequence[Terminal], est: np.ndarray, u_floo
 class _ExcitationContext:
     """Frozen-mean machinery shared across every single-node excitation.
 
-    The fully-prescribed operator ``A(omega)`` is identical for all excitations
-    (every incoming wave occupies a prescribed row, so the columns differ only in
-    the right-hand side), hence it is factorized **once** per frequency here and
-    only back-substituted per excitation -- force once, extract many.
+    The fully-prescribed operator ``A(omega)`` is identical for all excitations, since every
+    incoming wave occupies a prescribed row and the columns differ only in the right-hand side.
+    It is therefore factorized **once** per frequency here, and only back-substituted per
+    excitation.
     """
 
     freqs: np.ndarray  # excitation frequencies (Hz)
@@ -325,18 +328,19 @@ def _build_excitation_context(
 ) -> _ExcitationContext:
     """Assemble and factorize the prescribed operator over the whole frequency array.
 
-    ``frozen`` (terminal node ids) are **kept at their physical boundary condition**
-    rather than neutralized into measurement ports: each is dropped from the driven /
-    prescribed set and instead keeps its closure -- an explicit ``PerturbationBC`` stamped
-    via :func:`stamps._terminal_closure`, or the inherited linearized mean BC already in
-    ``J_alg`` (a plain ``wall`` -> ``mdot' = 0`` -> ``R = +1``).  This folds an
-    interior branch terminated by a wall (a closed stub / side resonator) into the
+    ``frozen`` names terminal node ids that are **kept at their physical boundary condition**
+    rather than neutralized into measurement ports.
+    Each is dropped from the driven and prescribed set, and instead keeps its closure: either an
+    explicit ``PerturbationBC`` stamped via :func:`stamps._terminal_closure`, or the inherited
+    linearized mean condition already in ``J_alg``, where a plain ``wall`` gives ``mdot' = 0`` and
+    so ``R = +1``.
+    That brings an interior branch terminated by a wall, a closed stub or side resonator, into the
     operator, so the network reduces to its genuine open ports.
 
-    ``isentropic`` (default False) pins the entropy characteristic to zero on every edge
-    (``rho' = p'/c^2``), reducing the operator to the two acoustic waves -- the standard
-    acoustics-only assumption, so a purely acoustic transfer / scattering matrix and a
-    purely acoustic identification see no entropy contamination.
+    ``isentropic``, False by default, pins the entropy characteristic to zero on every edge, as
+    ``rho' = p'/c^2``, reducing the operator to the two acoustic waves.
+    That is the standard acoustics-only assumption, so a purely acoustic transfer or scattering
+    matrix, and a purely acoustic identification, carry no entropy contamination.
     """
     freqs = np.asarray(freqs, dtype=float)
     omegas = 2.0 * np.pi * freqs  # operator assembly works in angular frequency (rad/s)
@@ -1044,11 +1048,12 @@ class PerturbationResponse:
 
         Every driven excitation is a unit incoming wave at one terminal with all others zero, so
         by linearity the perturbation field at ``edge`` is the **exact superposition** of one
-        contribution per source.  This is the physically honest "where does what I see at this
-        edge come from" decomposition: each term is a genuine one-way path gain (a multiport
-        scattering entry generalized to an internal edge), free of the common-driver confounding
-        that makes a least-squares transfer matrix overstate one edge's influence on another (the
-        residual measures *predictability*, this measures *contribution*).
+        contribution per source.
+        Each term is a genuine one-way path gain, a multiport scattering entry generalized to an
+        internal edge.
+        No common driver is shared between terms, which is what makes a least-squares transfer
+        matrix overstate one edge's influence on another: the residual there measures
+        *predictability*, whereas this measures *contribution*.
 
         Parameters
         ----------
@@ -1090,11 +1095,13 @@ class PerturbationResponse:
     def contribution_labels(self, edge: int) -> Tuple[list, list]:
         """Labels for :meth:`contributions` at ``edge``: ``(output_labels, source_labels)``.
 
-        ``output_labels`` are the driven characteristics at ``edge`` (rows, ``f``/``g``/``h``
-        subscripted by the edge **id** -- edge names are not meaningful); ``source_labels`` are the
-        incoming wave each excitation drives, subscripted by its terminal node **id and name**
-        (columns), so a plotted entry reads ``source → output`` (e.g. ``g₇:Outlet1 → f₅``: the
-        incoming wave at terminal Outlet1 contributing to ``f`` at edge 5).
+        ``output_labels`` are the driven characteristics at ``edge``, forming the rows, written
+        ``f``, ``g`` or ``h`` subscripted by the edge **id**, since edge names are not meaningful
+        here.
+        ``source_labels`` are the incoming wave each excitation drives, forming the columns,
+        subscripted by its terminal node **id and name**.
+        A plotted entry therefore reads ``source → output``, so ``g₇:Outlet1 → f₅`` is the incoming
+        wave at terminal Outlet1 contributing to ``f`` at edge 5.
         """
         outputs = [f"{_char_sym(c, self.scalar_names)}_{{{edge}}}" for c in self.cidx]
         sources = [self._wave_at_node(self._source_char(fam, t), t.node) for fam, t in self.forcing_kinds]
@@ -1237,12 +1244,14 @@ class PerturbationResponse:
     ) -> "go.Figure":
         """Plot the source attribution of the wave at ``edge``: one panel per output wave.
 
-        The honest "where does what I see at this edge come from" view.  There is **one panel per
-        driven characteristic** at ``edge`` (``f``/``g``/``h``), and within each panel **one curve
-        per source** (each terminal's incoming wave), magnitude over phase, so the sources can be
-        compared directly against one another for that output wave -- which dominates, where they
-        cross over.  Unlike a transfer matrix this is well defined across branch points: it
-        decomposes a contribution rather than asserting one edge determines another.
+        Where what is seen at this edge comes from.
+        There is **one panel per driven characteristic** at ``edge``, that is per ``f``, ``g`` or
+        ``h``, and within each panel **one curve per source**, one per terminal's incoming wave,
+        magnitude over phase.
+        The sources can therefore be compared directly against one another for that output wave,
+        showing which dominates and where they cross over.
+        Unlike a transfer matrix this is well defined across branch points, since it decomposes a
+        contribution rather than asserting that one edge determines another.
 
         Parameters
         ----------
@@ -1400,11 +1409,11 @@ class PerturbationResponse:
     ) -> List["PathField"]:
         """Acoustic intensity (or energy density) along the developed length, at one frequency.
 
-        The spatial companion of :meth:`field_along_network`: instead of a primitive
-        variable it reconstructs the **Myers acoustic intensity** ``I(x)`` [W/m^2]
-        (downstream positive) -- or the energy density ``e(x)`` [J/m^3] when
-        ``energy_density=True`` -- along every root->leaf path, so one can read where
-        acoustic power flows and where it is produced or absorbed.
+        The spatial companion of :meth:`field_along_network`.
+        In place of a primitive variable it reconstructs the **Myers acoustic intensity** ``I(x)``
+        [W/m^2], positive downstream, along every root-to-leaf path.
+        With ``energy_density=True`` it reconstructs the energy density ``e(x)`` [J/m^3] instead.
+        Either reading shows where acoustic power flows, and where it is produced or absorbed.
 
         Parameters
         ----------

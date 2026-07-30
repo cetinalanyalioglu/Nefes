@@ -1040,7 +1040,7 @@ def equilibrium_sound_speed(coeffs, Tint, Af, nj, ntot, T, p, ng, scr_in):
         piv = kviewi(scr_in, 2 * values, dim)
     else:  # no space supplied; the pivots are read as whole numbers off a real buffer
         blk = kzeros(values, nj[0])
-        # Named, not a temporary: the view below borrows this memory and does not
+        # Named, not a temporary: the view below refers to this memory and does not
         # own it, so letting the buffer go would leave the pivots pointing at freed
         # space -- which segfaults rather than failing a test.
         pivblk = kzeros(dim, 0.0)

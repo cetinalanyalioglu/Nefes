@@ -379,7 +379,7 @@ class EigenmodeSensitivityResult:
     Rows are modes (in the order of the originating :class:`EigenmodeResult`), columns are
     parameters.  Derivatives are reported both per parameter unit and per +1% of the
     parameter's current value; a positive growth-rate entry means increasing the parameter
-    pushes that mode toward instability.
+    moves that mode toward instability.
 
     Attributes
     ----------

@@ -108,7 +108,7 @@ Every Theory/Validation document adheres to:
    and their validity range. Approximations are stated with their error order (e.g. the
    regularization bias is `O(δ²/x²)`), never buried.
 2. **Complete derivations.** No step is asserted that a competent reader could not reconstruct.
-   Where the prototype docs hand-wave, we derive or cite. **We do not inherit claims from the
+   Where the prototype docs leave a step unproved, we derive or cite. **We do not inherit claims from the
    preliminary docs on trust** — each is re-checked against the current code and the literature
    before it is restated (per the repo's own caution).
 3. **Claim → evidence traceability.** Every falsifiable claim carries a `(test: …)` or
@@ -158,8 +158,8 @@ points below are the project-specific conventions that layer on top of the skill
 
 ## 5. Sequencing
 
-1. **Foundation.** `nomenclature.md` (fix the symbol table — `\varrho`, `\overline`, the wave and
-   operator symbols), `references.bib` skeleton, `overview.qmd`. The voice and a worked exemplar are
+1. **Groundwork.** `nomenclature.md` (fix the symbol table — `\varrho`, `\overline`, the wave and
+   operator symbols), `references.bib` outline, `overview.qmd`. The voice and a worked exemplar are
    already set by the `technical-author` skill and `scratch/demo-governing-equations-and-linearization.md`.
 2. **Theory core.** T1–T9 — refreshed and re-verified from `theory.md`; the mature, stable
    physics first.

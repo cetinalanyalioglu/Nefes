@@ -1,6 +1,6 @@
 # Well-posedness of the mean-flow system
 
-The variable choice of [state and recovery](state-and-recovery.qmd#sec-state-variable-set), the fixed equation split of [equation structure](equation-structure.md#sec-eqstruct-fixed-split), the smooth upwinding of [transport](transport.qmd#sec-transport-edge-equation), and the artificial-resistance term of [elements](elements.md#sec-elements-stabilization) are not matters of taste.
+The variable choice of [state and recovery](state-and-recovery.qmd#sec-state-variable-set), the fixed equation split of [equation structure](equation-structure.md#sec-eqstruct-fixed-split), the smooth upwinding of [transport](transport.qmd#sec-transport-edge-equation), and the artificial-resistance term of [elements](elements.md#sec-elements-stabilization) are not arbitrary choices.
 Each repairs a *structural* singularity that breaks a formulation which is physically correct yet numerically hopeless — a set of equations that state the right physics and still cannot be solved from a general starting point.
 This document collects those failure modes, because each is a property of compressible-network equations rather than a tuning problem, and understanding them is what justifies the design decisions taken earlier.
 

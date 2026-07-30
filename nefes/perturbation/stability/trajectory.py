@@ -144,7 +144,7 @@ def _corrector(A_of, w0, v0, *, rtol=_CONVERGE_RTOL, maxit=_CORRECTOR_MAXIT):
 class TrajectoryBranch:
     """One eigenvalue's path through the complex plane as the parameter is swept.
 
-    A branch is born at the seed point and extended one parameter step at a time; it may be
+    A branch starts at the seed point and extended one parameter step at a time; it may be
     retired early if the corrector loses it (e.g. a mode racing out of the trackable region).
     Frequencies are in Hz (``Re(omega)/(2*pi)``) and growth rates in 1/s (``-Im(omega)``),
     matching :class:`nefes.perturbation.EigenmodeResult`.

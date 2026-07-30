@@ -381,7 +381,7 @@ def build_source_stamps_from_est(prob, x_bar, est, u_floor=1e-8):
             # mass row r0: residual ... - mdot_src';  momentum row r0+1: ... - mdot_src' u_inj / a0.
             rows = [r0, r0 + 1]
             factors = [-mdot_src, -mdot_src * u_inj / a0]
-            # conserved-scalar mixing: a fuel pulse mdot_src' drags every advected scalar at the
+            # conserved-scalar mixing: a fuel pulse mdot_src' moves every advected scalar at the
             # outflow toward the injected stream.  The outflow mix is phi_out = (sum w_i phi_i +
             # mdot_src phi_src) / mdot_out, so d(mix)/d(mdot_src) = (phi_src - phi_out)/mdot_out and
             # the transport residual (phi_out - mix) gains  -mdot_src (phi_src - phi_out)/mdot_out.
@@ -775,7 +775,7 @@ def heat_addition_edges(prob, est, rel_tol=1e-3):
     limit.
     The edge's energy row must therefore stay physical under the isentropic reduction (see
     :func:`stamp_isentropic`).
-    Active flames are detected independently through their dynamic source, and this catches the
+    Active flames are detected independently through their dynamic source, and this detects the
     passive ones, whose steady energy jump the entropy pin would otherwise overwrite.
     An equilibrium, reacting, flame conserves the total enthalpy and is not flagged here, since
     its temperature jump rides on the composition scalars, which the reduction already keeps.

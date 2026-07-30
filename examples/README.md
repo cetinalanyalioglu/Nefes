@@ -46,7 +46,7 @@ Each notebook opens with its network topology drawn by the **Nemo** UI, then bui
   **staged** (rich-to-lean around the ring), which drives an emergent **interconnector cross-flow**
   from the hot cans to the cool ones. Reports, as printed tables, the mass-conserving air budget,
   the per-can staging and cross-flow, an axial profile through one can, and the choked-throat
-  pressure lever.
+  pressure control.
 - **`huge_network_stress.ipynb`** — **generates** a 1000+ element network programmatically
   and solves its steady mean flow as a scale stress test, then extracts its end-to-end
   perturbation behaviour.
@@ -54,7 +54,7 @@ Each notebook opens with its network topology drawn by the **Nemo** UI, then bui
   expands at build time into a small graph of atomic elements; the solver, Jacobian and
   perturbation layers never see the composite.
 - **`parameter_studies.ipynb`** — the **named-parameter API**: the addressable inventory
-  (`net.parameters()`), validated `get`/`set`/`update` writes (including a composite knob
+  (`net.parameters()`), validated `get`/`set`/`update` writes (including a composite parameter
   and the constant-area fan-out), the pristine-base `with_params` idiom, and
   `nefes.parameter_study` sweeps (1-D warm-chained operating line and a 2-D
   throat-area x inflow grid with `on_fail="continue"` at the choked corner). `plotly`.
@@ -79,10 +79,10 @@ Each notebook opens with its network topology drawn by the **Nemo** UI, then bui
   zone → **quench-air** mass source → a **lean** burnout zone that re-equilibrates and
   oxidizes leftover CO / H₂. Exercises the **sticky burnt marker** (a reachability label
   transported by a noisy-OR) and a fixed-overall air-split sweep of primary flame temperature
-  and primary NO (the RQL low-NOx lever). `plotly`.
+  and primary NO (the RQL low-NOx control). `plotly`.
 - **`multiple_fuels.ipynb`** — **two very different fuels at different positions**: n-octane
   (`C8H18`) in the primary zone, then hydrogen (`H2`) injected into the hot products as a
-  **reheat** stage. Shows the chemistry plumbing does not depend on the fuel; each injected composition
+  **reheat** stage. Shows the chemistry layer does not depend on the fuel; each injected composition
   is its own transported **mixture fraction**.
 - **`multiple_fuel_manifold.ipynb`** — burns **three different fuels in three parallel
   branches** off a single air supply, then mixes the hot products back into one outlet;
@@ -132,7 +132,7 @@ Each notebook opens with its network topology drawn by the **Nemo** UI, then bui
 - **`eigenvalue_sensitivity.ipynb`** — **what moves each mode**: on the same self-excited
   Rijke tube, `modes.sensitivities()` ranks every setup parameter by how it shifts each
   mode's growth rate (cold-duct length stabilizes the fundamental; flame `n`/`τ`
-  destabilize it; the second mode answers to different knobs). Uses the dedicated
+  destabilize it; the second mode answers to different parameters). Uses the dedicated
   `sens.plot()` bar chart and confirms the top stabilizer with an
   `eigenvalue_trajectory` whose tangent matches the local slope.
 - **`ita_and_cavity_modes.ipynb`** — the same tube, tuned so its spectrum carries **both
@@ -310,11 +310,11 @@ in v1 and raise a clear error.
 Each single-port element (`MassFlowInlet`, `TotalPressureInlet`, `PressureOutlet`,
 `Wall`) carries an **acoustic closure** of the linear fluctuation problem
 (theory.md §12.4): one reflection relation `w_incoming − R(ω)·w_outgoing = b(ω)`
-written on the terminal, every flavor being a choice of `R` (and an excitation
+written on the terminal, every form being a choice of `R` (and an excitation
 forcing `b`).
 
 **In the UI** the surface is deliberately small — each boundary node's *Acoustics*
-group exposes a single **Acoustic boundary** dropdown (`boundaryType`) with three
+group presents a single **Acoustic boundary** dropdown (`boundaryType`) with three
 choices: **Rigid** (a closed wall, `u'=0`), **Open** (an ideal pressure-release open
 end, `p'=0`, `R=−1`), or **Impedance**, which reveals a **specific impedance** as
 `impedanceMagnitude` (|Z|/ρc) and `impedancePhase` (degrees). Selecting one is

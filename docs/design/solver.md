@@ -82,7 +82,7 @@ This injects first-order flow sensitivity without changing the final answer.
 With the friction active the network behaves like a resistive circuit, in which pressure differences push directly on the flows, and the solver locates the flow pattern readily.
 Hydraulic pipe-network solvers meet the same zero-flow singularity, since their loss law is likewise quadratic in the flow.
 The Jacobian of the global gradient algorithm [@todini_pilati_1988] degenerates at rest, and @elhay_simpson_2011 prove it singular whenever the zero-flow pipes form a loop, or a path between fixed-head nodes, introducing the same linear-surrogate cure.
-Of course, upon convergence, the artifical resistance should vanish.
+Upon convergence the artificial resistance must vanish.
 Therefore, it is applied through a sequence of stages, given as:
 
 $$

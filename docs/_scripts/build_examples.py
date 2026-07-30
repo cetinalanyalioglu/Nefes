@@ -109,7 +109,7 @@ def read_nefes_meta(nb_path: Path) -> dict | None:
 
 
 def referenced_data_files(nb: nbformat.NotebookNode, src_dir: Path) -> list[Path]:
-    """Sibling non-notebook files whose basename is mentioned in the notebook source."""
+    """Neighbouring non-notebook files whose basename is mentioned in the notebook source."""
     text = "\n".join(c.source for c in nb.cells)
     out = []
     for sib in src_dir.iterdir():

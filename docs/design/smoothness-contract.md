@@ -34,7 +34,7 @@ The bias is *quadratically* small in the smoothing width relative to the state, 
 The default widths are a smoothing of order $10^{-4}$ of a reference mass flow, and a fixed complementarity smoothing of order $10^{-5}$.
 At those widths the imprint on the solution lies near the $10^{-8}$ relative level, far below any engineering tolerance, and below the Newton convergence tolerance itself.
 One discipline follows for the choking complementarity: its smoothing must stay *small and fixed* rather than being relaxed along the solver's continuation.
-Its bias is a fictitious total-pressure loss that must remain far below the smallest driving pressure difference in the network, and widening it defeats weakly driven cases (see [the solver](solver.md#sec-solver-continuation)).
+Its bias is a fictitious total-pressure loss that must remain far below the smallest driving pressure difference in the network, and widening it prevents a weakly driven case from converging (see [the solver](solver.md#sec-solver-continuation)).
 
 ## The roll-call {#sec-smooth-rollcall}
 

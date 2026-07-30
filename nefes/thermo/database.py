@@ -90,7 +90,7 @@ def _parse_record_2(line):
             count = _f(line[n + 2 : n + 8])
             if count:
                 composition[normalize_element(sym)] = int(count) if float(count).is_integer() else count
-    # Phase flag sits just before the molar-mass field: 0 = gas, non-zero = condensed.
+    # Phase flag lies just before the molar-mass field: 0 = gas, non-zero = condensed.
     try:
         phase = int(line[50:52].strip() or "0")
     except ValueError:

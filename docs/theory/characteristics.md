@@ -66,7 +66,7 @@ $$
 \qquad\text{whenever}\quad p, T > 0,
 $$
 
-so the inverse $\mathbf{L}_e = \mathbf{T}_e^{-1}$, giving $\mathbf{w} = \mathbf{L}_e\,\widehat{\mathbf{x}}_e$, exists at $M = 0$, in reversed flow, and in supersonic flow alike — the change to and from wave amplitudes never breaks down on a physical state.
+so the inverse $\mathbf{L}_e = \mathbf{T}_e^{-1}$, giving $\mathbf{w} = \mathbf{L}_e\,\widehat{\mathbf{x}}_e$, exists at $M = 0$, in reversed flow, and in supersonic flow alike — the change to and from wave amplitudes never fails on a physical state.
 The entropy row of the map, its third, carries the gas's *caloric coupling* through $\Gamma$.
 For a reacting or variable-$\gamma$ edge that row is taken instead from a complex step of the converged closure, so the wave maps stay consistent with the mean-flow Jacobian rather than assuming a perfect gas (see [perturbation network](perturbation-network.md)).
 

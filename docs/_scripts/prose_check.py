@@ -51,7 +51,7 @@ SENTENCE_CEILING = 40
 # Rule 1: a sentence carrying this many clause-joining marks is a candidate chain.
 CHAIN_MARKS = 2
 
-# Rule 5: a series needs this many items, each at least this long, to earn a vertical list.
+# Rule 5: a series needs this many items, each at least this long, to warrant a vertical list.
 SERIES_MIN_ITEMS = 3
 SERIES_MIN_WORDS = 5
 
@@ -289,6 +289,8 @@ FIGURATIVE_EXEMPT = (
     # duct system, and frequency pulling is established thermoacoustic vocabulary.
     r"dead[- ](leg|water|volume|end)",
     r"frequency pull",
+    # A one-parameter family of solutions is standard mathematics, not a kinship metaphor.
+    r"one-parameter family",
     # An edge carries its state vector, and a symbol carries its meaning: the fixed term for both.
     r"\bcarr(y|ies|ied) (the|its|one|a|no|an)\b",
 )
@@ -393,7 +395,7 @@ PASSIVE_EXEMPT = frozenset(
 )
 
 # Rule 3: groups of words that name one concept, with the fixed term first.  Each group has been
-# checked against the identifiers in ``nefes``, because a name already fixed by the code wins.
+# checked against the identifiers in ``nefes``, because a name already fixed by the code takes precedence.
 TERM_GROUPS: tuple[tuple[str, ...], ...] = (
     # The code names the variable set of a frequency-domain matrix ``basis`` (``FreqMatrix.basis``).
     ("basis", "flavor", "flavour"),
@@ -1004,7 +1006,7 @@ def _check_terms(lines: Sequence[Line]) -> list[Finding]:
 
 
 def iter_sources(paths: Iterable[Path]) -> Iterator[Path]:
-    """Walk the given paths and yield every file the checker understands."""
+    """Traverse the given paths and yield every file the checker understands."""
     skip = {".git", "_freeze", "_site", "__pycache__", ".ipynb_checkpoints", ".pytest_cache"}
     for p in paths:
         if p.is_file():

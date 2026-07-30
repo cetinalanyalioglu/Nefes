@@ -262,7 +262,7 @@ def _replace_commands(s, names, render):
 
 
 def _repeat(fn, s):
-    """Apply ``fn`` until it stops changing ``s``, so nested constructs unwind."""
+    """Apply ``fn`` until it stops changing ``s``, so nested constructs are resolved."""
     prev = None
     while prev != s:
         prev = s

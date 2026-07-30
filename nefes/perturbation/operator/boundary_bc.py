@@ -66,7 +66,7 @@ Each numeric carrier (``R``, ``Z``, ``entropy_in``, an ``amplitudes`` value) may
 constant, a frequency table ``(freqs_hz, values)`` interpolated in frequency, or a
 callable ``freq_hz -> complex`` (Python API only; YAML/UI use constants or a table).
 Frequencies here are in **Hz**, matching the public perturbation API.  This object
-lives entirely *above* the @njit line -- it is evaluated on the frozen mean state at
+belongs entirely *above* the @njit line -- it is evaluated on the frozen mean state at
 assembly time, so no complex-step differentiation flows through it.
 """
 

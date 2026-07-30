@@ -1411,7 +1411,7 @@ class Solution:
         """Read the internal state of a solved composite element.
 
         A composite (e.g. an orifice or a tapered nozzle) is added as one element but expands into
-        several sub-elements joined by internal edges that :meth:`table` hides by default.  This
+        several sub-elements joined by internal edges that :meth:`table` omits by default.  This
         returns a :class:`~nefes.elements.composite.CompositeView` over that interior -- its internal
         edges, and, for a contracting composite, its throat.
 

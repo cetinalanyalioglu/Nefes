@@ -88,7 +88,7 @@ class CompiledProblem:
     marker_seed: np.ndarray = None  # float64[E]
     # composite-element expansion map (nefes.elements.composite.CompositeMap), or None when the
     # network carries no composite.  Bridges the user-facing (Case) node/edge ids to the expanded
-    # ids the kernels solve on; lets diagnostics hide or project composite internals.
+    # ids the kernels solve on; lets diagnostics omit or project composite internals.
     composite_map: Optional["CompositeMap"] = None
     # the finalized thermo config (nefes.thermo.ThermoConfig) this problem was compiled with, its
     # streams packed and (for a deferred automatic species set) its species slate resolved.  Read above

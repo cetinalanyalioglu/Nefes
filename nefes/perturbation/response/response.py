@@ -1264,7 +1264,7 @@ class PerturbationResponse:
             default is unit amplitude on every source.
         normalize : {"auto", True, False}, optional
             Scale each panel by its **dominant source's peak magnitude** (a scalar -- never by the
-            anchor's frequency curve, which would blow up at its nulls), so the leading source
+            anchor's frequency curve, which would grow without bound at its nulls), so the leading source
             peaks at ``1`` and the rest read as honest fractions of it.  ``"auto"`` (default)
             normalizes only when ``incoming`` is ``None`` (per-source gains have no absolute scale),
             and shows absolute magnitudes once an ``incoming`` scenario fixes the amplitudes.

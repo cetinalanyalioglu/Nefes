@@ -346,7 +346,7 @@ sol.residual_norm  # final scaled residual 2-norm
 
 sol.field("M")  # one field across all edges  -> ndarray
 sol.edge(1)  # every field on edge 1 -> {mdot, p, h_t, rho, u, T, c, M, p_t, area, W, cp}
-sol.table()  # rows = fields, cols = edges (table(show_internal=False) hides composite internals)
+sol.table()  # rows = fields, cols = edges (table(show_internal=False) omits composite internals)
 sol.print_states()  # human table (HTML in a notebook, text otherwise)
 sol.residuals()  # {equation label: scaled residual};  sol.print_residuals(top=5)
 ```
@@ -540,7 +540,7 @@ Use `multiport_scattering_matrix()` when terminals straddle branches; `transfer_
 **Freezing terminals to fold in closed branches.**
 By default `perturbation_response` neutralizes every 1-port terminal into a measurement port.
 Pass `freeze=[node, ...]` to instead hold the listed terminals at their *declared* boundary condition and include them in the operator.
-An interior branch terminated by a wall, such as a closed tuning stub, a side resonator, or a Helmholtz neck, then drops out of the port list, and the network reduces to its genuine open ports.
+An interior branch terminated by a wall, such as a closed tuning stub, a side resonator, or a Helmholtz neck, is then removed from the port list, and the network reduces to its genuine open ports.
 A frozen terminal keeps whatever closure it carries: a `wall` is rigid (`R=+1`) by default, or the explicit `PerturbationBC` set on it.
 This is how a muffler with tuning stubs reads out as a clean inlet-to-outlet two-port.
 It is also how a *lossy* branch enters: an absorptive or yielding end wall is a wall whose declared reflection is `R<1`, frozen like any other, with no manual reduction of the multiport matrix.

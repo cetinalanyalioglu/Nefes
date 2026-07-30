@@ -35,7 +35,7 @@ FONT_FAMILY = '"IBM Plex Sans", Arial, Helvetica, sans-serif'
 # Figure title: centered, bold, slightly below the Plotly 18 pt default.
 _TITLE_FONT_SIZE = 16
 _TICK_FONT_SIZE = 13
-# Default Plotly standoff is 15 px; pull axis titles closer to tick labels.
+# Default Plotly standoff is 15 px; move axis titles closer to tick labels.
 _AXIS_TITLE_STANDOFF = 6
 # Plotly seats a subplot title straight on the top edge of its panel, leaving only the
 # descender of the text as a gap; lift every annotation that does not place itself.

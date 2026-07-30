@@ -23,7 +23,7 @@ def smooth_abs(x, eps=1e-12):
 
     Analytic everywhere (no branch); ``-> |x|`` as ``eps -> 0``. The root is taken as
     ``(...) ** 0.5`` rather than ``np.sqrt``: numpy's complex ``sqrt`` flushes a very small
-    imaginary part to zero near the positive real axis, which would kill the complex-step
+    imaginary part to zero near the positive real axis, which would destroy the complex-step
     derivative at a step size like ``1e-200``; the power form routes through ``exp/log`` and
     keeps it.
     """

@@ -1,7 +1,7 @@
 """Beyn's contour-integral solver for the nonlinear eigenproblem ``det A(omega) = 0``.
 
 This is the control-integral technique behind the network's linear-stability
-analysis.  It lives **above the @njit line** -- pure NumPy/SciPy linear algebra
+analysis.  It belongs **above the @njit line** -- pure NumPy/SciPy linear algebra
 over the already-assembled complex operator -- and needs nothing from the kernel
 beyond ``A(omega)^{-1}`` applied to a random probe block, which the same sparse
 factorization the forced-response driver uses (``scipy ... splu``) supplies.

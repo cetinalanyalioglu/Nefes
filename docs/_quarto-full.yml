@@ -4,4 +4,6 @@
 project:
   pre-render:
     - quartodoc build --config _quarto.yml
+    # Must follow the quartodoc build: it rewrites the pages that build just wrote.
+    - _scripts/resolve_roles.py
     - _scripts/build_examples.py

@@ -1,0 +1,179 @@
+"""Check the pass that turns the docstrings' cross-reference markers into doc links.
+
+The pass under test is ``docs/_scripts/resolve_roles.py``, a Quarto pre-render step that
+rewrites the generated API pages.  The rules it has to keep are: link only when exactly one
+documented object matches, break a tie by the class the page documents, leave anything else
+as plain code, and change nothing on a second run.
+"""
+
+import importlib.util
+import sys
+from collections import Counter
+from pathlib import Path
+
+import pytest
+
+REPO_ROOT = Path(__file__).resolve().parent.parent
+SCRIPT = REPO_ROOT / "docs" / "_scripts" / "resolve_roles.py"
+
+
+def _load():
+    """Import the script by path, since ``docs/_scripts`` is not an importable package."""
+    spec = importlib.util.spec_from_file_location("resolve_roles", SCRIPT)
+    assert spec is not None and spec.loader is not None
+    module = importlib.util.module_from_spec(spec)
+    #  Registered before execution because the module builds a dataclass, which looks
+    #  itself up in sys.modules while it resolves the annotations.
+    sys.modules[spec.name] = module
+    spec.loader.exec_module(module)
+    return module
+
+
+rr = _load()
+
+
+@pytest.fixture
+def inv():
+    """A stand-in inventory covering the cases the resolver has to separate.
+
+    It holds two classes that share a method name, a class reachable under two names, and a
+    module-level function whose name repeats as a method elsewhere.
+    """
+    inventory = rr.Inventory()
+    pairs = {
+        "nefes.shell.Network": "reference/api/shell.Network.html#nefes.shell.Network",
+        "nefes.shell.network.Network": "reference/api/shell.Network.html#nefes.shell.Network",
+        "nefes.shell.Solution": "reference/api/shell.Solution.html#nefes.shell.Solution",
+        "nefes.shell.network.Solution": "reference/api/shell.Solution.html#nefes.shell.Solution",
+        "nefes.shell.Network.solve": "reference/api/shell.Network.html#nefes.shell.Network.solve",
+        "nefes.shell.network.Network.to_yaml": "reference/api/shell.Network.html#nefes.shell.Network.to_yaml",
+        "nefes.shell.network.Solution.to_yaml": "reference/api/shell.Solution.html#nefes.shell.Solution.to_yaml",
+        "nefes.shell.network.Network.trajectory": "reference/api/shell.Network.html#nefes.shell.Network.trajectory",
+        "nefes.elements.catalog.duct": "reference/api/elements.catalog.duct.html#nefes.elements.catalog.duct",
+    }
+    inventory.uri_of.update(pairs)
+    inventory.classes.update(
+        {
+            "nefes.shell.Network",
+            "nefes.shell.network.Network",
+            "nefes.shell.Solution",
+            "nefes.shell.network.Solution",
+        }
+    )
+    return inventory
+
+
+def test_exact_name_resolves(inv) -> None:
+    assert rr.resolve("func", "nefes.elements.catalog.duct", "", inv).endswith("#nefes.elements.catalog.duct")
+
+
+def test_bare_name_resolves_by_its_ending(inv) -> None:
+    """A docstring writing the bare ``solve`` finds the one documented object called that."""
+    assert rr.resolve("meth", "solve", "", inv).endswith("#nefes.shell.Network.solve")
+
+
+def test_names_sharing_one_page_are_not_a_tie(inv) -> None:
+    """Two names for the same object are one match, because they share a page."""
+    assert rr.resolve("class", "Solution", "", inv).endswith("#nefes.shell.Solution")
+
+
+def test_tie_is_broken_by_the_documented_class(inv) -> None:
+    """``to_yaml`` belongs to whichever class the page in hand documents."""
+    assert rr.resolve("meth", "to_yaml", "Network", inv).endswith("#nefes.shell.Network.to_yaml")
+    assert rr.resolve("meth", "to_yaml", "Solution", inv).endswith("#nefes.shell.Solution.to_yaml")
+
+
+def test_unbroken_tie_gives_no_link(inv) -> None:
+    """With no owning class to choose by, an ambiguous target stays plain."""
+    assert rr.resolve("meth", "to_yaml", "", inv) == ""
+    assert rr.resolve("meth", "to_yaml", "ForcedResponse", inv) == ""
+
+
+def test_final_component_resolves_a_shorter_public_path(inv) -> None:
+    """``nefes.Solution`` is the public spelling of ``nefes.shell.Solution``."""
+    assert rr.resolve("class", "nefes.Solution", "", inv).endswith("#nefes.shell.Solution")
+
+
+def test_module_level_name_never_links_to_a_method(inv) -> None:
+    """The free ``trajectory`` and ``Network.trajectory`` are different objects."""
+    assert rr.resolve("func", "nefes.perturbation.trajectory", "", inv) == ""
+
+
+def test_module_target_is_never_matched_on_its_final_part(inv) -> None:
+    assert rr.resolve("mod", "nefes.shell.network", "", inv) == ""
+
+
+def test_undocumented_target_gives_no_link(inv) -> None:
+    assert rr.resolve("func", "_gamma_minus_one", "", inv) == ""
+    assert rr.resolve("attr", "ports", "", inv) == ""
+
+
+def test_page_class_reads_the_documented_object(inv) -> None:
+    assert rr.page_class("shell.Network") == "Network"
+    assert rr.page_class("perturbation.EigenmodeResult") == "EigenmodeResult"
+    assert rr.page_class("elements.catalog.duct") == ""
+
+
+def test_marker_becomes_a_link_and_a_bare_code_span(inv) -> None:
+    text = "Call :meth:`solve` and then :func:`_private`.\n"
+    out = rr.rewrite_text(text, "shell.Network", inv)
+    assert out == "Call [`solve`](#nefes.shell.Network.solve) and then `_private`.\n"
+
+
+def test_same_page_target_links_by_heading_only(inv) -> None:
+    """A link within one page carries no file name, so it jumps instead of reloading."""
+    out = rr.rewrite_text("See :meth:`solve`.", "shell.Network", inv)
+    assert "(#nefes.shell.Network.solve)" in out
+
+
+def test_other_page_target_links_by_file_name(inv) -> None:
+    out = rr.rewrite_text("Returns a :class:`Solution`.", "shell.Network", inv)
+    assert out == "Returns a [`Solution`](shell.Solution.html#nefes.shell.Solution)."
+
+
+def test_tilde_shows_only_the_final_component(inv) -> None:
+    out = rr.rewrite_text("See :class:`~nefes.shell.Solution`.", "shell.Network", inv)
+    assert out == "See [`Solution`](shell.Solution.html#nefes.shell.Solution)."
+
+
+def test_marker_in_a_table_cell_is_rewritten(inv) -> None:
+    out = rr.rewrite_text("| solve | Runs :meth:`solve`. |\n", "shell.Network", inv)
+    assert out == "| solve | Runs [`solve`](#nefes.shell.Network.solve). |\n"
+
+
+def test_fenced_code_is_left_alone(inv) -> None:
+    text = "Prose :meth:`solve`.\n\n```python\n#  :meth:`solve`\n```\n\nMore :meth:`solve`.\n"
+    out = rr.rewrite_text(text, "shell.Network", inv)
+    assert out.count("[`solve`]") == 2
+    assert "#  :meth:`solve`" in out
+
+
+def test_second_run_changes_nothing(inv) -> None:
+    """The output holds no markers, so the pass is safe to run over its own result."""
+    text = "Call :meth:`solve`, see :class:`Solution`, and :func:`nothing_here`.\n"
+    once = rr.rewrite_text(text, "shell.Network", inv)
+    assert rr.rewrite_text(once, "shell.Network", inv) == once
+
+
+def test_tally_counts_what_was_linked_and_what_was_not(inv) -> None:
+    tally: Counter = Counter()
+    rr.rewrite_text("Call :meth:`solve` then :func:`missing`.", "shell.Network", inv, tally)
+    assert tally["linked"] == 1
+    assert tally["plain"] == 1
+    assert tally["unresolved:missing"] == 1
+
+
+def test_missing_inventory_reads_as_empty(tmp_path: Path) -> None:
+    """Before the first API build there is no inventory, and the pass must still run."""
+    empty = rr.load_inventory(tmp_path / "absent.json")
+    assert empty.uri_of == {}
+    assert rr.rewrite_text("See :meth:`solve`.", "shell.Network", empty) == "See `solve`."
+
+
+def test_generated_pages_carry_no_markers_left() -> None:
+    """Whatever is on disk under reference/api has already been through the pass."""
+    pages = sorted((REPO_ROOT / "docs" / "reference" / "api").glob("*.qmd"))
+    if not pages:
+        pytest.skip("the API pages are generated at doc build time and are not checked in")
+    offenders = [p.name for p in pages if rr.ROLE_PATTERN.search(p.read_text(encoding="utf-8"))]
+    assert offenders == []

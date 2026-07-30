@@ -4,7 +4,9 @@
 # without moving or rewriting anything. Two surfaces are generated at build time under
 # the `full` profile (default for `quarto render`):
 #
-#   * reference/api/  — API pages built from docstrings by quartodoc (pre-render).
+#   * reference/api/  — API pages built from docstrings by quartodoc (pre-render), then
+#                       passed through _scripts/resolve_roles.py, which turns the
+#                       docstrings' :func:/:meth:/:class: cross-references into links.
 #   * examples/       — the notebook gallery built by _scripts/build_examples.py (pre-render).
 #
 # Authoring a single page (live reload, no API/gallery rebuild):
@@ -70,6 +72,8 @@ website:
         text: Home
       - href: best-practices.md
         text: Best practices
+      - href: nomenclature.md
+        text: Nomenclature
       - href: conventions.md
         text: Conventions
       - section: "Theory"
@@ -120,8 +124,6 @@ website:
       - section: "Examples"
         contents:
           - examples/index.qmd
-      - href: nomenclature.md
-        text: Nomenclature
 
 quartodoc:
   package: nefes

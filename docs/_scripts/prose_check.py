@@ -19,6 +19,21 @@ is column-wrapped, the wrapped lines are rejoined before any sentence is measure
 Main entry points: :func:`check_paths` returns the findings for a set of files, and :func:`main`
 renders them for the terminal.
 
+A *violation* is mechanical and must be zero; a *candidate* is a line for a human to judge.  The
+corpus currently reports zero violations and a standing set of candidates, every one of which has
+been reviewed and cleared for the reason below.  Re-review a candidate only if the text around it
+changes.
+
+- Rule 1 candidates are sentences under the 40-word ceiling that carry two clause-joining marks.
+  Rule 6 permits a colon or a semicolon joining two clauses of a single claim, so a mark count
+  alone does not make a chain.
+- Rule 2 candidates are literal or established usage: total pressure genuinely is lost, a branch
+  in the code genuinely is concealed, a notebook cell genuinely is not displayed, and ``spine``
+  and ``flavor`` survive where they name ``build_spine`` and ``test_flavor_round_trip``.
+- Rule 4 candidates are the impersonal voice of a derivation, a prescriptive instruction whose
+  actor is the reader, or a statement whose actor is the document.  Rule 4 exempts all three.
+- Rule 5 candidates are bare series of nouns and document roadmaps, which rule 5 keeps in prose.
+
 Examples
 --------
 Check the theory documents and print one line per finding::

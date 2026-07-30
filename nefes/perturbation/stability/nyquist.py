@@ -401,8 +401,8 @@ class NyquistResponse:
         ratio is small.
         A realistic flame, with its FTF gain roll-off, together with a damped network, reaches
         ``|L| -> 0``, so the locus closes and the count converges.
-        An idealized lossless duct with a constant-gain delay does not, since it carries
-        infinitely many unstable modes, and the count is then only the tally up to ``f_max``.
+        Not so an idealized lossless duct with a constant-gain delay, which carries infinitely
+        many unstable modes, and whose count is then only the tally up to ``f_max``.
         """
         return bool(abs(self.D[-1] - 1.0) < 0.2)
 
@@ -530,7 +530,7 @@ class NyquistResponse:
         closest to the critical point.
         A mode at onset, with growth tending to zero, sits on the real axis and pins ``|D| -> 0``
         here, so its onset frequency is read off directly.
-        A *strongly* unstable or strongly damped mode lies well off the real axis and need not
+        Lying well off the real axis, a *strongly* unstable or strongly damped mode need not
         produce a ``|D|`` dip, so in general these are not the unstable-mode frequencies; use
         :meth:`mode_estimates` or :func:`eigenmodes` for the off-axis mode locations.
         The encirclement :attr:`n_unstable` is the robust quantity.
@@ -857,10 +857,11 @@ class NyquistStabilityMap:
     """Nyquist stability verdict of a network over a one-parameter sweep.
 
     The robust real-frequency counterpart of :class:`nefes.perturbation.TrajectoryResult`.
-    Rather than tracking eigenvalue *positions*, which needs an analytic flame model and an
-    off-axis-stable operator, it records three quantities at each parameter value: the **integer
-    unstable-mode count**, that is the encirclement number; the **stability margin** ``min|D|``;
-    and the **onset frequencies** where the locus passes closest to the critical point.
+    Tracking eigenvalue *positions* needs an analytic flame model and an off-axis-stable
+    operator.
+    This instead records three quantities at each parameter value: the **integer unstable-mode
+    count**, that is the encirclement number; the **stability margin** ``min|D|``; and the
+    **onset frequencies** where the locus passes closest to the critical point.
     A step in the count locates a stability boundary, the margin falling to zero pins where a mode
     crosses it, and the crossing pins at what frequency.
     It works in the entropy, composition and tabulated-FTF regime, where the eigenvalue trajectory
@@ -964,9 +965,10 @@ class NyquistStabilityMap:
 
         Three stacked panels share the parameter axis.
         The first is the integer unstable-mode count, drawn as a step plot in which each step is a
-        stability boundary; the second the margin ``min|D|``, whose dips mark those boundaries;
-        the third the near-critical crossing frequencies, that is the onset frequencies where a
-        mode reaches the real axis.
+        stability boundary.
+        The second is the margin ``min|D|``, whose dips mark those boundaries, and the third the
+        near-critical crossing frequencies, that is the onset frequencies where a mode reaches the
+        real axis.
 
         Returns
         -------

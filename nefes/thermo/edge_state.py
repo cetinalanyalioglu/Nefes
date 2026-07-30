@@ -23,12 +23,13 @@ Two per-edge models share one species_set + stream set:
   phases at unit activity.
 
 The kinetic-energy coupling is exact: the closures recover the static state at
-``h = h_t - u^2/2``.  Because static ``p`` is the band-1 unknown, ``G(h) = h_t -
-1/2 (mdot / (rho(h) A))^2 - h`` is strictly monotone in ``h``, so the ``ke``
-wrappers (:func:`eq_kernel_state_ke_warm` and friends) take a safeguarded
-bracketed root of ``G`` on the real part and splice the imaginary part by the
-implicit-function theorem -- the same shape as the perfect-gas density root, no
-caps or floors.
+``h = h_t - u^2/2``.
+Because static ``p`` is the band-1 unknown, ``G(h) = h_t - 1/2 (mdot / (rho(h) A))^2 - h``
+is strictly monotone in ``h``.
+The ``ke`` wrappers, :func:`eq_kernel_state_ke_warm` and its companions, therefore take a
+safeguarded bracketed root of ``G`` on the real part, and splice the imaginary part by the
+implicit-function theorem.
+That is the same shape as the perfect-gas density root, with no caps or floors.
 
 ``tf`` layout (all float64, ``mol`` units throughout)::
 
@@ -254,13 +255,15 @@ def eq_kernel_state_from_Z(tf, ti, Z_el, h, p, st):
 def eq_kernel_state_from_Z_warm(tf, ti, Z_el, h, p, cache, st):
     """HP-equilibrium state ``(T, rho, c_eq, W)``, warm-started from ``cache``.
 
-    Identical to :func:`eq_kernel_state_from_Z`, but the element-potential Newton seeds
-    from the per-edge ``cache`` -- whose first ``Np + 1`` slots hold the last converged
-    moles (``cache[:Np]``) and temperature (``cache[Np]``) -- and writes the new converged
-    pair back, so a nearby re-solve (the next Newton iterate, or a complex-step Jacobian
-    column whose real part is unchanged) converges in a couple of steps.  **Both** the
-    composition and the temperature must be warm-started together; seeding the composition
-    at a stale ``T_init`` leaves the first step badly inconsistent.  ``cache`` is purely a
+    Identical to :func:`eq_kernel_state_from_Z`, except that the element-potential Newton seeds
+    from the per-edge ``cache``, and writes the new converged pair back.
+    That cache's first ``Np + 1`` slots hold the last converged moles (``cache[:Np]``) and
+    temperature (``cache[Np]``), so a nearby re-solve converges in a couple of steps, whether
+    it is the next Newton iterate or a complex-step Jacobian column whose real part is
+    unchanged.
+    **Both** the composition and the temperature must be warm-started together, since seeding
+    the composition at a stale ``T_init`` leaves the first step badly inconsistent.  ``cache``
+    is purely a
     *speed* hint: the HP equilibrium is unique, so the converged state is independent of it.
     An empty / mis-sized ``cache`` (e.g. a perfect-gas placeholder) disables the warm start
     and falls back to the uniform composition guess at ``T_init``.
@@ -424,11 +427,13 @@ def eq_marker_state(tf, ti, xi, marker, h, p, st):
 def eq_marker_state_warm(tf, ti, xi, marker, h, p, cache, st):
     """Warm-started :func:`eq_marker_state`: the equilibrium leg seeds from ``cache``.
 
-    Identical to :func:`eq_marker_state`, but the (dominant-cost) burnt equilibrium solve is
-    warm-started from the per-edge ``cache`` (moles + temperature).  The frozen leg needs no
-    cache.  The equilibrium kernel runs on **every** marker-gated edge regardless of ``marker``
-    (its blend weight may be ~0), so the cache stays populated and the burnt product moles are
-    available for post-processing on any reacting edge.
+    Identical to :func:`eq_marker_state`, except that the burnt equilibrium solve, which
+    dominates the cost, is warm-started from the per-edge ``cache`` of moles and temperature.
+    No cache is needed for the frozen leg.
+    The equilibrium kernel runs on **every** marker-gated edge whatever ``marker`` holds, since
+    its blend weight may be near zero.
+    Its cache therefore stays populated, and the burnt product moles are available for
+    post-processing on any reacting edge.
     """
     leg = _blend_slot(cache, h)
     eq_frozen_state(tf, ti, xi, h, p, leg)
@@ -525,23 +530,27 @@ def _ke_root_real(frozen, tf, ti, xi_r, mdot_r, p_r, ht_r, area_r, cache):
 
         F(rho) = rho - rho_eq(h_t - k/rho^2, p),
 
-    where ``rho_eq(h, p)`` is the closure density at static enthalpy ``h``.  ``F`` is strictly
-    increasing (a denser state is colder, so the closure predicts a still-denser state, but more
-    slowly than ``rho`` itself grows) with ``F -> +inf`` as ``rho -> inf`` and ``F < 0`` at the
-    zero-velocity density, so the subsonic root **always exists and always brackets** -- the
-    recovery cannot fail on a bad iterate (an over-flux iterate simply yields a dense, formally
-    supersonic state that the choking complementarity resolves elsewhere).  The returned static
-    enthalpy leaves the downstream state recovery and complex-step attachment unchanged.  All
-    inputs are real parts.
+    where ``rho_eq(h, p)`` is the closure density at static enthalpy ``h``.
+    ``F`` is strictly increasing, since a denser state is colder, so the closure predicts a
+    still-denser state, but more slowly than ``rho`` itself grows.
+    With ``F -> +inf`` as ``rho -> inf``, and ``F < 0`` at the zero-velocity density, the
+    subsonic root **always exists and always brackets**.
+    The recovery therefore cannot fail on a bad iterate: an over-flux iterate simply yields a
+    dense, formally supersonic state that the choking complementarity resolves elsewhere.
+    The returned static enthalpy leaves the downstream state recovery and complex-step
+    attachment unchanged.  All inputs are real parts.
 
     Each inner evaluation of ``F`` is a full closure solve, so the bracket is where the cost
-    is.  When ``cache`` carries this leg's converged density from a previous solve, the bracket
-    is opened around it instead of at the quiescent density: a nearby re-solve (the next Newton
-    iterate, or a complex-step Jacobian column whose real part is unchanged) then straddles the
-    root on the first offset and converges immediately.  A seed too far off to straddle within
-    :data:`KE_WARM_TRIES` falls through to the quiescent bracket.  Like the composition warm
-    start this is purely a *speed* hint -- the root is unique and the bracket is safeguarded
-    either way, so the converged density does not depend on it.
+    lies.
+    When ``cache`` carries this leg's converged density from a previous solve, the bracket is
+    opened around it instead of at the quiescent density.
+    A nearby re-solve, whether the next Newton iterate or a complex-step Jacobian column whose
+    real part is unchanged, then encloses the root on the first offset and converges
+    immediately.
+    A seed too far off to enclose it within :data:`KE_WARM_TRIES` falls through to the quiescent
+    bracket.
+    Like the composition warm start this is purely a *speed* hint: the root is unique and the
+    bracket is safeguarded either way, so the converged density does not depend on it.
     """
     flux = mdot_r / area_r
     k = 0.5 * flux * flux  # kinetic energy = k / rho^2
@@ -611,11 +620,12 @@ def _ke_root_real(frozen, tf, ti, xi_r, mdot_r, p_r, ht_r, area_r, cache):
 def _ke_state_complex(frozen, tf, ti, xi, mdot, p, ht, area, cache, h_s, st):
     """Static state at ``h_s`` carrying the root's imaginary response to every seed.
 
-    The kinetic-energy root ``G(h) = h_t - 1/2 (mdot/(rho(h) A))^2 - h`` is solved on the
-    real parts alone, so the converged ``h_s`` arrives with no imaginary part.  This
-    recovers it by the implicit function theorem: ``dG/dh`` comes from a complex step on
-    the static enthalpy, the seed contribution ``Im(G)`` from evaluating ``G`` at the fixed
-    real root with the inputs' own seeds in place, and ``Im(h_s) = -Im(G) / (dG/dh)``.
+    The kinetic-energy root ``G(h) = h_t - 1/2 (mdot/(rho(h) A))^2 - h`` is solved on the real
+    parts alone, so the converged ``h_s`` arrives with no imaginary part.
+    This recovers it by the implicit function theorem.
+    ``dG/dh`` comes from a complex step on the static enthalpy, the seed contribution ``Im(G)``
+    from evaluating ``G`` at the fixed real root with the inputs' own seeds in place, and
+    ``Im(h_s) = -Im(G) / (dG/dh)``.
     The state is then recovered once more at the completed complex ``h_s``.
 
     Every backend calls this, so the mathematics of the splice exists once however the

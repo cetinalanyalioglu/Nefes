@@ -1,12 +1,13 @@
 """Dynamic source response ``S(omega)``: frequency response of a source term.
 
-A mass source (a fuel/air injector) or a heat source carries a **dynamic** part: a
-fluctuating injection / heat release whose amplitude responds to the unsteady flow
-(perturbations) elsewhere in the network.  The classic example is a velocity-driven
-flame transfer function (FTF): the heat release fluctuates with the acoustic velocity
-``u'`` an edge upstream of the flame, with a gain and a time lag. This feedback is
-what makes the perturbation operator non-self-adjoint and drives thermoacoustic
-instability.
+A mass source, such as a fuel or air injector, and a heat source both carry a **dynamic**
+part: a fluctuating injection or heat release whose amplitude responds to the unsteady
+flow elsewhere in the network.
+The classic example is a velocity-driven flame transfer function (FTF), in which the heat
+release fluctuates with the acoustic velocity ``u'`` an edge upstream of the flame,
+through a gain and a time lag.
+Such feedback is what makes the perturbation operator non-self-adjoint, and what drives
+thermoacoustic instability.
 
 The general response is a **superposition of transfer functions**, each on its own
 reference edge and quantity::
@@ -31,11 +32,13 @@ Every transfer function is a function of **frequency in Hz** (project convention
 graphs and user input use frequency, not angular frequency).  The perturbation
 assembler evaluates ``F(omega / 2 pi)``.  For a stability analysis the frequency is
 **complex**, so a transfer function must be analytically continuable
-(:attr:`TransferFunction.analytic`); the closed-form models are, a table interpolated
-on a real grid is not.  Use the table for the forced response, and for stability work
-convert it: :func:`fit_impulse_response` (the recommended route -- a response that dies
-out in finite time continues off the real axis with no poles at all) or, for a response
-with a genuine resonance, :func:`~nefes.perturbation.continuation.rational_fit`.
+(:attr:`TransferFunction.analytic`).
+The closed-form models are analytic, whereas a table interpolated on a real grid is not.
+Use the table for the forced response, and convert it for stability work.
+:func:`fit_impulse_response` is the recommended route, since a response that decays to
+zero in finite time continues off the real axis with no poles at all.
+For a response with a genuine resonance, use
+:func:`~nefes.perturbation.continuation.rational_fit` instead.
 """
 
 from __future__ import annotations
@@ -164,12 +167,12 @@ class NTau(AttributeParams, TransferFunction):
 class NTauLowpass(AttributeParams, TransferFunction):
     """The ``n-tau`` flame with a first-order gain roll-off ``F(f) = n e^{-i 2 pi f tau} / (1 + i f / f_c)``.
 
-    The bare :class:`NTau` model has a frequency-independent gain ``n``, which lets a
-    lossless duct destabilize an unbounded comb of high-frequency modes -- unphysical.
-    A real flame is a **low-pass** responder: its gain rolls off above a cutoff ``f_c``
-    (the flame cannot follow forcing faster than its own response time), bounding the
-    instability to a finite band.  This is the canonical model for a converged
-    (Nyquist) stability count.
+    The bare :class:`NTau` model has a frequency-independent gain ``n``, which lets a lossless
+    duct destabilize an unbounded set of high-frequency modes, and that is unphysical.
+    A real flame is **low-pass**: its gain rolls off above a cutoff ``f_c``, since the flame
+    cannot follow forcing faster than its own response time.
+    Bounding the instability to a finite band is what makes this the canonical model for a
+    converged Nyquist stability count.
 
     Entire in the unstable (lower-half ``omega``) plane -- the low-pass pole sits at
     ``f = i f_c`` (the *stable* upper half), so it is analytically continuable for the
@@ -219,11 +222,12 @@ class NTauLowpass2(AttributeParams, TransferFunction):
     swings through a further half turn.  Measured V-shaped and swirl-stabilized flames
     show exactly that shape, which the first-order form cannot reproduce.
 
-    Entire in the unstable (lower-half ``omega``) plane -- both poles sit at
+    Entire in the unstable plane, the lower half in ``omega``, since both poles sit at
     ``f = f_c (i zeta +- sqrt(1 - zeta^2))``, in the *upper* half plane for every
-    ``zeta > 0``, so the model is analytically continuable for the eigenproblem as long as
-    the search region does not reach up to the nearer of them (for ``zeta < 1`` both sit at
-    growth ``-2 pi zeta f_c``).
+    ``zeta > 0``.
+    The model is therefore analytically continuable for the eigenproblem, provided the search
+    region does not reach the nearer of them; for ``zeta < 1`` both sit at growth
+    ``-2 pi zeta f_c``.
 
     Parameters
     ----------
@@ -280,14 +284,16 @@ class FiniteImpulseResponse(AttributeParams, TransferFunction):
     """A flame response given by its impulse response ``h`` sampled every ``dt`` seconds.
 
     ``F(f) = sum_j h_j e^{-i 2 pi f j dt}``, the frequency response of the discrete impulse
-    response ``h_0, h_1, ...``.  This is the form a flame response takes when it is
-    identified from a broadband simulation or experiment: the coefficients ``h_j`` are the
-    heat-release response to a unit velocity impulse ``j dt`` seconds earlier, and their
-    sum is the zero-frequency gain ``F(0)``.
+    response ``h_0, h_1, ...``.
+    This is the form a flame response takes when it is identified from a broadband simulation
+    or experiment.
+    The coefficients ``h_j`` are the heat-release response to a unit velocity impulse ``j dt``
+    seconds earlier, and their sum is the zero-frequency gain ``F(0)``.
 
-    A finite sum of exponentials is *entire* -- it has no poles anywhere -- so unlike a
-    rational fit of the same data it continues into the whole complex-frequency plane and
-    is safe to hand to the stability eigenproblem at any growth rate.
+    A finite sum of exponentials is *entire*, having no poles anywhere.
+    Unlike a rational fit of the same data it therefore continues into the whole
+    complex-frequency plane, and is safe to hand to the stability eigenproblem at any growth
+    rate.
 
     Parameters
     ----------
@@ -839,13 +845,13 @@ class DynamicSource:
 
         q'(omega) = q_mean * sum_k  term_k.gain * F_k(omega) * (phi'_k / phi_bar_k)
 
-    For ``target="Qdot"`` (a flame) ``q'`` is the unsteady heat release [W], stamped
-    onto the downstream edge's total-enthalpy (energy) row as ``q'/mdot``.  For
-    ``target="mdot"`` (a mass source) ``q'`` is the unsteady injected mass-flow [kg/s],
-    stamped onto the source element's mass row and, in proportion to the injection
-    velocity ``u_inj``, its momentum row (as ``q' u_inj / A``).  ``u_inj`` is zero by
-    default, so a quiescent injector perturbs mass only -- the momentum stamp appears
-    only for an injector given a non-zero velocity.
+    For ``target="Qdot"``, a flame, ``q'`` is the unsteady heat release [W], stamped onto the
+    downstream edge's total-enthalpy row as ``q'/mdot``.
+    For ``target="mdot"``, a mass source, ``q'`` is the unsteady injected mass flow [kg/s],
+    stamped onto the source element's mass row, and, in proportion to the injection velocity
+    ``u_inj``, onto its momentum row as ``q' u_inj / A``.
+    ``u_inj`` is zero by default, so a quiescent injector perturbs mass only, and the momentum
+    stamp appears only for an injector given a non-zero velocity.
 
     Parameters
     ----------

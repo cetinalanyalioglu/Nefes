@@ -89,8 +89,10 @@ EPS_FB = 1e-5
 KAPPA_STAGES = ((0.0, 3e-2), (0.0, 3e-3), (0.0, 1e-4), (0.0, 1e-6), (0.0, 1e-8))
 
 # Tried only after a solve has already failed on the default.  It opens the artificial resistance an
-# order of magnitude wider than the default's widest rung and closes it in smaller steps.
-LONG_KAPPA_STAGES = (1.0, 0.3, 0.1, 0.03, 0.01, 0.003, 0.0)
+# order of magnitude wider than the default's widest rung and closes it in smaller steps.  Its last
+# two rungs sharpen the width the way the default's do, so a state reached by a recovery carries no
+# more of the width than one reached directly.
+LONG_KAPPA_STAGES = (1.0, 0.3, 0.1, 0.03, 0.01, 0.003, 0.0, (0.0, 1e-6), (0.0, 1e-8))
 
 # Fraction of the flow scale a seeded edge carries.  Small enough that the iteration does not start
 # far past what the network can pass, large enough that the first step sees a flow derivative rather
@@ -757,7 +759,9 @@ def solve(
         after an earlier one converged is skipped, so the state and the width of the finest rung
         that did converge are the ones returned.
     kappa_scale : {"dp", "absolute"}, optional
-        How the schedule's artificial-friction coefficient is sized.  ``"dp"`` (default)
+        How the artificial-friction coefficient of a rung that carries one is sized.  The default
+        schedule carries none, so this reaches only a schedule the caller supplies and the longer
+        one a failed solve is retried with.  ``"dp"`` (default)
         multiplies each ``kappa`` by the friction resistance ``min(domain_max_dp(prob) /
         mdot_ref, 1)``, so the injected artificial pressure drop at the reference flow is
         capped at a fraction (``kappa``) of the real driving drop.  The cap means the

@@ -81,9 +81,11 @@ def test_dp_scaling_is_noop_for_healthy_dp():
     prob = _duct(1.20e5, 1.01325e5, mdot_ref=10.0)
     assert _r_art(prob, "dp") == 1.0
 
-    # and the solve path is byte-for-byte the absolute one (same iterations + state).
-    r_dp = solve(prob, kappa_scale="dp")
-    r_abs = solve(prob, kappa_scale="absolute")
+    # and the solve path is byte-for-byte the absolute one (same iterations + state).  The schedule
+    # is given explicitly: the default carries no artificial resistance, so it would make the two
+    # modes identical whatever the scaling does.
+    r_dp = solve(prob, kappa_scale="dp", kappa_stages=(0.1, 0.01, 0.0))
+    r_abs = solve(prob, kappa_scale="absolute", kappa_stages=(0.1, 0.01, 0.0))
     assert r_dp.converged and r_abs.converged
     assert r_dp.iterations == r_abs.iterations
     assert np.allclose(r_dp.x, r_abs.x, rtol=0, atol=0)
@@ -102,8 +104,8 @@ def test_modes_reach_the_same_solution():
     # The schedules differ only in the (vanishing) friction path; the kappa = 0 stage
     # is the exact equations, so both modes land on the same converged state.
     for prob in (_duct(1.0140e5, 1.01325e5, 300.0, area=0.3), _duct(1.20e5, 1.01325e5, 10.0)):
-        r_dp = solve(prob, kappa_scale="dp")
-        r_abs = solve(prob, kappa_scale="absolute")
+        r_dp = solve(prob, kappa_scale="dp", kappa_stages=(0.1, 0.01, 0.0))
+        r_abs = solve(prob, kappa_scale="absolute", kappa_stages=(0.1, 0.01, 0.0))
         assert r_dp.converged and r_abs.converged
         assert np.allclose(r_dp.x, r_abs.x, rtol=1e-9, atol=1e-9)
 

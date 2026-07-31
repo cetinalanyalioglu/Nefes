@@ -322,8 +322,12 @@ sol = net.solve(
     max_iter=80,  # Newton iterations per continuation stage
     kappa_stages=(0.1, 0.01, 0.0),  # artificial-resistance continuation schedule (warm-started in order)
     verbose=0,  # 0 silent; 1 per-stage line; 2 per-equation residual breakdown
+    recover=True,  # retry a failed solve from other starts before reporting it as failed
 )
 ```
+
+A solve that needed one of those retries names it in `sol.recovery`, which is empty otherwise.
+An empty value is the normal outcome; a non-empty one says the seed the solve was given did not reach the solution, which is worth knowing when the same network is about to be solved many times.
 
 For a related operating point, warm-start from a previous state to converge in a few iterations:
 

@@ -96,6 +96,26 @@ Set well above it, the reference instead seeds the flame cold, on the steep side
 Each solve therefore compares the flow its flame seed assumed against the one it reached, and reports a flame seeded from a mass flow an order of magnitude too large (tests: `test_cold_flame_seed_is_reported`, `test_heat_release_flame_converges_from_default_seed`, `test_pt_inlet_flame_converges_from_default_seed`).
 Leaving $\dot m_{\text{ref}}$ unset is the reliable choice, since it is then derived from the boundary specification, where the error stays in the forgiving direction.
 
+## How much flow the seed carries {#sec-solver-seed-scale}
+
+The seed's enthalpy decides which region the iteration starts in; its mass flow decides whether the first steps stay there.
+Every seeded edge carries a fixed fraction of a flow scale, and $\dot m_{\text{ref}}$ is estimated from the boundary pressure drop across an edge of median area.
+That estimate never looks at a restriction.
+Where the flow is set by an orifice, a valve or a nozzle throat rather than by friction, it therefore exceeds what the network passes.
+The excess reaches one to two orders of magnitude when the restrictions are severe, and the iteration then begins beyond any state the network can hold.
+
+A second estimate closes that gap, built from the areas instead of from the pressure drop.
+Each edge passes at most its own area times the critical mass flux of the boundary state feeding it.
+The network in turn passes at most the smallest total capacity of any set of edges whose removal separates the feeds from the outlets.
+That smallest cut equals the largest flow the capacities admit [@ford_fulkerson_1956], which is what makes it computable.
+The distinction from the tightest single edge is what makes it usable: a narrow bleed line limits a passage in series, and does not limit a network that can route around it.
+The seed takes the smaller of the two estimates, and never less than three tenths of the compiled reference, since a friction-limited network has no throat and its areas bound nothing.
+
+Two kinds of network keep the compiled reference regardless.
+A heat-release flame divides its power by the seeded flow, so a smaller flow means a larger seeded rise, which is the difficulty of the previous section in reverse.
+A reacting network is seeded through the graph for the same reason.
+The estimate is also left alone where the subsonic check is off, since a caller asking to see the branch a cold seed reaches should get exactly that (tests: `tests/test_solver_seeding.py`).
+
 ## Damped Newton steps {#sec-solver-damping}
 
 Each iteration solves the scaled Newton system, damped in the Levenberg–Marquardt manner so that a step remains well defined even where the Jacobian is momentarily singular, given as:
@@ -135,6 +155,24 @@ Every intermediate problem is a well-posed resistive network, and only the limit
 Here the treatment also parts from the hydraulic-network practice it otherwise shares.
 There the linear surrogate is applied locally and kept permanently, which perturbs the solution the solver converges to, and @gorev_2022 report that the treatment in present use can converge to distinctly inaccurate results on networks containing low-resistance pipes.
 Driving $\kappa$ to zero instead leaves no trace of the regularization in the converged state.
+
+## When the start is the difficulty {#sec-solver-restart}
+
+Not every failure is a property of the network.
+A state carrying flows too large for the line search to walk back stalls the iteration on a network that solves readily from rest.
+Three kinds of start arrive that way: one restored from a case saved at a distant operating point, one written out by a user, and one produced by an earlier sweep that has since moved.
+A failed solve is therefore retried, from three starts that address three different reasons for failing.
+
+The caller's own state comes first, with its flow directions kept and its magnitudes dropped to the seed scale.
+The directions are the informative part of a guess and the magnitudes are what stalls the iteration.
+Then a near-stagnation seed, which reaches the subsonic branch where the demand is over-critical.
+Then a longer continuation, which opens the artificial resistance an order of magnitude wider and closes it in smaller steps.
+That last carries a distribution manifold the short schedule loses, and is tried only where the caller chose no schedule of their own.
+
+Each retry fires only after a failure, so none of them can reach a state that has already converged.
+On a network that fails anyway they cost up to four attempts before the same failure is reported.
+That has been measured at eight times the iterations of the single attempt on an over-critical orifice, which is the price of the cases they rescue.
+A solve names the retry that worked, so a state reached by a recovery is not silently indistinguishable from one the seed reached directly (tests: `tests/test_solver_seeding.py`).
 
 ## Reuse between and within solves {#sec-solver-reuse}
 

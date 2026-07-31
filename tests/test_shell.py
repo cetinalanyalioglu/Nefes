@@ -308,8 +308,9 @@ def test_solve_verbose_failure_dumps_per_equation(capsys):
     net.add(cat.pressure_outlet(101325.0, Tt_backflow=300.0))
     net.connect(0, 1, 0.10)
     net.connect(1, 2, 0.05)
-    # a 1-iteration cap forces non-convergence; verbose=1 dumps the worst equations
-    sol = net.solve(max_iter=1, verbose=1)
+    # a 1-iteration cap forces non-convergence; verbose=1 dumps the worst equations.
+    # recover=False keeps the failure: the recovery seeds solve this network from one iteration.
+    sol = net.solve(max_iter=1, verbose=1, recover=False)
     assert not sol.converged
     out = capsys.readouterr().out
     assert "did not converge" in out

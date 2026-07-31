@@ -897,6 +897,10 @@ class Network:
             equation kind (mass, pressure, energy, then each composition scalar) every ``progress_interval`` iterations.
         progress_interval : int, optional
             Iteration stride for the per-iteration prints at ``verbose >= 2`` (default ``1``).
+        recover : bool, optional
+            Whether a failed solve is retried from other starts before it is reported as failed
+            (default ``True``).  Each retry fires only after a failure, so none of them can change
+            a state that has converged.
 
         Returns
         -------
@@ -1343,6 +1347,17 @@ class Solution:
     def residual_norm(self) -> float:
         """Final scaled-residual 2-norm -- the quantity the solve drives below its ``tol``."""
         return self.result.residual_norm
+
+    @property
+    def recovery(self) -> str:
+        """Which retry produced this state, empty where the first attempt converged.
+
+        A solve whose seed does not reach the solution is retried from other starts before it is
+        reported as failed, and this names the one that worked.  Empty is the normal outcome; a
+        named recovery says the start was the difficulty, which is worth knowing when the same
+        network is about to be solved at many operating points.
+        """
+        return self.result.recovery
 
     @property
     def elapsed(self) -> float:

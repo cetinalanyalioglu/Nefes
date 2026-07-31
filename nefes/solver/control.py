@@ -31,7 +31,7 @@ A permanent local surrogate instead perturbs the solution it converges to (Gorev
 
 import time
 import warnings
-from dataclasses import dataclass, field
+from dataclasses import dataclass, field, replace
 from typing import List
 
 import numpy as np
@@ -51,6 +51,7 @@ from ..elements.ids import (
 from ..thermo.api import EQ_KERNEL, PERFECT_GAS, thermo_state
 from .linear import col_scale, lm_step, newton_step, scaled_system, unflatten
 from .report import _Reporter, states_table
+from .throughput import seed_mdot_scale
 
 # Mach above which an edge is treated as genuinely supersonic (outside the subsonic scope)
 # rather than a smoothed sonic throat: the choking complementarity's Fischer-Burmeister floor
@@ -73,6 +74,22 @@ SUPERSONIC_REJECT = 1.5
 # regime-switch corner equally well at any flow scale.  Unlike the continuation ``eps`` it
 # does not taper with the schedule; it only regularizes the branch, never the equations.
 EPS_FB = 1e-5
+
+# Artificial-resistance continuation schedule, warm-started in order and ending at the exact
+# equations.  The long one is tried only after a solve has already failed on the default: its extra
+# stages open the resistance an order of magnitude wider and close it in smaller steps, which
+# carries a distribution manifold, or a branch that crosses zero flow, that the short one loses.
+KAPPA_STAGES = (0.1, 0.01, 0.0)
+LONG_KAPPA_STAGES = (1.0, 0.3, 0.1, 0.03, 0.01, 0.003, 0.0)
+
+# Fraction of the flow scale a seeded edge carries.  Small enough that the iteration does not start
+# far past what the network can pass, large enough that the first step sees a flow derivative rather
+# than the singular one of the |mdot|*mdot loss law at exactly zero.
+SEED_MDOT_FRACTION = 0.05
+
+# Fraction of the flow scale a recovery seeds when it restarts the iteration from near stagnation.
+# This is the start that reaches the subsonic branch on a network whose demand is over-critical.
+STAGNANT_SEED_FRACTION = 1e-6
 
 # Floor on the propagated mass flow, as a fraction of the reference, when the seed divides a
 # flame's heat release by it to get the enthalpy rise Q_dot / |mdot|.  It only guards the seed's
@@ -268,7 +285,7 @@ def initial_guess(prob, mdot0=None, p0=None, h0=None, z0=None):
         return x
     mdot_ref, p_ref, h_ref = prob.var_scale[0], prob.var_scale[1], prob.var_scale[2]
     x = np.zeros((prob.n_solve, prob.n_edges))
-    x[0, :] = 0.05 * mdot_ref if mdot0 is None else mdot0
+    x[0, :] = SEED_MDOT_FRACTION * mdot_ref if mdot0 is None else mdot0
     if p0 is not None:
         x[1, :] = p0
     else:
@@ -501,13 +518,17 @@ class SolveResult:
     # first solve of a session carries the kernels' one-off compilation (see the note on
     # ``elapsed`` in ``solve``); a restored state that was never re-solved reports 0.0.
     elapsed: float = 0.0
+    # Which recovery produced this state, empty when the first attempt converged.  A solve that
+    # needed one is worth knowing about: the seed it was given did not reach the solution.
+    recovery: str = ""
 
     def __repr__(self) -> str:
         """One-line solver outcome: convergence, iteration count, residual, and state shape."""
         status = "converged" if self.converged else "NOT converged"
         shape = "x".join(str(s) for s in np.shape(self.x))
+        after = f" after {self.recovery}" if self.recovery else ""
         return (
-            f"SolveResult: {status} in {self.iterations} iteration(s), "
+            f"SolveResult: {status}{after} in {self.iterations} iteration(s), "
             f"residual_norm = {self.residual_norm:.3e}, state ({shape})"
         )
 
@@ -636,17 +657,46 @@ def _solve_stage(prob, x2d, eps, kappa, tol, max_iter, history, res_scale, var_s
     return x2d, norm < tol, max_iter, norm
 
 
+def _subsonic_enforced(enforce_subsonic):
+    """Whether this solve keeps the mean flow on the subsonic branch."""
+    return config.enforce_subsonic if enforce_subsonic is None else bool(enforce_subsonic)
+
+
+def _recoveries(prob, x0, kappa_stages, enforce=True):
+    """The (name, seed, schedule) triples a failed solve is retried with, in the order tried.
+
+    Each is a different reason a solve can fail: a state whose magnitudes are too large for Newton
+    to walk back, a seed on the wrong side of an over-critical restriction, and a network whose
+    branches need a wider artificial resistance to find their directions.
+    The restriction-aware flow scale is used on the same terms as the first attempt uses it, so a
+    caller who asked to see the branch a cold seed reaches is not handed a re-sized one instead.
+    """
+    scale = seed_mdot_scale(prob) if enforce else float(prob.var_scale[0])
+    if x0 is not None:
+        #  keep the directions the caller gave; drop the magnitudes that stalled the iteration
+        rescaled = np.array(x0, dtype=np.float64)
+        rescaled[0, :] = np.sign(rescaled[0, :]) * SEED_MDOT_FRACTION * scale
+        yield "rescaling the given state", rescaled, kappa_stages
+    stagnant = initial_guess(prob, mdot0=STAGNANT_SEED_FRACTION * float(prob.var_scale[0]))
+    yield "a near-stagnation seed", stagnant, kappa_stages
+    if tuple(kappa_stages) == KAPPA_STAGES:
+        #  only where the caller chose no schedule of their own; the seed is the one the first
+        #  attempt built for itself, which ``x0 = None`` asks for again
+        yield "a longer continuation", x0, LONG_KAPPA_STAGES
+
+
 def solve(
     prob,
     x0=None,
     tol=1e-10,
     max_iter=80,
-    kappa_stages=(0.1, 0.01, 0.0),
+    kappa_stages=KAPPA_STAGES,
     kappa_scale="dp",
     adaptive_scale=True,
     verbose=0,
     progress_interval=1,
     enforce_subsonic=None,
+    recover=True,
 ):
     """Solve the steady mean flow.  Returns a SolveResult (state shape (3, E)).
 
@@ -699,15 +749,24 @@ def solve(
         or over-critical demand produces) is returned with ``converged = False`` and a warning, so
         a wildly supersonic result is never handed back as accepted.  With the guard off the raw
         branch is returned as converged regardless of Mach number.
+    recover : bool, optional
+        Whether a failed solve is retried from other starts before it is reported as failed
+        (default ``True``).  The retries are, in order: the caller's own state with its flow
+        directions kept and its magnitudes dropped; a near-stagnation seed; and the longer
+        continuation schedule, the last only where the caller chose no schedule of their own.
+        Each fires only after a failure, so none of them can change a state that has converged.
+        ``False`` reports the first attempt as it stands, which is what a caller measuring the
+        solver itself, or deliberately forcing a failure, wants.
 
     Returns
     -------
     SolveResult
         The converged state and solve diagnostics, including the ``elapsed`` seconds the solve
         took.  That reading covers everything this call does (the seed, every continuation stage,
-        and any subsonic-scope re-solve), so on the first solve of a session it also carries the
-        one-off compilation of the kernels, which typically dwarfs the solve itself.  Time a
-        second solve to measure the solver rather than the compiler.
+        any recovery, and any subsonic-scope re-solve), so on the first solve of a session it also
+        carries the one-off compilation of the kernels, which typically dwarfs the solve itself.
+        Time a second solve to measure the solver rather than the compiler.  ``iterations`` is
+        likewise the total over every attempt, and ``recovery`` names the one that succeeded.
 
     Notes
     -----
@@ -715,8 +774,44 @@ def solve(
     unlike the converged state it is not reproducible, and it is deliberately not written to a
     case file.
     """
+    settings = dict(
+        tol=tol,
+        max_iter=max_iter,
+        kappa_scale=kappa_scale,
+        adaptive_scale=adaptive_scale,
+        verbose=verbose,
+        progress_interval=progress_interval,
+        enforce_subsonic=enforce_subsonic,
+    )
+    res = _solve_attempt(prob, x0, kappa_stages=kappa_stages, **settings)
+    if res.converged or not recover:
+        return res
+    iterations, elapsed = res.iterations, res.elapsed
+    for name, seed, stages in _recoveries(prob, x0, kappa_stages, _subsonic_enforced(enforce_subsonic)):
+        retry = _solve_attempt(prob, seed, kappa_stages=stages, **settings)
+        iterations += retry.iterations
+        elapsed += retry.elapsed
+        if retry.converged:
+            return replace(retry, iterations=iterations, elapsed=elapsed, recovery=name)
+    return replace(res, iterations=iterations, elapsed=elapsed)
+
+
+def _solve_attempt(
+    prob,
+    x0=None,
+    tol=1e-10,
+    max_iter=80,
+    kappa_stages=KAPPA_STAGES,
+    kappa_scale="dp",
+    adaptive_scale=True,
+    verbose=0,
+    progress_interval=1,
+    enforce_subsonic=None,
+):
+    """One continuation run from one start, with the subsonic-scope backstop but no recovery."""
     t_start = time.perf_counter()
     mdot_ref = prob.var_scale[0]
+    enforce = _subsonic_enforced(enforce_subsonic)
     # artificial-friction resistance: scale the dimensionless kappa schedule so the
     # injected artificial dP is a fixed fraction of the real driving dP (kappa_scale
     # == "dp"); fall back to the constant unit coefficient when there is no a-priori
@@ -741,7 +836,12 @@ def solve(
         # Q_dot/|mdot| jump leaves the downstream edges hundreds of kelvin above the feed).
         x2d = auto_initial_guess(prob)
     else:
-        x2d = initial_guess(prob)
+        # Size the seed from a flow scale that sees the network's restrictions, which the compiled
+        # reference does not.  With the subsonic guard off the caller is asking for the branch a
+        # cold seed reaches, so the seed is left as it is: re-sizing it would change what that
+        # request exposes.
+        scale = seed_mdot_scale(prob) if enforce else mdot_ref
+        x2d = initial_guess(prob, mdot0=SEED_MDOT_FRACTION * scale)
     # A flame's seeded rise is only as good as the mass flow the seed divided into it, so keep
     # that flow to compare against the realized one once the solve has run.  Only for a seed of
     # our own making: a caller-supplied x0 does not depend on mdot_ref.
@@ -788,7 +888,6 @@ def solve(
     # raised; when it runs *far* past sonic (above SUPERSONIC_REJECT) the state is on the spurious
     # / ill-posed branch and is not reported as converged, so a wildly supersonic result is never
     # handed back as accepted -- the caller opts out with enforce_subsonic=False.
-    enforce = config.enforce_subsonic if enforce_subsonic is None else bool(enforce_subsonic)
     if enforce and converged:
         m_max = float(np.max(np.abs(states_table(prob, x2d, caloric=False)[ES_M, :].real)))
         if m_max > SUPERSONIC_TOL:

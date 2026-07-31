@@ -4,7 +4,7 @@ The variable choice of [state and recovery](state-and-recovery.qmd#sec-state-var
 Each repairs a *structural* singularity that breaks a formulation which is physically correct yet numerically hopeless — a set of equations that state the right physics and still cannot be solved from a general starting point.
 This document collects those failure modes, because each is a property of compressible-network equations rather than a tuning problem, and understanding them is what justifies the design decisions taken earlier.
 
-The organizing object is the Jacobian, the matrix of first-order sensitivities on which Newton's method entirely relies (see [the solver](../design/solver.md)).
+The organizing object is the Jacobian, the matrix of first-order sensitivities on which Newton's method entirely relies (see [the solver](solver.md)).
 When two rows of the system respond identically to every unknown the Jacobian is singular, and the solver receives contradictory or empty guidance that no step-size control or damping can repair — the missing information is simply absent.
 
 ## What ill-posedness means here {#sec-wellposed-definition}
@@ -73,7 +73,7 @@ It is worth recording that this failure is not peculiar to compressible networks
 There the pressure–flow coupling comes from the friction loss law $\Delta p = R\,|Q|^{n-1}Q$ with $n$ between $1.85$ and $2$ rather than from the dynamic head, but its derivative $nR|Q|^{n-1}$ vanishes at rest just the same.
 @elhay_simpson_2011 prove the consequence for the global gradient algorithm of @todini_pilati_1988: the Jacobian is singular whenever the zero-flow pipes form a closed loop or a path between two fixed-head nodes, and the algorithm fails outright by division by zero.
 Their remedy replaces the loss law of a nearly stagnant pipe by a linear surrogate, which is the same first-order sensitivity injected below.
-It differs only in being applied locally and kept permanently, so it perturbs the converged answer [@gorev_2022], whereas the continuation used here removes it (see [solver](../design/solver.md#sec-solver-continuation)).
+It differs only in being applied locally and kept permanently, so it perturbs the converged answer [@gorev_2022], whereas the continuation used here removes it (see [solver](solver.md#sec-solver-continuation)).
 
 The cure must inject first-order flow sensitivity without altering the converged answer, which is exactly what the artificial-resistance continuation of [elements](elements.md#sec-elements-stabilization) does.
 With the fictitious friction $\kappa$ active, each pressure relation acquires a term linear in the flow.
@@ -89,7 +89,7 @@ One further singularity is genuinely a property of the problem rather than of it
 In a perfectly symmetric branching network at rest, the *split* of the flow between identical branches is undetermined at first order, since any split satisfies the loop balance when nothing flows.
 The Jacobian is therefore singular there, even when a mass-flow inlet fixes the total.
 This is a physical indeterminacy: the symmetric problem truly has a one-parameter family of incipient splits, resolved only by whatever breaks the symmetry.
-Rather than rewrite the equations, the solver regularizes the step through Levenberg–Marquardt damping (see [the solver](../design/solver.md#sec-solver-damping)).
+Rather than rewrite the equations, the solver regularizes the step through Levenberg–Marquardt damping (see [the solver](solver.md#sec-solver-damping)).
 Near a rank deficiency that replaces the singular $\mathbf{J}$ by $\mathbf{J} + \lambda\mathbf{I}$, giving a small, well-defined step which the following iterations refine (test: `test_many_parallel_branches_converge`).
 
 Taken together, these repairs are why the mean-flow system is solvable from any admissible cold start:

@@ -68,8 +68,8 @@ The framework is shaped so that mean flow and acoustics stay compatible on arbit
    Each element contributes as many equations as it has ports, and each edge contributes one transport equation per transported scalar, independent of flow direction ([equation structure](equation-structure.md), [transport](transport.qmd)).
 
 4. **Residuals are smooth and complex-analytic.**
-   No branch, `abs`, `min`, or `max` on the flow state ([well-posedness](well-posedness.md), [smoothness contract](../design/smoothness-contract.md)).
-   Newton iteration can start from rest, and the Jacobian is obtained to machine precision by complex-step differentiation [@lyness_moler_1967; @squire_trapp_1998; @martins_2003] ([complex-step](../design/complex-step.qmd)).
+   No branch, `abs`, `min`, or `max` on the flow state ([well-posedness](well-posedness.md), [smooth switches](derivatives.qmd#sec-smooth-switches)).
+   Newton iteration can start from rest, and the Jacobian is obtained to machine precision by complex-step differentiation [@lyness_moler_1967; @squire_trapp_1998; @martins_2003] ([derivatives](derivatives.qmd)).
 
 The fourth decision is what ties the acoustic layer to the mean flow.
 At convergence the same Jacobian $\overline{\mathbf{J}}$ supplies the algebraic content of the frequency-domain operator

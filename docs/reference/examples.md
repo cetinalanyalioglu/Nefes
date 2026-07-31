@@ -11,13 +11,13 @@ A reader new to the tool is best served by starting with `getting-started/`.
 | Notebook | Demonstrates | See |
 |---|---|---|
 | `getting-started/converging_nozzle.ipynb` | Emergent choking and the operating map of a converging nozzle | [choking](../theory/choking.qmd) |
-| `getting-started/save_load_demo.ipynb` | Serializing and round-tripping a network specification | [reproducibility](../design/reproducibility.md) |
+| `getting-started/save_load_demo.ipynb` | Serializing and round-tripping a network specification | [input / output](api/index.qmd) |
 
 ## Flow
 
 | Notebook | Demonstrates | See |
 |---|---|---|
-| `flow/gas_turbine_large.ipynb`, `flow/huge_network_stress.ipynb` | Scaling and robustness on large networks | [the solver](../design/solver.md) |
+| `flow/gas_turbine_large.ipynb`, `flow/huge_network_stress.ipynb` | Scaling and robustness on large networks | [the solver](../theory/solver.md) |
 | `flow/composite_elements.ipynb` | Composite elements built from atomic ones (orifices, nozzles, resonators) | [composite elements](composite-elements.md) |
 | `flow/parameter_studies.ipynb` | The named-parameter API and warm-chained parameter sweeps | [parameters and studies](parameters.md) |
 
@@ -40,7 +40,7 @@ A reader new to the tool is best served by starting with `getting-started/`.
 | `acoustics/helmholtz_resonator.ipynb`, `acoustics/inertance_storage.ipynb` | Finite-volume storage: compliance and inertance | [perturbation network](../theory/perturbation-network.md) |
 | `acoustics/eigenmode_analysis.ipynb` | Contour-integral modal stability and the completeness certificate | [analyses](../theory/analyses.qmd#sec-analyses-modal-stability) |
 | `acoustics/mode_shape_animation.ipynb` | Reconstructing and animating a mode's spatial wave pattern | [characteristics](../theory/characteristics.md) |
-| `acoustics/acoustic_refinement.ipynb` | When discretization matters for the scattering matrix | [smoothness](../design/smoothness-contract.md) |
+| `acoustics/acoustic_refinement.ipynb` | When discretization matters for the scattering matrix | [smooth switches](../theory/derivatives.qmd#sec-smooth-switches) |
 | `acoustics/analytic_continuation.ipynb` | Continuing a tabulated response off the real axis for the eigensolver | [dynamic sources](../theory/dynamic-sources.qmd#sec-source-tabulated-continued) |
 | `acoustics/compositional_noise.ipynb` | Composition-generated sound and the analytic-closure caveat | [limitations](../theory/limitations.md) |
 
@@ -62,5 +62,5 @@ A reader new to the tool is best served by starting with `getting-started/`.
 | `validation/entropy_generator.ipynb` | The Cambridge Entropy Generator, nozzles with losses | [benchmarks](../validation/benchmarks.md) |
 | `validation/parrott_helicopter_muffler.ipynb` | Parrott's three-stage helicopter exhaust muffler: network vs transfer-matrix and measured data | [benchmarks](../validation/benchmarks.md#sec-bench-parrott-muffler) |
 
-Each notebook is self-contained, and regenerable from the pinned environment described in [reproducibility](../design/reproducibility.md#sec-repro-environments).
+Each notebook is self-contained, and regenerable from the project's pinned environment.
 The figures embedded in the theory documents are the same computations run inline, so a notebook and its companion document should always agree.

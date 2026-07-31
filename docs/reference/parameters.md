@@ -3,7 +3,6 @@
 A loaded case (from YAML or built in code) rarely stays fixed: parameter studies, calibration and design sweeps all need the same model solved at many operating points.
 Nefes therefore gives every physical parameter a **name and a dotted address**, and one generic layer to read and write it: `parameters()`, `get`, `set`, `update`, `with_params` and the sweep driver `parameter_study`.
 Parameter writes never touch topology, so the compiled problem keeps its layout and a previous solution remains a valid warm start.
-This page is the user guide; the internal architecture is described in the [parameter schema](parameter-schema.md).
 
 ## Addresses
 

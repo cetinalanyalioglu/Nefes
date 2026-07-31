@@ -16,7 +16,7 @@ The notation follows a small set of rules, applied uniformly:
 - **Vectors and matrices** are set in bold, $\mathbf{X}$; scalars are set in plain italic, $X$.
 - **Frequency** is reported and prescribed as the ordinary frequency $f$ in hertz. The angular frequency $\omega = 2\pi f$ appears only inside derivations, and the conversion between the two is stated where it occurs.
 - **Edge orientation.** Every edge carries an arbitrary reference orientation fixed at build time. That orientation defines the positive sense of all signed edge quantities, and it makes no claim about the flow direction, which the solver determines: a negative $\dot m_e$ is flow opposite to the orientation.
-- **The imaginary unit** is $\mathrm{i}$, reserved for it; a complex-step derivative uses the same unit with a real step $h_{\text{cs}}$ (see [complex-step](design/complex-step.qmd#sec-cs-formula)).
+- **The imaginary unit** is $\mathrm{i}$, reserved for it; a complex-step derivative uses the same unit with a real step $h_{\text{cs}}$ (see [derivatives](theory/derivatives.qmd#sec-cs-formula)).
 
 ## Roman symbols
 

@@ -20,7 +20,7 @@ Concretely the work divides between two parts, and keeping the division sharp is
 Thermochemistry proper carries the species data, as NASA-style polynomials [@mcbride_2002], together with the chemical-equilibrium solve.
 It is entirely independent of the network: its inputs and outputs are purely thermodynamic, being composition, enthalpy, pressure, and derived properties, with no notion of an edge or an element.
 On the network side sits a thin layer that forms the thermodynamic point from an edge's carried variables, calls that engine, and writes the result into the edge-state table the assembly reads.
-The equilibrium solve uses an element-potential (CEA-style) Gibbs minimization [@gordon_mcbride_1994], formulated to be branch-free so that the complex-step derivative propagates through it natively (see [complex-step](../design/complex-step.qmd#sec-cs-analyticity)).
+The equilibrium solve uses an element-potential (CEA-style) Gibbs minimization [@gordon_mcbride_1994], formulated to be branch-free so that the complex-step derivative propagates through it natively (see [derivatives](derivatives.qmd#sec-cs-analyticity)).
 Each Newton step of that minimization forms and solves a reduced system whose size is set by the number of chemical *elements* rather than the number of species — four to ten rows for the mixtures of practical interest.
 Two properties of that system are used when it is built and solved.
 Its element-element block is symmetric, and its border columns are the total-mole and energy rows transposed, so the kernel forms only half of the block and one copy of the border.
@@ -147,7 +147,7 @@ Its derivatives are spliced by the implicit function theorem in exactly the mann
 Every evaluation of the residual above is a full equilibrium solve.
 The cost of the recovery is therefore set by how many the root takes, and that in turn by where its bracket starts.
 Opened at the quiescent density, it takes of order ten iterations.
-Opened around the density the same leg converged to a moment earlier, it takes one or two; that earlier density is the next Newton iterate, or a complex-step column whose real part has not moved (see [the solver's warm-start caches](../design/solver.md#sec-solver-warmstart)).
+Opened around the density the same leg converged to a moment earlier, it takes one or two; that earlier density is the next Newton iterate, or a complex-step column whose real part has not moved (see [the solver's reuse](solver.md#sec-solver-reuse)).
 The residual is strictly increasing on the subsonic branch, so the root is unique there and the seed changes only the path to it, never the answer (test: `test_kinetic_energy_root_is_invariant_to_the_density_seed`).
 
 ## Condensed-phase products {#sec-thermo-condensed-phase}

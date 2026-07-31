@@ -73,6 +73,9 @@ under `reference/` and are cross-linked, not rewritten.
 
 ### Part II — Software design philosophy (not API)
 
+Superseded as of 2026-07-30: this part no longer exists as a section.
+D2 and D3 were merged into `theory/derivatives.qmd`, D1, D4 and D5 into `theory/solver.md`, and D0 and D6 were dropped.
+
 | # | Document | Scope |
 |---|----------|-------|
 | D0 | `philosophy.md` | The governing principles: smoothness over branching, exact derivatives over approximate, discovery over prescription, kernels over objects. How each maps to a hard constraint. |
@@ -97,6 +100,12 @@ under `reference/` and are cross-linked, not rewritten.
 - `reference/modeling-guide.md` — mapping real components to network elements.
 - `reference/examples.md` — annotated index of `examples/*.ipynb`, each tagged with the theory
   sections and validation cases it demonstrates (including `flame_identification.ipynb` → T14).
+
+Dropped as of 2026-07-30, for the reason the Design part was dropped: both described an internal
+arrangement rather than something a reader acts on, and neither was carried over anywhere.
+
+- `reference/parameter-schema.md` — the parameter layer's internal architecture.
+- `reference/ui-case-format.md` — the case file as the drawing tool writes it.
 
 ---
 

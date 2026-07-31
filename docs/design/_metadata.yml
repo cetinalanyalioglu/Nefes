@@ -1,3 +1,4 @@
-# Shared front matter for the Design part.
-# Number section headings so they can be cross-referenced (e.g. @sec-solver-continuation).
+# Front matter for the one document left in this directory.
+# The Design part no longer exists: `compiled-backends.md` is in neither the sidebar nor the
+# render list, so it stays a local note rather than a published page.
 number-sections: true

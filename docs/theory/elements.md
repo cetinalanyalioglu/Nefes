@@ -13,7 +13,7 @@ The parameter-level catalogue of constructors is the subject of the [atomic-elem
 
 Two conventions hold for every residual below.
 The ports of an element are numbered in connection order.
-Each residual is written as a smooth, complex-analytic function of the flow state, using the regularized primitives of the [complex-step](../design/complex-step.qmd) design note in place of any branch, absolute value, or min/max.
+Each residual is written as a smooth, complex-analytic function of the flow state, using the regularized formulas of [derivatives and smooth switches](derivatives.qmd#sec-smooth-switches) in place of any branch, absolute value, or min/max.
 Under these conventions two devices recur in every element and are stated once here rather than repeated.
 
 **The mass balance (row 1).**
@@ -46,7 +46,7 @@ R_2 \;=\; \varphi_\varepsilon\!\Big(1 - M^{\text{in}}_{\text{small}},\;
 \frac{p_{t,\text{small}} - p_{t,\text{large}}}{p_{t,\text{small}}}\Big)\,p_{t,\text{small}} \;-\; \kappa\text{-term},
 $$
 
-where $M^{\text{in}}_{\text{small}}$ is the Mach number at the smaller port oriented into the element, $p_{t,\text{small}}$ and $p_{t,\text{large}}$ are the total pressures at the small and large ports, and $\varphi_\varepsilon$ is the smoothed Fischer–Burmeister complementarity residual (see [complex-step](../design/complex-step.qmd)).
+where $M^{\text{in}}_{\text{small}}$ is the Mach number at the smaller port oriented into the element, $p_{t,\text{small}}$ and $p_{t,\text{large}}$ are the total pressures at the small and large ports, and $\varphi_\varepsilon$ is the smoothed Fischer–Burmeister complementarity residual (see [derivatives](derivatives.qmd#sec-smooth-switches)).
 The complementarity encodes two regimes in a single smooth row.
 While the small port is subsonic, in either flow direction, the row reduces to total-pressure equality $p_{t,\text{small}} = p_{t,\text{large}}$, which is the classical isentropic element.
 When the small port reaches $M = 1$ in the diverging direction, the element chokes, and a total-pressure drop becomes admissible as the lumped internal normal shock.
@@ -176,7 +176,7 @@ p_{t,k}^{\mathrm{eff}} = p_{t,k} - \ell_k,
 \qquad i = 1,\dots,n-1,
 $$
 
-where $p_{t,k}$ is the total pressure at port $k$, $\ell_k$ is the total-pressure loss charged to that branch, and the $\kappa$-term is the continuation resistance of [assembly](../design/assembly.md).
+where $p_{t,k}$ is the total pressure at port $k$, $\ell_k$ is the total-pressure loss charged to that branch, and the $\kappa$-term is the continuation resistance of [the solver](solver.md#sec-solver-continuation).
 Total enthalpy and composition are mass-averaged onto every outflow by the edge donor of [transport](transport.qmd#sec-transport-donor-enthalpy), so mass, energy, and species are conserved exactly and independently of how the branch loss is modeled.
 Two closures set that loss $\ell_k$, and they are mutually exclusive: a geometry-free closure parameterized by a single recovery, and a per-branch closure that reads a tabulated loss coefficient on each branch.
 

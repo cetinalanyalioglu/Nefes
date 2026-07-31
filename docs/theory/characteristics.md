@@ -89,7 +89,7 @@ which is exactly the update obtained in the network variables.
 Intuitively, a change of unknowns is a similarity transformation of the linear system, and Newton's method is invariant under it.
 It should be noted that casting the mean-flow correction in characteristic variables therefore **cannot, by itself, improve convergence**.
 What a change of variables *can* affect is the floating-point conditioning of the linear solve, and the metric of any relaxation, both second-order effects.
-Robustness turns instead on the equation structure of [equation structure](equation-structure.md) and [transport](transport.qmd), on the scaling, and on the globalization of the solver (see [the solver](../design/solver.md)).
+Robustness turns instead on the equation structure of [equation structure](equation-structure.md) and [transport](transport.qmd), on the scaling, and on the globalization of the solver (see [the solver](solver.md)).
 
 ## What the characteristics are actually for {#sec-char-roles}
 

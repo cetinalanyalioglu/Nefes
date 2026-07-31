@@ -47,7 +47,7 @@ The same oracle is exercised in reverse flow, and zero friction reduces both pip
 
 ## The thermochemistry closure {#sec-verif-thermochemistry-closure}
 
-The reacting closure is verified against an independent chemical-kinetics package (Cantera), run in an environment that carries both Cantera and numba (see [reproducibility](../design/reproducibility.md#sec-repro-environments)).
+The reacting closure is verified against an independent chemical-kinetics package (Cantera), run in a separate environment that carries both Cantera and the compiler.
 Temperature, density, and composition from the compiled equilibrium engine are checked against Cantera's equilibrium solve at matched conditions (test: `test_cantera_validation`).
 A second check confirms that the solver and the public entry point reach that same engine identically.
 The burnt state and the frozen state reconstructed from transported mixture fractions agree whether they are assembled for a standalone call or inside the network (tests: `test_public_and_solver_paths_agree`, `test_frozen_from_xi_matches_properties`).

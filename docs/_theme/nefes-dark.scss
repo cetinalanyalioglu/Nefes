@@ -58,3 +58,10 @@ $toc-inactive-border: #2a333e !default;
   padding: 6px;
 }
 
+// A themed figure ships a drawing per mode, which _theme/theme-runtime.html exchanges on
+// the toggle. It is already dark here, so the plate above would frame it in white.
+.quarto-figure img.theme-figure {
+  background-color: transparent;
+  padding: 0;
+}
+

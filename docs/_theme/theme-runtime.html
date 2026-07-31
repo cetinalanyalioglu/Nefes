@@ -98,13 +98,28 @@
     });
   };
 
+  // --- Swap a themed figure to the drawing of the active mode --------------------
+  // A figure carrying the `theme-figure` class ships as a light/dark pair of SVG files,
+  // named alike but for the suffix.  The file is referenced by an <img>, which no page
+  // rule can reach into, so the whole drawing is exchanged instead.
+  var swapThemedFigures = function () {
+    var want = isDark() ? "_dark.svg" : "_light.svg";
+    document.querySelectorAll("img.theme-figure").forEach(function (img) {
+      if (img.src.indexOf(want) === -1) {
+        img.src = img.src.replace(/_(light|dark)\.svg/, want);
+      }
+    });
+  };
+
   document.addEventListener("DOMContentLoaded", function () {
     initFilePersistence();
     swapNavbarLogo();
+    swapThemedFigures();
     // Adapt plots once they exist, then follow every toggle via the body class.
     if (isDark()) window.addEventListener("load", adaptPlots);
     new MutationObserver(function () {
       swapNavbarLogo();
+      swapThemedFigures();
       adaptPlots();
     }).observe(document.body, {
       attributes: true,

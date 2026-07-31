@@ -14,7 +14,7 @@ DOCS="$ROOT/docs"
 if [[ $# -lt 1 ]]; then
   echo "Usage: $0 <page> [quarto preview args...]" >&2
   echo "  e.g. $0 theory/overview.qmd" >&2
-  echo "       $0 docs/design/complex-step.qmd --port 4444" >&2
+  echo "       $0 docs/theory/derivatives.qmd --port 4444" >&2
   exit 2
 fi
 

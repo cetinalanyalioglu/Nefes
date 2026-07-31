@@ -165,7 +165,7 @@ What matters here is that the recovery's structure, a scalar root enforcing kine
 ## Complex-step safety of the recovery {#sec-state-complex-step}
 
 Recovery is the one place in the solver where an iteration is unavoidable, and an iteration is not in general transparent to complex-step differentiation.
-A safeguarded Newton loop *branches*, on the bracket and on the sign of the residual, and a branch taken on the real part discards any imaginary derivative seed carried alongside it (see [complex-step](../design/complex-step.qmd#sec-cs-analyticity)).
+A safeguarded Newton loop *branches*, on the bracket and on the sign of the residual, and a branch taken on the real part discards any imaginary derivative seed carried alongside it (see [derivatives](derivatives.qmd#sec-cs-analyticity)).
 The recovery is therefore split into a real solve and an analytic derivative.
 The root is found on the real parts of the carried variables alone; its sensitivity to a complex-step seed is then attached by the implicit function theorem applied to the consistency equation $F(\varrho; m, p, h_t) = 0$:
 

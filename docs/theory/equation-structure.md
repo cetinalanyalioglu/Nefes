@@ -89,5 +89,5 @@ Direction is an output of the solve, not an input to the assembly (see [well-pos
 The same incidence that fixes the count also fixes the sparsity of the Jacobian.
 An element row depends on the state of every edge incident to that element.
 Every edge sharing one of its two endpoint elements enters an edge transport row, along with the edge itself, because the donated total enthalpy at an element is a mass-weighted mix over the streams meeting there (see [transport](transport.qmd#sec-transport-donor-enthalpy)).
-This structure is exactly the block-sparsity pattern the assembly precomputes and reuses, and its construction is described in the [assembly](../design/assembly.md) design document.
+This structure is exactly the block-sparsity pattern the assembly precomputes and reuses, and its construction is described in the [solver](solver.md#sec-solver-jacobian) document.
 With the equations counted and assigned, the remaining piece of the mean-flow formulation is the transport relation itself.

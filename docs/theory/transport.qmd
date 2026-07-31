@@ -60,7 +60,7 @@ $$
 that is $T_{t,\text{out}} = 350\,\mathrm{K}$, pulled toward the larger stream as mixing demands; were there two outlets, both would leave at $350\,\mathrm{K}$.
 
 The exact-upwind average above is not yet solver-safe, because "inflow port" is a branch on the sign of $\dot m_e$ and the denominator vanishes at zero throughflow.
-Both are removed by replacing the hard positive part with its smooth counterpart, the same $C^\infty$ primitive family used throughout the residuals (see [complex-step](../design/complex-step.qmd)):
+Both are removed by replacing the hard positive part with its smooth counterpart, one of the same $C^\infty$ formulas used throughout the residuals (see [derivatives and smooth switches](derivatives.qmd#sec-smooth-switches)):
 
 $$
 H_P \;=\; \frac{\sum_e w_e\,h_{t,e}}{\sum_e w_e},

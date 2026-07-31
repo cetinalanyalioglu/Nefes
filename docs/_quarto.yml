@@ -36,12 +36,11 @@ project:
   output-dir: _site
   resources:
     - _theme/nefes-logo-dark.svg  # runtime-swapped navbar logo; not referenced statically
+    - theory/figures/nefes_arch_dark.svg  # runtime-swapped themed figure; likewise unreferenced
   render:
     - "*.md"
     - "theory/*.md"
     - "theory/*.qmd"
-    - "design/*.md"
-    - "design/*.qmd"
     - "validation/*.md"
     - "reference/*.md"
     - "reference/api/*.qmd"
@@ -88,6 +87,8 @@ website:
           - theory/well-posedness.md
           - theory/characteristics.md
           - theory/choking.qmd
+          - theory/derivatives.qmd
+          - theory/solver.md
       - section: "Theory — acoustics & reacting flow"
         contents:
           - theory/thermochemistry.md
@@ -96,15 +97,6 @@ website:
           - theory/analyses.qmd
           - theory/identification.md
           - theory/limitations.md
-      - section: "Design"
-        contents:
-          - design/philosophy.md
-          - design/kernel-architecture.md
-          - design/complex-step.qmd
-          - design/smoothness-contract.md
-          - design/assembly.md
-          - design/solver.md
-          - design/reproducibility.md
       - section: "Validation"
         contents:
           - validation/validation-map.md
@@ -115,10 +107,8 @@ website:
           - reference/atomic-elements.md
           - reference/composite-elements.md
           - reference/parameters.md
-          - reference/parameter-schema.md
           - reference/modeling-guide.md
           - reference/examples.md
-          - reference/ui-case-format.md
           - text: "API reference"
             href: reference/api/index.qmd
       - section: "Examples"

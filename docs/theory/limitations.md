@@ -66,7 +66,7 @@ For every other flame it uses the sensible-enthalpy rise $\dot m\,\overline{c}_p
 ## What is exact {#sec-limits-what-is-exact}
 
 Against these bounded approximations it is worth restating plainly what carries *no* approximation, so the edge is not mistaken for the whole.
-**The Jacobian is exact to machine precision,** obtained by complex-step differentiation of analytic residuals rather than by finite differences (see [complex-step](../design/complex-step.qmd)).
+**The Jacobian is exact to machine precision,** obtained by complex-step differentiation of analytic residuals rather than by finite differences (see [derivatives](derivatives.qmd)).
 Exactly linear and globally conservative, the mean-flow mass balance is joined by an energy transport that is exact up to the quadratically small smoothing of the upwind weights (see [transport](transport.qmd)).
 The isentropic and choking rows reproduce the classical compressible-flow relations exactly in the subsonic regime, to the order of the fixed complementarity smoothing (see [choking](choking.qmd)).
 Turning the base Jacobian into the acoustic operator, the characteristic maps are the exact linearization of the state definitions, invertible at every physical state (see [characteristics](characteristics.md)).

@@ -22,7 +22,7 @@ Everything that makes it C belongs in a counterpart declaration file, read only 
 cpdef prim_t smooth_step(prim_t x, prim_t delta) noexcept nogil
 ```
 
-The type `prim_t` is generic over `double` and `double complex`, so one body yields the real specialization that evaluates the residual and the `complex128` one that carries the complex-step seed — the same pair numba produces, from the same source (see [complex-step](complex-step.qmd)).
+The type `prim_t` is generic over `double` and `double complex`, so one body yields the real specialization that evaluates the residual and the `complex128` one that carries the complex-step seed — the same pair numba produces, from the same source (see [derivatives](../theory/derivatives.qmd)).
 The declarations are checked against the bodies when the build runs, so a signature that drifts from its function is a build error rather than a silent mismatch.
 
 Two consequences are worth stating plainly.

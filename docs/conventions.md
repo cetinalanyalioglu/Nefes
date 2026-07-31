@@ -26,9 +26,9 @@ The angular frequency $\omega = 2\pi f$ is used only inside derivations, and the
 ## The imaginary unit and complex-step differentiation
 
 The symbol $\mathrm{i}$ is reserved for the imaginary unit.
-The same unit carries the complex-step derivative, in which one unknown is perturbed by a small imaginary step $x \leftarrow x + \mathrm{i}\,h_{\text{cs}}$ and the derivative is read from the imaginary part of a single evaluation, free of subtractive cancellation (see [complex-step](design/complex-step.qmd#sec-cs-formula)).
+The same unit carries the complex-step derivative, in which one unknown is perturbed by a small imaginary step $x \leftarrow x + \mathrm{i}\,h_{\text{cs}}$ and the derivative is read from the imaginary part of a single evaluation, free of subtractive cancellation (see [derivatives](theory/derivatives.qmd#sec-cs-formula)).
 For this to hold, all residual math is kept smooth and complex-analytic, with no `abs`, `min`, `max`, or branch on the flow state.
-The Jacobian the acoustics need is then the exact complex-step linearization of the same residuals the mean flow solves (see [smoothness contract](design/smoothness-contract.md#sec-smooth-contract)).
+The Jacobian the acoustics need is then the exact complex-step linearization of the same residuals the mean flow solves (see [the analyticity requirement](theory/derivatives.qmd#sec-cs-analyticity)).
 
 ## Mean state, fluctuation, and amplitude
 

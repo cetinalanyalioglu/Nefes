@@ -99,10 +99,42 @@ def _series_reacting(tmp_path, edge0_model="auto", edge1_model="auto", name="rea
         ('{"O2": 0.21, "N2": 0.79}', {"O2": 0.21, "N2": 0.79}),
         ("", None),
         (None, None),
+        # a NASA-Glenn name carrying a comma of its own, alone and beside another entry
+        ("C8H18,n-octane:1", {"C8H18,n-octane": 1.0}),
+        ("C8H18,n-octane:0.4, O2:0.6", {"C8H18,n-octane": 0.4, "O2": 0.6}),
+        ("B2H3,db:0.5,\nC2H2,acetylene:0.5", {"B2H3,db": 0.5, "C2H2,acetylene": 0.5}),
+        ("CH4:1e-3, O2:.5", {"CH4": 1e-3, "O2": 0.5}),
     ],
 )
 def test_parse_composition(text, expected):
     assert _parse_composition(text) == expected
+
+
+def test_composition_with_comma_in_name_round_trips(tmp_path):
+    """A fuel whose species name contains a comma survives ``save_case`` -> ``load_case``.
+
+    Ninety-five of the vendored species carry a comma in their name, and the composition is
+    written as one ``name:fraction`` string, so a reader that split the string on commas broke
+    every case built on one of them.
+    """
+    from nefes.elements import catalog as cat
+    from nefes.io import load_case, save_case
+    from nefes.shell.network import Network
+    from nefes.thermo import equilibrium
+
+    net = Network(gas=equilibrium())
+    fuel = net.add(cat.mass_flow_inlet(mdot=0.05, Tt=300.0, composition={"C8H18,n-octane": 1.0}))
+    duct = net.add(cat.duct(length=0.2))
+    out = net.add(cat.pressure_outlet(p=101325.0))
+    net.connect(fuel, duct, 0.01)
+    net.connect(duct, out, 0.01)
+
+    path = tmp_path / "octane.yaml"
+    save_case(net, str(path))
+    assert "C8H18,n-octane" in path.read_text()
+    reloaded = load_case(str(path))
+    assert len(reloaded._elements) == len(net._elements)
+    assert reloaded._elements[0].composition_spec == {"C8H18,n-octane": 1.0}
 
 
 def test_parse_composition_rejects_garbage():

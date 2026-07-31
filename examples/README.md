@@ -2,7 +2,7 @@
 
 The notebooks are grouped by the layer they exercise.
 A reader new to the tool is best served by starting in **`getting-started/`** and then moving to whichever layer matches their interest.
-Each notebook opens with its network topology drawn by the **Nemo** UI, then builds and solves it entirely through the public `nefes` API (`Network`/`Solution`, `nefes.parameter_study`, and the acoustic analyses as `Solution` methods).
+Each notebook states its network in prose, then builds and solves it entirely through the public `nefes` API (`Network`/`Solution`, `nefes.parameter_study`, and the acoustic analyses as `Solution` methods).
 
 - **`getting-started/`** — first contact: load a case, solve the mean flow, serialize a result.
 - **`flow/`** — non-reacting steady mean flow on larger networks, plus element infrastructure.
@@ -230,8 +230,7 @@ jupyter lab examples/getting-started/converging_nozzle.ipynb
 
 Every notebook imports `nefes` and reaches only its public surface; state is read by name off the
 `Solution`, and the acoustic analyses are `Solution` methods (`sol.eigenmodes(...)`,
-`sol.forced_response(...)`, ...). The topology figure each notebook shows is a rendered PNG
-committed next to it (`<name>_topology.png`), produced from the network by the Nemo UI.
+`sol.forced_response(...)`, ...).
 
 ## Rendering into the documentation site
 

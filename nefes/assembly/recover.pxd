@@ -14,6 +14,10 @@
 # compiled module.  It runs once per converged solution rather than once per residual, and
 # it takes its derivatives by seeding a real state, which is numpy work rather than kernel
 # work.
+#
+# `frozen_acoustic` is undeclared for the same reason.  It runs once per acoustic table, off
+# a converged real state, and it reads the packed product block through numpy reshapes, which
+# have no place in a typed body.
 
 cimport cython
 

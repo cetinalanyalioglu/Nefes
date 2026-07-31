@@ -55,7 +55,7 @@ def verify_acoustic(prob, x_bar):
         If any duct node is not a 2-port, or the mean flow is not everywhere
         subsonic and flow-aligned, so the linear acoustic assembly is ineligible.
     """
-    est = states_table(prob, x_bar)
+    est = states_table(prob, x_bar, acoustic=True)
     for n in duct_nodes(prob):
         base = int(prob.row_ptr[n])
         deg = int(prob.row_ptr[n + 1]) - base

@@ -60,7 +60,7 @@ def find_terminals(prob, x_bar=None) -> List[Terminal]:
     list of Terminal
         One :class:`Terminal` per single-port boundary edge, in node order.
     """
-    est = states_table(prob, x_bar) if x_bar is not None else None
+    est = states_table(prob, x_bar, acoustic=True) if x_bar is not None else None
     terms = []
     for n in range(prob.n_nodes):
         rid = int(prob.node_rid[n])

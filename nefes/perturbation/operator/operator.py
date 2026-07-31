@@ -165,7 +165,7 @@ def build_acoustic_blocks(prob, x_bar, eps=None, eps_fb=1e-6, u_floor=1e-8, isen
     # over the network's closures, and on a reacting one that pass carries a complex step.
     # Nothing writes into it, so sharing it changes no result.
     verify_acoustic(prob, x_bar)
-    est = states_table(prob, x_bar, caloric=True)
+    est = states_table(prob, x_bar, caloric=True, acoustic=True)
     M = build_storage_from_est(prob, est)
     duct_stamps = build_duct_stamps_from_est(prob, est, u_floor)
     source_stamps, flame_edges = build_source_stamps_from_est(prob, x_bar, est, u_floor)
@@ -198,7 +198,7 @@ def _blocks_est(blocks: AcousticBlocks):
     hand, so that path stays correct rather than merely slower.
     """
     if blocks.est is None:
-        object.__setattr__(blocks, "est", states_table(blocks.prob, blocks.x_bar, caloric=True))
+        object.__setattr__(blocks, "est", states_table(blocks.prob, blocks.x_bar, caloric=True, acoustic=True))
     return blocks.est
 
 

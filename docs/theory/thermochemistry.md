@@ -184,6 +184,23 @@ A liquid fuel, whose polynomial stops near its boiling point, remains a feed tha
 The equilibrium sound speed re-equilibrates the gas at the acoustic frequency and holds the condensed phase frozen, since a solid does not re-form on the wave time scale.
 The condensed mass still enters the density, through the reduced gas mole count.
 
+### Which sound speed the acoustics use {#sec-thermo-acoustic-sound-speed}
+
+A wave compresses the gas, which displaces the equilibrium composition, and whether the composition follows depends on the chemical relaxation time against the acoustic period.
+Letting it follow gives the equilibrium value, the low-frequency limit; holding it fixed gives the frozen value, the high-frequency limit.
+The equilibrium value is the smaller of the two, since the dissociation a compression drives absorbs part of the work that would otherwise raise the pressure.
+
+The recovered state carries the equilibrium value, and it is the right one at the frequencies a combustor oscillates at: the relaxation time of the heat-releasing chemistry is tens of microseconds against an acoustic period of milliseconds.
+A case may ask for the frozen value instead, with `equilibrium(acoustic_sound_speed="frozen")` or the `acousticSoundSpeed` attribute of a case file.
+The choice is case-wide and reaches the perturbation layer alone: the mean flow, the Mach number, and the choking condition of [choking](choking.qmd) keep the equilibrium value either way.
+Holding the composition fixed is exactly $\mathrm{d}\ln n_j = 0$ in the equilibrium sound-speed sensitivity, which reduces it to $c^2 = \gamma R_{\text{mix}} T$ with $\gamma = c_p/(c_p - R_{\text{mix}})$ and $R_{\text{mix}} = R_u n_{\text{tot}}$, so the two share their treatment of any condensed phase.
+The specific heat and the caloric partials of the acoustic table are re-derived from the selected sound speed, so the four stay mutually consistent.
+The two values differ appreciably only where dissociation is strong; at a hydrogen-air flame temperature near 1650 K the frozen value exceeds the equilibrium one by about a tenth of a percent.
+
+One consequence is worth stating.
+With the frozen value selected, the storage block of the perturbation operator carries frozen thermodynamics while the mean Jacobian carries equilibrium ones, which is the intended physical picture but means the operator is no longer the exact linearization of the residual at finite frequency.
+The zero-frequency limit is unaffected, since the storage vanishes there.
+
 ## The frozen, equilibrium, and marker closures {#sec-thermo-marker-closures}
 
 Not every region of a reacting network is burnt: a pre-ignition passage carries unburnt reactants that must *not* be placed in chemical equilibrium, or the reaction would appear throughout the whole domain.

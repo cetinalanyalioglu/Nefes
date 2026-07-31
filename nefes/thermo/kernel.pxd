@@ -190,6 +190,11 @@ cpdef prim_t equilibrium_sound_speed(double[:, :, ::1] coeffs, double[:, ::1] Ti
                                      double[::1] scr_in) except *
 
 # --- the frozen (unburnt) leg -----------------------------------------------------
+# The one place the frozen sound speed is formed: `frozen_state_from_moles_cs` below, the
+# acoustic table (`nefes.assembly.recover.frozen_acoustic`), and the standalone mixture
+# properties (`nefes.thermo.properties`) all reach it through here.
+cpdef prim_t frozen_sound_speed(prim_t cp, prim_t R_mix, prim_t T) noexcept nogil
+
 @cython.locals(T=double, h=double, cp_mix=double, f=double, dT=double)
 cpdef void _frozen_T_real(double[:, :, ::1] coeffs, double[:, ::1] Tint, double[::1] nj,
                            double h_target, double T_init, double[::1] out)
@@ -204,7 +209,7 @@ cpdef prim_t _frozen_comp_seed(double[:, :, ::1] coeffs, double[:, ::1] Tint,
 @cython.locals(k=Py_ssize_t, f=Py_ssize_t, n_real=double[::1], scr=double[::1],
                T_r=double, cp_mix_r=double,
                iseed=prim_t, T=prim_t, ntot=prim_t, R_mix=prim_t, rho=prim_t, cp_c=prim_t,
-               gamma=prim_t, c=prim_t, sum_ncp_r=double, mix_r=double[::1],
+               c=prim_t, sum_ncp_r=double, mix_r=double[::1],
                scr=prim_t[::1], scr_r=double[::1], Nf=Py_ssize_t)
 cpdef void frozen_state_from_moles_cs(double[:, :, ::1] feed_coeffs, double[:, ::1] feed_Tint,
                                        prim_t[::1] n_feed, prim_t h, prim_t p, double T_init, prim_t[::1] st)

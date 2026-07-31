@@ -87,7 +87,7 @@ def build_duct_stamps(prob, x_bar, u_floor=1e-8):
     so the characteristic maps are consistent with the mean-flow Jacobian for every gas model.
     """
     verify_acoustic(prob, x_bar)
-    return build_duct_stamps_from_est(prob, states_table(prob, x_bar, caloric=True), u_floor)
+    return build_duct_stamps_from_est(prob, states_table(prob, x_bar, caloric=True, acoustic=True), u_floor)
 
 
 def build_duct_stamps_from_est(prob, est, u_floor=1e-8):
@@ -293,7 +293,7 @@ def build_source_stamps(prob, x_bar, u_floor=1e-8):
     srcs = getattr(prob, "node_dynamic_source", ()) or ()
     if not any(s is not None for s in srcs):
         return [], frozenset()
-    return build_source_stamps_from_est(prob, x_bar, states_table(prob, x_bar, caloric=True), u_floor)
+    return build_source_stamps_from_est(prob, x_bar, states_table(prob, x_bar, caloric=True, acoustic=True), u_floor)
 
 
 def build_source_stamps_from_est(prob, x_bar, est, u_floor=1e-8):
@@ -491,7 +491,7 @@ def build_tm_stamps(prob, x_bar, u_floor=1e-8):
     tms = getattr(prob, "node_transfer_matrix", ()) or ()
     if not any(t is not None for t in tms):
         return []
-    return build_tm_stamps_from_est(prob, states_table(prob, x_bar, caloric=True), u_floor)
+    return build_tm_stamps_from_est(prob, states_table(prob, x_bar, caloric=True, acoustic=True), u_floor)
 
 
 def build_tm_stamps_from_est(prob, est, u_floor=1e-8):
@@ -709,7 +709,7 @@ def stamp_boundaries(A, omega, prob, x_bar, est=None):
     # there is one to give -- recovering it here would put a full state recovery, and on a
     # reacting network its complex step, inside the frequency loop.
     if est is None:
-        est = states_table(prob, x_bar, caloric=True)
+        est = states_table(prob, x_bar, caloric=True, acoustic=True)
     for t in find_terminals(prob):
         bc = node_bc[t.node] if t.node < len(node_bc) else None
         if bc is None or not getattr(bc, "stamps_terminal", False):
@@ -843,7 +843,7 @@ def boundary_forcing(prob, x_bar, omega, est=None):
     if not node_bc:
         return b
     if est is None:
-        est = states_table(prob, x_bar, caloric=True)
+        est = states_table(prob, x_bar, caloric=True, acoustic=True)
     for t in find_terminals(prob):
         bc = node_bc[t.node] if t.node < len(node_bc) else None
         if bc is None or not getattr(bc, "stamps_terminal", False):
@@ -1046,7 +1046,7 @@ def build_storage_stamps(prob, x_bar):
     list of StorageStamp
         One per storage element (empty when the network carries none).
     """
-    return storage_stamps_from_est(prob, states_table(prob, x_bar, caloric=False))
+    return storage_stamps_from_est(prob, states_table(prob, x_bar, caloric=False, acoustic=True))
 
 
 def storage_stamps_from_est(prob, est):
@@ -1089,7 +1089,7 @@ def build_storage(prob, x_bar):
     scipy.sparse.csc_matrix
         The storage block, shape ``(n_eq, n_col)``.
     """
-    return build_storage_from_est(prob, states_table(prob, x_bar, caloric=False))
+    return build_storage_from_est(prob, states_table(prob, x_bar, caloric=False, acoustic=True))
 
 
 def build_storage_from_est(prob, est):

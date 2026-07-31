@@ -1168,6 +1168,11 @@ def _global_attributes(network, prov=None):
             g["streamBasis"] = "mass"
         if mech:
             g["mechanismFile"] = mech
+        if getattr(gas, "acoustic_sound_speed", "equilibrium") != "equilibrium":
+            # Emitted only where it departs from the default, as the other optional globals are:
+            # an absent attribute reloads as "equilibrium", so an untouched case round-trips
+            # unchanged.  Meaningless for a perfect gas, whose composition is fixed anyway.
+            g["acousticSoundSpeed"] = gas.acoustic_sound_speed
     else:
         cp, R = float(gas.tf[0]), float(gas.tf[1])
         g = {

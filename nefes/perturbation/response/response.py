@@ -97,7 +97,7 @@ def _edge_transforms(prob: Any, x_bar: np.ndarray) -> List[np.ndarray]:
     (:func:`characteristics.caloric_row`), so the maps are consistent with the mean-flow
     Jacobian for every gas model.
     """
-    est = states_table(prob, x_bar, caloric=True)
+    est = states_table(prob, x_bar, caloric=True, acoustic=True)
     L = []
     for e in range(prob.n_edges):
         L.append(
@@ -345,7 +345,7 @@ def _build_excitation_context(
     freqs = np.asarray(freqs, dtype=float)
     omegas = 2.0 * np.pi * freqs  # operator assembly works in angular frequency (rad/s)
     blocks = build_acoustic_blocks(prob, x_bar, eps=eps, eps_fb=eps_fb, u_floor=u_floor, isentropic=isentropic)
-    est = states_table(prob, x_bar, caloric=True)
+    est = states_table(prob, x_bar, caloric=True, acoustic=True)
     L = _edge_transforms(prob, x_bar)
     all_terms = find_terminals(prob, x_bar)
     open_terms = [t for t in all_terms if t.node not in frozen]  # the ports we measure

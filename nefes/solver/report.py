@@ -90,7 +90,7 @@ class _Reporter:
             print(format_residuals(prob, x2d, kappa=kappa, top=top))
 
 
-def states_table(prob: Any, x2d: np.ndarray, caloric: bool = True) -> np.ndarray:
+def states_table(prob: Any, x2d: np.ndarray, caloric: bool = True, acoustic: bool = False) -> np.ndarray:
     """Recover the full edge-state table (NS_EST, E) for diagnostics/output.
 
     By default the caloric-derivative columns (``ES_DHDRHO``/``ES_DHDP``) are filled too, per
@@ -98,9 +98,16 @@ def states_table(prob: Any, x2d: np.ndarray, caloric: bool = True) -> np.ndarray
     the partials the perturbation network needs -- so the table is fully populated for every
     consumer.  Pass ``caloric=False`` to skip them (mean-flow reporting, which does not use
     them and need not pay the reacting complex step).
+
+    Pass ``acoustic=True`` for a table the perturbation layer reads.  It differs only where the
+    case asked for it: with ``equilibrium(acoustic_sound_speed="frozen")`` the sound speed and the
+    quantities derived from it are rewritten at frozen composition
+    (:func:`~nefes.assembly.recover.frozen_acoustic`).  The default table is the mean-flow one and
+    always carries the equilibrium value, so reporting, the Mach number and the choking condition
+    are unaffected by the option.
     """
     from ..assembly.assemble import _warm_cache
-    from ..assembly.recover import NS_EST, enrich_caloric, recover_all
+    from ..assembly.recover import NS_EST, enrich_caloric, frozen_acoustic, recover_all
 
     est = np.zeros((NS_EST, prob.n_edges))
     # A fresh cache per call, as the assembly passes take: the recovery of one edge evaluates
@@ -112,6 +119,9 @@ def states_table(prob: Any, x2d: np.ndarray, caloric: bool = True) -> np.ndarray
     recover_all(prob.edge_model, prob.tf, prob.ti, xc, prob.area, prob.n_elem, marker_row, est, nj_cache)
     if caloric:
         enrich_caloric(prob.edge_model, prob.tf, prob.ti, xc, est, prob.n_elem, marker_row, nj_cache)
+    gas = getattr(prob, "gas", None)
+    if acoustic and getattr(gas, "acoustic_sound_speed", "equilibrium") == "frozen":
+        frozen_acoustic(prob.edge_model, prob.tf, prob.ti, xc, est, marker_row, nj_cache)
     return est
 
 

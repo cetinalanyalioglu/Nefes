@@ -233,7 +233,7 @@ def duct_cuton_frequencies(prob, x, *, section="circular", aspect=1.0, names=Non
         _check_aspect(aspect)
     from ...solver.report import states_table
 
-    est = states_table(prob, x)
+    est = states_table(prob, x, acoustic=True)
     ducts = []
     for e in range(prob.n_edges):
         area = float(est[ES_AREA, e])

@@ -1134,6 +1134,24 @@ def equilibrium_sound_speed(coeffs, Tint, Af, nj, ntot, T, p, ng, scr_in):
 # ---------------------------------------------------------------------------
 # Frozen (non-reacting) real-gas state -- the unburnt side of a flame
 # ---------------------------------------------------------------------------
+def frozen_sound_speed(cp, R_mix, T):
+    """Speed of sound [m/s] at **frozen** composition, from ``cp``, ``R_mix`` and ``T``.
+
+    The composition is held fixed while the wave passes, so only the thermal and mechanical
+    response acts: ``c^2 = gamma R_mix T`` with ``gamma = cp / (cp - R_mix)``.  This is the
+    high-frequency limit, the one a wave sees when the chemistry is slow against its period.
+
+    It is also the exact limit of :func:`equilibrium_sound_speed`: setting every composition
+    sensitivity ``dln n_j`` there to zero leaves ``dVdT = 1`` and ``dVdP = -1``, which reduces
+    its result to this expression.  Both therefore treat a condensed phase the same way, the
+    gas block alone carrying ``cp`` and the mole count.
+
+    ``cp`` [J/(kg K)] and ``R_mix = R_u n_tot`` [J/(kg K)] must be referred to the same mass,
+    and ``T`` is in kelvin.  The one place the frozen sound speed is formed.
+    """
+    return ksqrt(cp / (cp - R_mix) * R_mix * T)
+
+
 def _frozen_T_real(coeffs, Tint, nj, h_target, T_init, out):
     """Solve ``Σ n_j H_j(T) = h_target`` for ``T``, into ``out[0]``; ``cp_mix(T)`` into ``out[1]``.
 
@@ -1220,8 +1238,7 @@ def frozen_state_from_moles_cs(feed_coeffs, feed_Tint, n_feed, h, p, T_init, st)
     scr = st[4:8]
     _mix_cp_h(feed_coeffs, feed_Tint, n_feed, T, scr)
     cp_c = RU * scr[0]
-    gamma = cp_c / (cp_c - R_mix)
-    c = ksqrt(gamma * R_mix * T)
+    c = frozen_sound_speed(cp_c, R_mix, T)
     st[0] = T
     st[1] = rho
     st[2] = c
@@ -1250,6 +1267,7 @@ jit_kernels(
         "equil_state_cs",
         "equilibrate_tp",
         "equilibrium_sound_speed",
+        "frozen_sound_speed",
         "_frozen_T_real",
         "_attach_frozen_imag",
         "_frozen_comp_seed",

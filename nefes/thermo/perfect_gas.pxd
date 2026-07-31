@@ -16,6 +16,9 @@
 cimport cython
 
 from nefes.assembly._prim cimport kreal, ksqrt, prim_t
+# The sound speed is formed in one place for every gas model; a perfect gas is the frozen
+# case by definition, its composition being fixed.
+from nefes.thermo.kernel cimport frozen_sound_speed
 
 @cython.locals(m2=double, lo=double, rho=double, hi=double, bracketed=bint, H=double,
                F=double, dF=double, rho_new=double)
@@ -29,12 +32,12 @@ cpdef prim_t _attach_density_imag(double rho_r, double f_rho, double f_m, double
                f_rho=double, f_m=double, f_p=double, f_h=double)
 cpdef prim_t pg_solve_density(prim_t m, prim_t p, prim_t ht, double K) except *
 
-@cython.locals(cp=double, R=double, T=prim_t, rho=prim_t, gamma=double, c=prim_t)
+@cython.locals(cp=double, R=double, T=prim_t, rho=prim_t, zero=prim_t, c=prim_t)
 cpdef void pg_state(double[::1] tf, prim_t h, prim_t p, prim_t[::1] st)
 
 @cython.locals(cp=double, R=double, gamma=double)
 cpdef prim_t pg_total_pressure(double[::1] tf, prim_t M, prim_t p) noexcept nogil
 
-@cython.locals(cp=double, R=double, T=prim_t, rho=prim_t, gamma=double, c=prim_t)
+@cython.locals(cp=double, R=double, T=prim_t, rho=prim_t, zero=prim_t, c=prim_t)
 cpdef void pg_update(double[::1] tf, long long[::1] ti, prim_t[:] Z_el, prim_t h,
                      prim_t p, int mode, prim_t[::1] out) noexcept nogil

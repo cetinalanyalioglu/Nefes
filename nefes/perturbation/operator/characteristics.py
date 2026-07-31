@@ -122,7 +122,7 @@ def edge_caloric(prob, x_bar):
     """
     from ...solver.report import states_table
 
-    est = states_table(prob, x_bar, caloric=True)
+    est = states_table(prob, x_bar, caloric=True, acoustic=True)
     return [caloric_row(est[:, e]) for e in range(int(prob.n_edges))]
 
 

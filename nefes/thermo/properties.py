@@ -19,6 +19,7 @@ from dataclasses import dataclass
 import numpy as np
 
 from .constants import R_UNIVERSAL
+from .kernel import frozen_sound_speed
 
 __all__ = ["MixtureState", "mixture_properties"]
 
@@ -85,7 +86,7 @@ def mixture_properties(lib, Y, T, p):
 
     cv = cp - R_spec
     gamma = cp / cv
-    a_frozen = np.sqrt(gamma * R_spec * T)  # = sqrt(gamma * p / rho)
+    a_frozen = frozen_sound_speed(cp, R_spec, T)  # = sqrt(gamma * R_spec * T) = sqrt(gamma * p / rho)
 
     return MixtureState(
         T=T,

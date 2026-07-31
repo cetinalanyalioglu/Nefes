@@ -215,7 +215,7 @@ def build_operator(
     L : list of ndarray
         Per-edge ``dx_to_char`` (3x3) maps at the mean state.
     """
-    est = states_table(prob, x_bar, caloric=True)
+    est = states_table(prob, x_bar, caloric=True, acoustic=True)
     _, L = edge_transforms(est)
     # decouple the entropy wave on near-stagnant ducts (tau_0 -> inf would overflow at
     # complex omega); never affects the acoustic spectrum.

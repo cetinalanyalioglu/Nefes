@@ -20,6 +20,7 @@ from ..solver.control import SolveResult, initial_guess
 from ..solver.report import print_residuals, print_states, residual_breakdown, states_table
 from ..thermo.api import EQ_KERNEL, PERFECT_GAS
 from ..thermo.configure import ThermoConfig, perfect_gas
+from ..thermo.kernel import frozen_sound_speed
 from . import checks
 from .build import build_problem, build_problem_from_connectivity
 from .diagnostics import diagnose_junctions
@@ -774,7 +775,7 @@ class Network:
         # quiescent / no pressure spread: the M=0.3 fallback (perfect gas) or a unit scale.
         if self.gas.model_id == PERFECT_GAS:
             cp, R = self.gas.tf[0], self.gas.tf[1]
-            c = np.sqrt((cp / (cp - R)) * R * self.T_ref)
+            c = frozen_sound_speed(cp, R, self.T_ref)
             return 0.3 * rho * c * a_med
         return max(sum(mass), 1.0)
 

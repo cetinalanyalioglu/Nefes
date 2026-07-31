@@ -66,6 +66,11 @@ class ThermoConfig:
     # True for equilibrium(species_set=None): the product slate is (re)derived from the network
     # feeds at every build, so adding a feed after a solve expands the slate as expected
     auto_species_set: bool = False
+    # Which sound speed the *acoustics* use on an equilibrium edge: "equilibrium" (the default,
+    # the composition follows the wave) or "frozen" (it does not).  Case-wide, and it reaches only
+    # the perturbation layer -- the mean flow, the Mach number and the choking condition keep the
+    # equilibrium value either way.  See :func:`nefes.assembly.recover.frozen_acoustic`.
+    acoustic_sound_speed: str = "equilibrium"
 
     @property
     def n_elem(self) -> int:
@@ -153,6 +158,7 @@ def equilibrium(
     reduce_above: int = None,
     max_species: int = None,
     must_species=(),
+    acoustic_sound_speed: str = "equilibrium",
 ):
     """Reacting-gas config from a ``nefes.thermo.SpeciesSet``.
 
@@ -223,6 +229,15 @@ def equilibrium(
         and an eligible equilibrium product (a gas or a condensed species whose data reaches
         combustion temperatures); an ion or a feed-only condensed species is rejected.  Applies
         only to the deferred automatic set.
+    acoustic_sound_speed : {"equilibrium", "frozen"}, optional
+        Which sound speed the **acoustics** take on an equilibrium edge.  A wave compresses the
+        gas, which displaces the equilibrium composition; whether the composition follows depends
+        on the chemical relaxation time against the acoustic period.  ``"equilibrium"`` (the
+        default) lets it follow -- the low-frequency limit, and the smaller of the two, since the
+        dissociation a compression drives absorbs part of the work.  ``"frozen"`` holds it fixed,
+        the high-frequency limit.  Case-wide, and it reaches the perturbation layer only: the mean
+        flow, the Mach number and the choking condition keep the equilibrium value either way.
+        The two differ appreciably only where dissociation is strong.
 
     See Also
     --------
@@ -233,6 +248,9 @@ def equilibrium(
 
     if max_species is not None and str(reducer or "equilibrium_sampling") == "none":
         raise ValueError("max_species cannot be combined with reducer='none' (which keeps every candidate)")
+
+    if acoustic_sound_speed not in ("equilibrium", "frozen"):
+        raise ValueError(f"acoustic_sound_speed must be 'equilibrium' or 'frozen'; got {acoustic_sound_speed!r}")
 
     if species_set is None:
         # Deferred automatic species set: the species set is unknown until the network's feeds are
@@ -260,6 +278,7 @@ def equilibrium(
             max_species=max_species,
             must_species=tuple(must_species),
             auto_species_set=True,
+            acoustic_sound_speed=acoustic_sound_speed,
         )
 
     if mode is None:
@@ -293,4 +312,5 @@ def equilibrium(
         t_init=T_init,
         t_init_frozen=T_init_frozen,
         stream_Y=declared_Y,
+        acoustic_sound_speed=acoustic_sound_speed,
     )

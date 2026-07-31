@@ -37,6 +37,7 @@ _GLOBAL_DEFAULTS = {
     "speciesMust": "",
     "equilibriumTInit": 3000.0,
     "frozenTInit": 300.0,
+    "acousticSoundSpeed": "equilibrium",
     "streamMode": "auto",
     "streams": "",
     "streamBasis": "mole",
@@ -170,6 +171,12 @@ _DEFERRED_TYPES = {"SupersonicInlet", "SupersonicOutlet"}
 # (:mod:`nefes.io.yaml_out`) inverts this to emit the tokens back.
 EDGE_CLOSURE = {"frozen": EQ_FROZEN, "equilibrium": EQ_KERNEL}
 
+# One ``species:fraction`` entry of a UI composition string.  The name is everything up to the
+# separator that precedes the number, so a comma inside a species name is part of the name.
+_COMP_ENTRY = re.compile(
+    r"(?P<name>[^:=\n]+?)\s*[:=\s]\s*(?P<value>[-+]?(?:\d+\.?\d*|\.\d+)(?:[eE][-+]?\d+)?)\s*(?=,|\n|$)"
+)
+
 
 def _parse_composition(spec):
     """Parse a UI composition into a ``{species: fraction}`` dict (or ``None`` if empty).
@@ -179,6 +186,15 @@ def _parse_composition(spec):
     (``"O2:0.21, N2:0.79"``).  A dict is returned as-is (floats).  Returns ``None`` for an
     empty / missing value -- the reacting builders then raise their own clear error where a
     composition is mandatory.
+
+    Ninety-five NASA-Glenn names carry a comma of their own (``C8H18,n-octane``), so the
+    entries are read by matching a name against the fraction that follows it rather than by
+    splitting the text on commas: a name runs up to the separator that precedes a number.
+
+    Examples
+    --------
+    >>> _parse_composition("C8H18,n-octane:0.4, O2:0.6")
+    {'C8H18,n-octane': 0.4, 'O2': 0.6}
     """
     if spec is None:
         return None
@@ -190,14 +206,16 @@ def _parse_composition(spec):
     if text[0] == "{":
         return {str(k): float(v) for k, v in json.loads(text).items()}
     comp = {}
-    for token in re.split(r"[,\n]+", text):
-        token = token.strip()
-        if not token:
-            continue
-        parts = re.split(r"[:=\s]+", token)
-        if len(parts) != 2:
-            raise ValueError(f"cannot parse composition entry {token!r}; use 'species:fraction'")
-        comp[parts[0].strip()] = float(parts[1].strip())
+    pos = 0
+    for match in _COMP_ENTRY.finditer(text):
+        gap = text[pos : match.start()].strip(" \t\r\n,")
+        if gap:
+            raise ValueError(f"cannot parse composition entry {gap!r}; use 'species:fraction'")
+        comp[match.group("name").strip(" \t\r\n,")] = float(match.group("value"))
+        pos = match.end()
+    trailing = text[pos:].strip(" \t\r\n,")
+    if trailing:
+        raise ValueError(f"cannot parse composition entry {trailing!r}; use 'species:fraction'")
     return comp or None
 
 
@@ -340,6 +358,18 @@ def _auto_species_set(db, specs, g):
         max_species=int(cap) if cap else None,
         must_species=must,
     )
+
+
+def _acoustic_sound_speed(g, path: str) -> str:
+    """The case-wide ``acousticSoundSpeed`` global attribute, validated.
+
+    ``"equilibrium"`` (the default) lets the composition follow a passing wave; ``"frozen"``
+    holds it fixed.  The choice reaches the perturbation layer only.
+    """
+    value = str(g.get("acousticSoundSpeed") or "equilibrium")
+    if value not in ("equilibrium", "frozen"):
+        raise ValueError(f"{path}: unknown acousticSoundSpeed {value!r} (expected 'equilibrium' or 'frozen')")
+    return value
 
 
 def _build_species_set(g, specs, case_dir: str):
@@ -667,11 +697,17 @@ def case_from_dict(doc: dict, case_dir: str = None, source: str = "<dict>"):
                 mode="declared",
                 T_init=float(g["equilibriumTInit"]),
                 T_init_frozen=float(g["frozenTInit"]),
+                acoustic_sound_speed=_acoustic_sound_speed(g, path),
             )
             h_ref = _reacting_h_ref(gas, stream_specs)
         else:
             species_set = _build_species_set(g, specs, case_dir)
-            gas = equilibrium(species_set, T_init=float(g["equilibriumTInit"]), T_init_frozen=float(g["frozenTInit"]))
+            gas = equilibrium(
+                species_set,
+                T_init=float(g["equilibriumTInit"]),
+                T_init_frozen=float(g["frozenTInit"]),
+                acoustic_sound_speed=_acoustic_sound_speed(g, path),
+            )
             h_ref = _reacting_h_ref(gas, specs)
     else:
         h_ref = None

@@ -223,6 +223,88 @@ def enrich_caloric(edge_model, tf, ti, x, est, n_elem, marker_row, nj_cache=None
         est[ES_DHDP, e] = -drho_dp / drho_dh
 
 
+def frozen_acoustic(edge_model, tf, ti, x, est, marker_row, nj_cache):
+    """Rewrite the acoustic slots of ``est`` at frozen composition, in place.
+
+    A reacting edge recovers the **equilibrium** sound speed: a passing wave displaces the
+    equilibrium composition and the composition follows it, which is the low-frequency limit.
+    Where the chemical relaxation time is long against the acoustic period the composition does
+    not move, and the frozen value is the right one.  This replaces ``ES_C`` with it and re-derives
+    ``ES_CP``, ``ES_DHDRHO`` and ``ES_DHDP`` from it by the same relations
+    :func:`recover_edge` and :func:`enrich_caloric` use, so the four stay mutually consistent.
+
+    The sound speed itself comes from :func:`~nefes.thermo.kernel.frozen_sound_speed`, the one
+    place it is formed; the gas block alone carries ``cp`` and ``ntot``, as it does in
+    :func:`~nefes.thermo.kernel.equilibrium_sound_speed`, so any condensed phase stays frozen at
+    acoustic frequency in both.
+
+    Only the equilibrium legs are touched.  A perfect gas, an ``EQ_FROZEN`` edge and the unburnt
+    side of a marker-gated edge already carry a fixed composition, so their recovered ``ES_C`` is
+    a frozen value already.
+
+    Runs on a **real** converged state, after :func:`recover_all` has filled ``nj_cache`` with the
+    converged product moles, and after :func:`enrich_caloric` (which writes two of the same slots).
+
+    Parameters
+    ----------
+    edge_model : ndarray
+        Per-edge thermo-model id (as :func:`recover_all`).
+    tf, ti : ndarray
+        Thermo float/int config.
+    x : ndarray
+        Converged solve state, shape ``(n_solve, E)``.
+    est : ndarray
+        Edge-state table ``(NS_EST, E)``, already populated; modified in place.
+    marker_row : int
+        Band-1 row of the burnt marker (``< 0`` if none); selects the leg of an ``EQ_MARKER`` edge.
+    nj_cache : ndarray
+        Per-edge warm cache from the recovery, whose first ``Np`` slots are the converged product
+        moles [mol/kg].  Required: without it there is no composition to freeze.
+    """
+    from ..thermo.edge_state import _product_base
+    from ..thermo.kernel import _mix_cp_h, frozen_sound_speed
+
+    if nj_cache is None or len(ti) < 8:
+        return
+    Ne, Ns, MI, MIm1, Nf, K, Np, Ng = (int(v) for v in ti[:8])
+    if Ng < 1:
+        return
+    # The product NASA block, gas species only: prod_A, then the coefficients, then the breakpoints.
+    o = _product_base(ti) + Ne * Np
+    coeffs = np.ascontiguousarray(np.asarray(tf[o : o + Np * MI * 9]).reshape(Np, MI, 9)[:Ng])
+    o += Np * MI * 9
+    tint = np.ascontiguousarray(np.asarray(tf[o : o + Np * MIm1]).reshape(Np, MIm1)[:Ng])
+
+    has_marker = marker_row >= 0
+    scr = np.zeros(2)
+    for e in range(est.shape[1]):
+        mid = int(edge_model[e])
+        if mid != EQ_KERNEL and mid != EQ_MARKER:
+            continue  # perfect gas / EQ_FROZEN: the composition is fixed already
+        if mid == EQ_MARKER:
+            b_mark = float(x[marker_row, e]) if has_marker else 0.0
+            if b_mark < 0.5:
+                continue  # unburnt leg: recovered frozen already
+        nj = np.ascontiguousarray(np.asarray(nj_cache[e][:Ng], dtype=np.float64))
+        ntot = float(nj.sum())
+        if not ntot > 0.0:
+            continue
+        T = float(est[ES_T, e])
+        p = float(est[ES_P, e])
+        rho = float(est[ES_RHO, e])
+        _mix_cp_h(coeffs, tint, nj, T, scr)
+        c = frozen_sound_speed(RU * scr[0], RU * ntot, T)
+        # Re-derive the rest exactly as recover_edge and enrich_caloric do, off the new ``c``.
+        gamma = c * c * rho / p
+        cp = c * c / (T * (gamma - 1.0))
+        K_cal = cp * rho * T / p  # cp/R with R = p/(rho T), the perfect-gas K of enrich_caloric
+        est[ES_C, e] = c
+        est[ES_M, e] = est[ES_U, e] / c
+        est[ES_CP, e] = cp
+        est[ES_DHDRHO, e] = -K_cal * p / (rho * rho)
+        est[ES_DHDP, e] = K_cal / rho
+
+
 # See :func:`nefes._backend.jit_kernels`.  ``enrich_caloric`` is absent: it runs once per
 # converged solution rather than once per residual, and is numpy work rather than kernel work.
 jit_kernels(__name__, ("_state_slot", "recover_edge", "recover_all"))

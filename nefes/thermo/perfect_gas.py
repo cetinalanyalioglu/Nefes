@@ -20,6 +20,7 @@ analytically by the implicit function theorem:
 import cython
 
 from .._backend import jit_kernels
+from .kernel import frozen_sound_speed
 
 if not cython.compiled:  # a compiled build cimports these from _prim.pxd instead
     from ..assembly._prim import kreal, ksqrt
@@ -114,8 +115,10 @@ def pg_state(tf, h, p, st):
     R = tf[1]
     T = h / cp
     rho = p / (R * T)
-    gamma = cp / (cp - R)
-    c = ksqrt(gamma * R * T)
+    # ``cp``/``R`` are real constants and ``T`` follows the caller's dtype, so both are lifted
+    # to it before the shared kernel, whose arguments share one specialization.
+    zero = T * 0.0
+    c = frozen_sound_speed(cp + zero, R + zero, T)
     st[0] = T
     st[1] = rho
     st[2] = c
@@ -141,8 +144,10 @@ def pg_update(tf, ti, Z_el, h, p, mode, out):
     R = tf[1]
     T = h / cp
     rho = p / (R * T)
-    gamma = cp / (cp - R)
-    c = ksqrt(gamma * R * T)
+    # ``cp``/``R`` are real constants and ``T`` follows the caller's dtype, so both are lifted
+    # to it before the shared kernel, whose arguments share one specialization.
+    zero = T * 0.0
+    c = frozen_sound_speed(cp + zero, R + zero, T)
     out[0] = T
     out[1] = rho
     out[2] = c

@@ -511,6 +511,7 @@ def finalize_thermo(thermo: ThermoConfig, elements: List[ElementSpec], p_ref: fl
         max_species=thermo.max_species,
         must_species=thermo.must_species,
         auto_species_set=thermo.auto_species_set,
+        acoustic_sound_speed=thermo.acoustic_sound_speed,
     )
     return finalized, node_donor, stream_Y
 

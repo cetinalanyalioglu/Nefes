@@ -75,11 +75,11 @@ There the pressure–flow coupling comes from the friction loss law $\Delta p = 
 Their remedy replaces the loss law of a nearly stagnant pipe by a linear surrogate, which is the same first-order sensitivity injected below.
 It differs only in being applied locally and kept permanently, so it perturbs the converged answer [@gorev_2022], whereas the continuation used here removes it (see [solver](solver.md#sec-solver-continuation)).
 
-The cure must inject first-order flow sensitivity without altering the converged answer, which is exactly what the artificial-resistance continuation of [elements](elements.md#sec-elements-stabilization) does.
-With the fictitious friction $\kappa$ active, each pressure relation acquires a term linear in the flow.
-The network then behaves like a pipe-resistance circuit in which pressure differences act directly on the flows, as a voltage drives a current through a resistor, and the solver locates the correct flow pattern readily.
-The friction is afterwards reduced to zero over a short sequence of stages, the dimensionless schedule $\kappa_s$ stepping through values such as $(0.1,\ 0.01,\ 0)$.
-Each stage is warm-started from the previous solution, so the final stage solves the exact, friction-free equations (test: `test_quiescent_cold_start_converges`).
+The cure must inject first-order flow sensitivity without altering the converged answer.
+Two terms in the discrete equations do so, and either suffices.
+A fictitious friction $\kappa$, of [elements](elements.md#sec-elements-stabilization), gives each pressure relation a term linear in the flow, so the network behaves like a pipe-resistance circuit in which pressure differences act directly on the flows.
+Regularizing the loss law as $\dot m\,\sqrt{\dot m^2+\varepsilon^2}$ does the same by a different route, since the flow derivative of that form at rest is the smoothing width $\varepsilon$ rather than zero.
+Because the width is present in the residuals in any case, the solver drives it, sharpening it to zero over a warm-started sequence of stages (see [solver](solver.md#sec-solver-continuation), test: `test_quiescent_cold_start_converges`).
 This is a continuation in a *physical* parameter rather than a numerical device.
 Every intermediate problem is a well-posed resistive network, and only the limit $\kappa \to 0$ restores the original equations, whose solution the continuation reaches along a path that is nonsingular throughout.
 
@@ -96,6 +96,6 @@ Taken together, these repairs are why the mean-flow system is solvable from any 
 
 - the transport form removes the energy degeneracy;
 - the fixed split and smooth upwinding remove the switch discontinuities;
-- the artificial-resistance continuation removes the pressure-driven stationarity;
+- the continuation in the smoothing width removes the pressure-driven stationarity;
 - the damping absorbs the residual symmetric indeterminacy.
 The wave language of characteristic variables — the natural coordinates of the acoustics, and the setting in which the same operating-point Jacobian is reused — is developed in [characteristics](characteristics.md).

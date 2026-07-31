@@ -538,12 +538,18 @@ def test_verifier_rejects_reverse_wired_duct():
 
 
 def test_verifier_rejects_supersonic_duct():
-    prob, res = _single_duct(500000.0, 50000.0, 1.0, area=0.05)  # huge pressure ratio -> sonic throat
-    est = states_table(prob, res.x)
-    if np.max(np.abs(est[ES_U] / est[ES_C])) < 1.0:
-        pytest.skip("mean flow stayed subsonic; cannot exercise supersonic guard here")
+    # The state is made supersonic directly rather than by driving the solver there: the mean-flow
+    # solve reaches the subsonic branch on this network, and the guard under test belongs to the
+    # acoustic verifier, which must reject a supersonic state whatever produced it.
+    prob, res = _single_duct(500000.0, 50000.0, 1.0, area=0.05)
+    x = res.x.copy()
+    for factor in (4.0, 8.0, 16.0):
+        x[0, :] = res.x[0, :] * factor
+        if np.max(np.abs(states_table(prob, x)[ES_U] / states_table(prob, x)[ES_C])) > 1.0:
+            break
+    assert np.max(np.abs(states_table(prob, x)[ES_U] / states_table(prob, x)[ES_C])) > 1.0
     with pytest.raises(ValueError, match="supersonic|>= 1"):
-        verify_acoustic(prob, res.x)
+        verify_acoustic(prob, x)
 
 
 # -- 7. A(0) consistency (duct network) -------------------------------------

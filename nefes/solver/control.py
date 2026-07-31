@@ -1,17 +1,21 @@
 """Newton control loop with nondimensionalization, globalization, and continuation.
 
-The solve runs a short artificial-resistance continuation in the coefficient ``kappa``, over
-stages ``kappa in (0.1, 0.01, 0.0)``, each warm-started from the previous, with the
-smoothing width ``eps = max(0.3*kappa, 1e-4) * mdot_ref``.
-``kappa`` scales an artificial resistance, a fictitious pressure drop proportional to mass
-flow, stamped into the interior pressure rows.
-It injects the first-order flow sensitivity that regularizes the otherwise singular Jacobian
-of the ``|mdot|*mdot`` pressure-loss law at rest, and driving it to zero recovers the exact
-equations.
-Each stage is a damped Newton step: a sparse-LU step with a backtracking line search on the
+The solve runs a continuation in the smoothing width, over the rungs
+``eps / mdot_ref in (3e-2, 3e-3, 1e-4, 1e-6, 1e-8)``, each warm-started from the previous.
+The width regularizes the ``|mdot|*mdot`` pressure-loss law as ``mdot*sqrt(mdot^2 + eps^2)``,
+whose flow derivative at rest is ``eps`` rather than zero, so it supplies the first-order
+sensitivity the quadratic law surrenders at the quiescent state.
+Opening wide lets a branch find a direction the seed had wrong; the rungs below ``1e-4``
+remove the width's imprint on the answer, which is second order in it.
+A rung that fails is skipped, so the state and the width of the finest rung that converged
+are the ones returned.
+Each rung is a damped Newton solve: a sparse-LU step with a backtracking line search on the
 scaled residual norm, and a Levenberg-Marquardt fallback when the LU step stalls or the
 Jacobian is singular.
-The final stage solves the exact equations, at ``kappa = 0``.
+An artificial resistance ``kappa``, a fictitious pressure drop proportional to mass flow
+stamped into the interior pressure rows, restores the same rank by a different route.
+It is available per rung and carried by the longer schedule a failed solve is retried with,
+and the default schedule needs none.
 
 The continuation and globalization follow standard treatments (Allgower & Georg,
 *Numerical Continuation Methods*).  The artificial-resistance regularization addresses
@@ -75,11 +79,17 @@ SUPERSONIC_REJECT = 1.5
 # does not taper with the schedule; it only regularizes the branch, never the equations.
 EPS_FB = 1e-5
 
-# Artificial-resistance continuation schedule, warm-started in order and ending at the exact
-# equations.  The long one is tried only after a solve has already failed on the default: its extra
-# stages open the resistance an order of magnitude wider and close it in smaller steps, which
-# carries a distribution manifold, or a branch that crosses zero flow, that the short one loses.
-KAPPA_STAGES = (0.1, 0.01, 0.0)
+# Default continuation schedule: (artificial resistance, smoothing width), warm-started in order,
+# the width a multiple of mdot_ref.  The opening rung is wide enough for a reversing branch to find
+# its direction, which it cannot do below about 3e-2, and the rungs below the 1e-4 floor remove the
+# width's imprint on the answer, which is second order in it and reaches zero in double precision by
+# 1e-6.  Those last rungs cost one iteration or none, since a state converged at one width already
+# satisfies the sharper equations to tolerance.  No rung carries an artificial resistance: measured
+# across the example models and the robustness battery, opening with one converges nothing extra.
+KAPPA_STAGES = ((0.0, 3e-2), (0.0, 3e-3), (0.0, 1e-4), (0.0, 1e-6), (0.0, 1e-8))
+
+# Tried only after a solve has already failed on the default.  It opens the artificial resistance an
+# order of magnitude wider than the default's widest rung and closes it in smaller steps.
 LONG_KAPPA_STAGES = (1.0, 0.3, 0.1, 0.03, 0.01, 0.003, 0.0)
 
 # Fraction of the flow scale a seeded edge carries.  Small enough that the iteration does not start
@@ -122,6 +132,23 @@ _LM_MAX = 1e8  # damping ceiling
 def _stage_eps(mdot_ref, kappa):
     """Complementarity smoothing width for a continuation stage (vanishes with ``kappa``)."""
     return max(0.3 * kappa, 1e-4) * mdot_ref
+
+
+def _rungs(kappa_stages):
+    """Normalize a schedule to ``(kappa, eps coefficient)`` rungs.
+
+    A rung given as one number is an artificial-resistance coefficient whose width follows
+    :func:`_stage_eps`, and is returned with ``None`` in place of the coefficient so the width is
+    still taken from that function.  A rung given as a pair sets the two independently.
+    """
+    out = []
+    for stage in kappa_stages:
+        if np.ndim(stage) == 0:
+            out.append((float(stage), None))
+        else:
+            kappa, eps = stage
+            out.append((float(kappa), float(eps)))
+    return tuple(out)
 
 
 def domain_max_dp(prob):
@@ -521,6 +548,11 @@ class SolveResult:
     # Which recovery produced this state, empty when the first attempt converged.  A solve that
     # needed one is worth knowing about: the seed it was given did not reach the solution.
     recovery: str = ""
+    # Smoothing width of the last stage, in mass-flow units.  Any later residual evaluation must use
+    # it: a state converged at one width does not satisfy the equations at another, so re-deriving
+    # the width from a schedule the caller may not have used gives a residual that disagrees with
+    # the one reported here.  ``nan`` marks a state that was restored rather than solved.
+    eps: float = float("nan")
 
     def __repr__(self) -> str:
         """One-line solver outcome: convergence, iteration count, residual, and state shape."""
@@ -608,6 +640,12 @@ def _solve_stage(prob, x2d, eps, kappa, tol, max_iter, history, res_scale, var_s
     vcol = col_scale(var_scale, prob.n_edges)  # per-column variable scale (edge-major)
     lam = _LM_INIT
     norm, R = _merit(prob, x2d, eps, kappa, res_scale)
+    if R is None:
+        # The state handed in is non-physical, so there is no residual to linearize about and no
+        # step to take from it.  A line search never accepts such a state, so this can only be the
+        # start: a caller's own state, or one a previous stage left behind.  End the stage here
+        # rather than assembling a Jacobian at a state the closure cannot evaluate.
+        return x2d, False, 0, norm
     for it in range(max_iter):
         history.append(norm)
         if reporter is not None:
@@ -710,8 +748,14 @@ def solve(
         Convergence tolerance on the scaled residual 2-norm.
     max_iter : int, optional
         Maximum Newton iterations per continuation stage.
-    kappa_stages : sequence of float, optional
-        Artificial-resistance continuation schedule (dimensionless), warm-started in order.
+    kappa_stages : sequence, optional
+        Continuation schedule, warm-started in order.  A rung given as one number is a
+        dimensionless artificial-resistance coefficient, whose smoothing width follows it as
+        ``max(0.3*kappa, 1e-4) * mdot_ref``.  A rung given as a ``(kappa, eps)`` pair sets the two
+        independently, ``eps`` being a multiple of ``mdot_ref``, which is how a schedule sharpens
+        the width without carrying an artificial resistance it does not need.  A rung that fails
+        after an earlier one converged is skipped, so the state and the width of the finest rung
+        that did converge are the ones returned.
     kappa_scale : {"dp", "absolute"}, optional
         How the schedule's artificial-friction coefficient is sized.  ``"dp"`` (default)
         multiplies each ``kappa`` by the friction resistance ``min(domain_max_dp(prob) /
@@ -766,7 +810,8 @@ def solve(
         any recovery, and any subsonic-scope re-solve), so on the first solve of a session it also
         carries the one-off compilation of the kernels, which typically dwarfs the solve itself.
         Time a second solve to measure the solver rather than the compiler.  ``iterations`` is
-        likewise the total over every attempt, and ``recovery`` names the one that succeeded.
+        likewise the total over every attempt, ``recovery`` names the one that succeeded, and
+        ``eps`` is the smoothing width the returned state satisfies the equations at.
 
     Notes
     -----
@@ -860,8 +905,10 @@ def _solve_attempt(
     # realized inflow at each continuation stage (kept constant within a stage).
     seed_mass, p_scale, seed_h = float(prob.var_scale[0]), float(prob.var_scale[1]), float(prob.var_scale[2])
     degrees = np.diff(prob.row_ptr)
-    for kappa in kappa_stages:
-        eps = _stage_eps(mdot_ref, kappa)
+    eps_final = float("nan")
+    rungs = _rungs(kappa_stages)
+    for index, (kappa, eps_coefficient) in enumerate(rungs):
+        eps = _stage_eps(mdot_ref, kappa) if eps_coefficient is None else eps_coefficient * mdot_ref
         if adaptive_scale:
             mass, h = measure_inflow_scales(prob, x2d, seed_mass, seed_h)
             n_scalars = prob.n_solve - 3  # composition mixture fractions + the optional burnt marker
@@ -869,15 +916,23 @@ def _solve_attempt(
         else:
             res_scale, var_scale = prob.res_scale, prob.var_scale
         reporter.stage_start(kappa, eps, res_scale)
-        # eps tracks the dimensionless kappa; the kernel friction uses the scaled coefficient.
-        x2d, converged, it, norm = _solve_stage(
+        # eps tracks the dimensionless kappa unless the rung set it; the kernel friction uses the
+        # scaled coefficient.
+        x_rung, converged_rung, it, norm_rung = _solve_stage(
             prob, x2d, eps, kappa * r_art, tol, max_iter, history, res_scale, var_scale, reporter
         )
         total_it += it
-        reporter.stage_end(kappa, it, norm, converged)
-        if not converged and kappa == 0.0:
+        reporter.stage_end(kappa, it, norm_rung, converged_rung)
+        if converged_rung:
+            x2d, converged, norm, eps_final = x_rung, True, norm_rung, eps
+        elif not converged:
+            # Nothing has converged yet, so carry the rung's state on: it is the best available
+            # start for the next rung, and the state a failure is reported on.
+            x2d, norm = x_rung, norm_rung
+        # A rung that fails after an earlier one converged is skipped, keeping the converged state
+        # and the width it belongs to.  The last rung is the only one whose failure ends the solve.
+        if not converged and index == len(rungs) - 1:
             reporter.failure(prob, x2d, kappa)
-            break
 
     # Subsonic-scope backstop.  The steady residual admits a spurious *supersonic* isentropic
     # root beside the physical subsonic one at over-critical operating points, and a cold seed
@@ -904,7 +959,7 @@ def _solve_attempt(
             )
             rec_m = float(np.max(np.abs(states_table(prob, recov.x, caloric=False)[ES_M, :].real)))
             if recov.converged and rec_m < m_max:
-                x2d, converged, norm = recov.x, recov.converged, recov.residual_norm
+                x2d, converged, norm, eps_final = recov.x, recov.converged, recov.residual_norm, recov.eps
                 total_it += recov.iterations
                 m_max = rec_m
             if m_max > SUPERSONIC_REJECT:
@@ -933,4 +988,5 @@ def _solve_attempt(
         residual_norm=norm,
         history=history,
         elapsed=time.perf_counter() - t_start,
+        eps=eps_final,
     )

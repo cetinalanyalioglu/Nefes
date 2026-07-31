@@ -131,30 +131,41 @@ One such place is the undetermined split of a perfectly symmetric branching netw
 The solver adapts the damping per iteration, raising it when a step fails to reduce the residual and lowering it as the iteration homes in.
 Robustness far from the solution and speed near it are thereby traded automatically.
 
-## The artificial-resistance continuation {#sec-solver-continuation}
+## The continuation {#sec-solver-continuation}
 
 One structural difficulty remains beyond the reach of the damped Newton step.
-In a network driven only by pressure boundary conditions, the residuals have zero first-order sensitivity to the flows at the quiescent state, so no step can start the flow moving (see [well-posedness](well-posedness.md#sec-wellposed-zero-flow)).
-The cure is a continuation in a physical parameter [@allgower_georg_1990]: a small fictitious friction $\kappa$ added to every pressure-type row.
-This injects first-order flow sensitivity without changing the final answer.
-With the friction active the network behaves like a resistive circuit, in which pressure differences push directly on the flows, and the solver locates the flow pattern readily.
-Hydraulic pipe-network solvers meet the same zero-flow singularity, since their loss law is likewise quadratic in the flow.
-The Jacobian of the global gradient algorithm [@todini_pilati_1988] degenerates at rest, and @elhay_simpson_2011 prove it singular whenever the zero-flow pipes form a loop, or a path between fixed-head nodes, introducing the same linear-surrogate cure.
+A pressure loss is quadratic in the flow, so its flow derivative vanishes at rest and the rows belonging to passages at zero flow lose their sensitivity to the very unknown they determine (see [well-posedness](well-posedness.md#sec-wellposed-zero-flow)).
+Hydraulic pipe-network solvers meet the same singularity, since their loss law is likewise quadratic.
+The Jacobian of the global gradient algorithm [@todini_pilati_1988] degenerates at rest, and @elhay_simpson_2011 prove it singular whenever the zero-flow pipes form a loop, or a path between fixed-head nodes, introducing a linear surrogate as the cure.
+The solver answers it by continuation [@allgower_georg_1990], solving a sequence of regularized problems in which each is warm-started from the last and the sequence ends at the exact equations.
 
-Upon convergence the artificial resistance must vanish.
-Therefore, it is applied through a sequence of stages, given as:
+Two terms in the discrete equations can restore the rank the quadratic coupling surrenders, and they act independently.
+The artificial resistance is one, being linear in the flow, and it holds the smallest singular value of the Jacobian at a floor set by $\kappa$.
+The smoothing width is the other.
+It is present in any case, since the loss law is regularized as $\dot m\,\sqrt{\dot m^2 + \varepsilon^2}$ so that the residual stays complex-analytic (see [derivatives and smooth switches](derivatives.qmd#sec-smooth-switches)), and the flow derivative of that form at rest is $\varepsilon$ rather than zero.
+Measured on a two-branch loop at exactly zero flow, the smallest singular value falls in proportion to $\varepsilon$ with $\kappa = 0$, and saturates at the $\kappa$ floor once the artificial resistance is present.
+
+Because the width is there regardless, it is the one the schedule drives.
+The stages are widths, given as:
 
 $$
-\kappa \in \{0.1,\ 0.01,\ 0\},
+\varepsilon / \dot m_{\text{ref}} \in \{3\times10^{-2},\ 3\times10^{-3},\ 10^{-4},\ 10^{-6},\ 10^{-8}\},\qquad \kappa = 0,
 $$
 
-each stage warm-started from the previous solution, with a smoothing width $\varepsilon = \max(0.3\kappa,\ 10^{-4})\,\dot m_{\text{ref}}$ that rounds the transport upwind switches and the other regularized formulas (see [transport](transport.qmd) and [derivatives and smooth switches](derivatives.qmd#sec-smooth-switches)).
-At $\kappa = 0.1$, $0.01$, and $0$ this gives $\varepsilon = 0.03$, $0.001$, and $10^{-4}$ times $\dot m_{\text{ref}}$ respectively, sharpening toward the exact, friction-free equations on the final stage.
-This is a continuation in a physical parameter rather than a numerical device.
-Every intermediate problem is a well-posed resistive network, and only the limit $\kappa \to 0$ restores the original equations, reached along a path that stays nonsingular throughout (tests: `test_quiescent_cold_start_converges`, `test_long_serial_chain_cold_start`, `test_many_parallel_branches_converge`).
-Here the treatment also parts from the hydraulic-network practice it otherwise shares.
+each stage warm-started from the previous solution, and a stage that fails is skipped rather than fatal, so the state and the width of the finest stage that did converge are the ones returned.
+The opening width is what lets a branch reverse: a manifold whose high-pressure outlet feeds back into its junction does not find that direction from a start at $10^{-4}$, and does from $3\times10^{-2}$ (test: `test_a_branch_that_reverses_needs_the_wide_opening_rung`).
+The stages below $10^{-4}$ remove what the width leaves in the answer.
+That imprint is second order in $\varepsilon$, as $\sqrt{\dot m^2+\varepsilon^2} = |\dot m| + \varepsilon^2/2|\dot m| + O(\varepsilon^4)$ implies, and it reaches zero in double precision by $\varepsilon = 10^{-6}\dot m_{\text{ref}}$.
+Those stages cost one iteration or none, since a state converged at one width already satisfies the sharper equations to tolerance.
+On the Greyvenstein–Laurie network the imprint falls as $6.8\times10^{-4} \to 7.6\times10^{-7} \to 0$ across the last three stages.
+
+The artificial resistance therefore has no place in the default schedule, and none of its stages carries one.
+It is kept for the longer schedule a failed solve is retried with, where opening it wide is one of the starts worth trying.
+The quiescent start does not depend on it: a two-branch loop between fixed pressures, which is the configuration @elhay_simpson_2011 prove singular, converges from exactly zero flow at $\kappa = 0$ and $\varepsilon = 10^{-12}\dot m_{\text{ref}}$ in eight iterations (tests: `test_quiescent_cold_start_converges`, `test_long_serial_chain_cold_start`, `test_many_parallel_branches_converge`).
+
+Here the treatment parts from the hydraulic-network practice it otherwise shares.
 There the linear surrogate is applied locally and kept permanently, which perturbs the solution the solver converges to, and @gorev_2022 report that the treatment in present use can converge to distinctly inaccurate results on networks containing low-resistance pipes.
-Driving $\kappa$ to zero instead leaves no trace of the regularization in the converged state.
+Sharpening the width to zero instead leaves no trace of the regularization in the converged state, and the schedule sharpens it until the answer stops moving.
 
 ## When the start is the difficulty {#sec-solver-restart}
 

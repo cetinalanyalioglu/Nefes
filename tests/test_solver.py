@@ -9,7 +9,7 @@ from nefes.assembly.recover import ES_HT, ES_M, ES_MDOT, ES_P, ES_PT
 from nefes.elements import catalog as cat
 from nefes.shell.build import build_problem
 from nefes.solver import solve
-from nefes.solver.control import initial_guess
+from nefes.solver.control import KAPPA_STAGES, initial_guess
 from nefes.solver.report import states_table
 from nefes.thermo.configure import perfect_gas
 
@@ -168,7 +168,7 @@ def test_verbose_level1_prints_one_line_per_stage(capsys):
     solve(prob, verbose=1)  # one summary line per continuation stage
     out = capsys.readouterr().out
     lines = [ln for ln in out.splitlines() if ln.strip()]
-    assert len(lines) == 3  # default kappa_stages = (0.1, 0.01, 0.0)
+    assert len(lines) == len(KAPPA_STAGES)  # one line per rung of the default schedule
     assert all(ln.startswith("kappa=") and "converged=True" in ln for ln in lines)
 
 

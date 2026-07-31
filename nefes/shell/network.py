@@ -1349,6 +1349,17 @@ class Solution:
         return self.result.residual_norm
 
     @property
+    def eps(self) -> float:
+        """Smoothing width this state satisfies the equations at, in mass-flow units.
+
+        The regularized formulas that stand in for the sharp switches carry this width, so a state
+        converged at one width does not satisfy the equations at another.  Every residual read off
+        this solution uses it.  A state restored from a case file without re-solving reports
+        ``nan``, since the file does not record it.
+        """
+        return float(getattr(self.result, "eps", float("nan")))
+
+    @property
     def recovery(self) -> str:
         """Which retry produced this state, empty where the first attempt converged.
 
@@ -1564,8 +1575,17 @@ class Solution:
         dict
             ``{label: scaled_residual}`` for every equation, in residual-row order.
         """
-        labels, _R, R_hat = residual_breakdown(self.problem, self.result.x)
+        labels, _R, R_hat = residual_breakdown(self.problem, self.result.x, eps=self._converged_eps())
         return {label: float(v) for label, v in zip(labels, R_hat)}
+
+    def _converged_eps(self) -> Optional[float]:
+        """The width this state converged at, or ``None`` where it was not solved here.
+
+        A state satisfies the equations at the width it was converged at and no other, so every
+        later residual evaluation takes that width rather than re-deriving one.
+        """
+        eps = getattr(self.result, "eps", float("nan"))
+        return None if eps != eps else float(eps)  # nan marks a restored state
 
     def print_residuals(
         self, sort: bool = True, top: Optional[int] = None, precision: int = 4, file: Optional[TextIO] = None
@@ -1585,7 +1605,15 @@ class Solution:
         file : file-like, optional
             Destination stream forwarded to :func:`print` (default ``sys.stdout``).
         """
-        print_residuals(self.problem, self.result.x, sort=sort, top=top, precision=precision, file=file)
+        print_residuals(
+            self.problem,
+            self.result.x,
+            eps=self._converged_eps(),
+            sort=sort,
+            top=top,
+            precision=precision,
+            file=file,
+        )
 
     def edge(self, e: int) -> dict:
         """Return a ``{field: value}`` dict of all derived quantities on edge ``e``."""

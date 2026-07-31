@@ -319,15 +319,35 @@ With no argument, `SpeciesDatabase()` reads the packaged database (`nefes/thermo
 sol = net.solve(
     x0=None,  # (3, E) initial state; default is a uniform co-directional guess
     tol=1e-10,  # convergence tolerance on the scaled residual 2-norm
-    max_iter=80,  # Newton iterations per continuation stage
-    kappa_stages=(0.1, 0.01, 0.0),  # artificial-resistance continuation schedule (warm-started in order)
-    verbose=0,  # 0 silent; 1 per-stage line; 2 per-equation residual breakdown
+    max_iter=80,  # Newton iterations per rung of the schedule
+    verbose=0,  # 0 silent; 1 per-rung line; 2 per-equation residual breakdown
     recover=True,  # retry a failed solve from other starts before reporting it as failed
 )
 ```
 
 A solve that needed one of those retries names it in `sol.recovery`, which is empty otherwise.
 An empty value is the normal outcome; a non-empty one says the seed the solve was given did not reach the solution, which is worth knowing when the same network is about to be solved many times.
+
+### The schedule
+
+By default the solve sharpens the smoothing width over five rungs, from `3e-2` to `1e-8` times the reference mass flow, each warm-started from the last.
+Opening wide is what lets a branch find a direction the seed had wrong; the rungs below `1e-4` remove the width's imprint on the answer, which is second order in it, and cost an iteration or none.
+A rung that fails is skipped, so the state and the width of the finest rung that converged are the ones returned, and `sol.eps` reports that width.
+Leave it unset unless you are studying the solver: it converges on every case measured, and a schedule of your own will more often cost accuracy than buy robustness.
+
+A rung may be given as one number, an artificial-resistance coefficient whose width follows it, or as a `(kappa, eps)` pair that sets the two independently:
+
+```python
+sol = net.solve(kappa_stages=((0.0, 3e-2), (0.0, 1e-8)))  # widths only
+sol = net.solve(kappa_stages=(0.1, 0.01, 0.0))  # artificial resistance, widths derived
+```
+
+### A quiescent network resolves its velocity to the square root of the tolerance
+
+Where the exact answer is no flow, or nearly none, the velocity is not resolved to `tol`.
+Velocity enters the pressure balance through the dynamic head, quadratically, so a pressure residual at `tol` leaves a velocity of order `sqrt(2 tol p_ref / rho)`.
+At the default `tol = 1e-10` that is about `1e-5` of the sound speed.
+Tighten `tol` if a genuinely quiescent state matters, and expect the leftover velocity to fall only as the square root: a hundredfold tighter tolerance buys a tenfold smaller velocity.
 
 For a related operating point, warm-start from a previous state to converge in a few iterations:
 

@@ -8,6 +8,7 @@ import pytest
 from nefes.elements import catalog as cat
 from nefes.io import load_case, load_connectivity
 from nefes.shell import Network
+from nefes.solver.control import KAPPA_STAGES
 from nefes.thermo.configure import perfect_gas
 
 R_AIR, GAMMA = 287.0, 1.4
@@ -235,8 +236,9 @@ def test_residual_groups_partition_and_quadrature():
     assert ids.shape == (sol.problem.n_eq,)
     assert ids.min() >= 0 and ids.max() < len(labels)
 
-    # the per-group 2-norms combine in quadrature to the global convergence norm
-    _lab, _R, R_hat = residual_breakdown(sol.problem, sol.x)
+    # the per-group 2-norms combine in quadrature to the global convergence norm.  The state
+    # satisfies the equations at the width it converged at, so that width is the one to evaluate at.
+    _lab, _R, R_hat = residual_breakdown(sol.problem, sol.x, eps=sol.eps)
     group_norms = [np.linalg.norm(R_hat[ids == g]) for g in range(len(labels))]
     assert np.linalg.norm(group_norms) == pytest.approx(sol.residual_norm, rel=1e-6, abs=1e-14)
 
@@ -272,8 +274,8 @@ def test_solve_verbose2_prints_grouped_table(capsys):
     assert "mass" in out and "pressure" in out and "energy" in out
     assert "total" in out  # the trailing gross-norm column (groups in quadrature)
     assert "||R_hat||=" in out  # the gross-residual stage summary is still printed
-    # the header repeats per continuation stage (3 stages); count its occurrences
-    assert out.count("it       mass") == 3
+    # the header repeats once per rung of the default schedule; count its occurrences
+    assert out.count("it       mass") == len(KAPPA_STAGES)
     # the last per-iteration "total" of a stage equals that stage's gross ||R_hat||
     lines = out.splitlines()
     last_total = None
@@ -308,9 +310,10 @@ def test_solve_verbose_failure_dumps_per_equation(capsys):
     net.add(cat.pressure_outlet(101325.0, Tt_backflow=300.0))
     net.connect(0, 1, 0.10)
     net.connect(1, 2, 0.05)
-    # a 1-iteration cap forces non-convergence; verbose=1 dumps the worst equations.
-    # recover=False keeps the failure: the recovery seeds solve this network from one iteration.
-    sol = net.solve(max_iter=1, verbose=1, recover=False)
+    # a 1-iteration cap on a single rung forces non-convergence; verbose=1 dumps the worst
+    # equations.  recover=False keeps the failure: the recovery seeds solve this network from one
+    # iteration, and the default schedule's later rungs would each get an iteration of their own.
+    sol = net.solve(max_iter=1, verbose=1, recover=False, kappa_stages=(0.0,))
     assert not sol.converged
     out = capsys.readouterr().out
     assert "did not converge" in out

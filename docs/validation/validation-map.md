@@ -20,7 +20,9 @@ The test names are the routines in the codebase and can be run as written.
 | The two pipe closures approach the same hydraulic behavior at low Mach number | Greyvenstein–Laurie pipe network | `test_momentum_formulation_remains_close_in_the_low_mach_regime` |
 | Element residuals are invariant to reversing an edge | direction-convention algebra | `test_edge_direction_invariance` |
 | A long chain converges from exactly zero flow | continuation well-posedness | `test_long_serial_chain_cold_start` |
-| A pressure-driven quiescent network converges | artificial-resistance continuation | `test_quiescent_cold_start_converges` |
+| A pressure-driven quiescent network converges | smoothing width restoring the rank at zero flow | `test_quiescent_cold_start_converges` |
+| The converged answer does not carry the smoothing width | sharpening the width by warm start | `test_sharpening_the_width_removes_its_imprint` |
+| A branch that reverses finds its direction | wide opening rung of the schedule | `test_a_branch_that_reverses_needs_the_wide_opening_rung` |
 | A symmetric branching network resolves its split | Levenberg–Marquardt damping | `test_many_parallel_branches_converge` |
 | Choking saturates the mass flow at the sonic value | critical mass flux | `test_choked_nozzle_saturates_mass_flow` |
 | The critical pressure ratio is the knee of the operating map | $p^\ast/p_t \approx 0.528$ | `test_critical_pressure_ratio_is_the_knee` |

@@ -117,14 +117,14 @@ def test_beyn_finds_multiple_modes_and_grows_probe():
 # --------------------------------------------------------------------------
 
 
-def _duct_net(inlet_bc, outlet_elem, *, pt_in=101325.0, p_out=101325.0, L=LDUCT, area=0.05, mdot_ref=5.0):
+def _duct_net(inlet_bc, outlet_elem, *, pt_in=101325.0, p_out=101325.0, L=LDUCT, area=0.05, mdot_ref=5.0, tol=1e-10):
     net = Network(CFG, p_ref=101325.0, T_ref=300.0, mdot_ref=mdot_ref)
     net.add(cat.total_pressure_inlet(pt_in, 300.0, perturbation_bc=inlet_bc))
     net.add(cat.duct(L))
     net.add(outlet_elem)
     net.connect(0, 1, area)
     net.connect(1, 2, area)
-    sol = net.solve()
+    sol = net.solve(tol=tol)
     assert sol.converged, "mean-flow solve did not converge"
     return net, sol
 
@@ -177,12 +177,18 @@ def test_network_open_closed_quarter_wave():
 def test_network_matches_oracle_lossy_quiescent():
     # hard-wall inlet + reflecting outlet at equal pressure -> (near-)quiescent, R0 = 1, R1 = 0.6.
     R1 = 0.6
+    # The exact mean flow here is u = 0: the duct is lossless, so the total pressure reaches the
+    # outlet unchanged and the outlet pins the static pressure to the same value, leaving no dynamic
+    # head.  Velocity enters that balance quadratically, so the solve resolves it only to the square
+    # root of the pressure tolerance, about 1.2e-5 c at the default tol = 1e-10.  A tighter
+    # tolerance is what makes the state quiescent enough to compare against the quiescent modes.
     _, sol = _duct_net(
         PerturbationBC.hard_wall(),
         cat.pressure_outlet(101325.0, 300.0, perturbation_bc=PerturbationBC.reflection(R1)),
+        tol=1e-14,
     )
     u, c = _uc(sol)
-    assert abs(u) / c < 1e-5  # essentially quiescent
+    assert abs(u) / c < 1e-6  # essentially quiescent
     expected = _analytic_duct_modes(u, c, LDUCT, 1.0, R1, [-1, -2])
     fband = (0.3 * abs(expected[0].real) / (2 * np.pi), 1.3 * abs(expected[1].real) / (2 * np.pi))
     res = eigenmodes(sol.problem, sol.x, fband)

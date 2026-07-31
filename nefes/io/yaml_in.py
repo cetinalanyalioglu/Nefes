@@ -999,11 +999,15 @@ def _restore_solution(net, doc: dict, method: str, dataset: str, solve_kw: dict)
     x0, saved_converged = _saved_state(doc, prob, dataset)
 
     if method == "warm":
-        # A faithfully-saved state is below tol, so a single kappa=0 stage returns at iteration 0
-        # (the pre-Jacobian convergence check) -- a low-cost verification, not a re-solve; a stale
-        # state keeps solving from the excellent start.  The caller may override kappa_stages.
+        # A faithfully-saved state is below tol, so a single stage returns at iteration 0 (the
+        # pre-Jacobian convergence check) -- a low-cost verification, not a re-solve; a stale state
+        # keeps solving from the excellent start.  That stage is the finest rung of the default
+        # schedule, being the width a saved state was converged at, which the file does not record.
+        # The caller may override kappa_stages.
+        from ..solver.control import KAPPA_STAGES
+
         kw = dict(solve_kw)
-        kw.setdefault("kappa_stages", (0.0,))
+        kw.setdefault("kappa_stages", (KAPPA_STAGES[-1],))
         return net.solve(x0=x0, **kw)
     if method == "deserialize":
         if solve_kw:

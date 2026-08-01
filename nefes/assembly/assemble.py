@@ -342,10 +342,20 @@ def residual(prob, x2d, eps, eps_fb, kappa=0.0, est_out=None):
 
     ``est_out``, when given, is the ``(NS_EST, n_edges)`` array the recovered edge state is written
     into.  The pass builds that table in any case, so a caller that needs the recovered state
-    alongside the residual gets it without a second recovery.
+    alongside the residual gets it without a second recovery.  The pass overwrites the buffer
+    rather than adding to it, and its dtype must be the state's: a real buffer on the complex path
+    would drop the derivative seed the complex step carries, and silently.
     """
     R = np.zeros(prob.n_eq, dtype=x2d.dtype)
-    est = np.zeros((NS_EST, prob.n_edges), dtype=x2d.dtype) if est_out is None else est_out
+    if est_out is None:
+        est = np.zeros((NS_EST, prob.n_edges), dtype=x2d.dtype)
+    else:
+        if est_out.dtype != x2d.dtype or est_out.shape != (NS_EST, prob.n_edges):
+            raise ValueError(
+                f"est_out must be a {(NS_EST, prob.n_edges)} array of dtype {x2d.dtype}; "
+                f"got {est_out.shape} of {est_out.dtype}"
+            )
+        est = est_out
     _ASSEMBLE_RESIDUAL(
         prob.edge_model,
         prob.tf,

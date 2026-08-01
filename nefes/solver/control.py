@@ -88,7 +88,10 @@ EPS_FB = 1e-5
 # neither the line search nor the damping turns the iteration back -- only refusing the region does.
 # Measured across the robustness battery and the shipped example models, no converging solve takes
 # an iterate below h/h_t = 0.08 (Mach 7.6) on its way, while the runs that fall into the limit reach
-# 5.6e-4 and below, so this sits about eighty times clear of anything that converges.
+# 5.6e-4 and below, so this sits about eighty times clear of anything that converges.  Those cases
+# are all inside the subsonic scope, which is where the margin comes from.  Should a network ever
+# need a wider excursion, the cost is a rung abandoned and the recovery seeds tried, not a wrong
+# answer: the floor decides which states the iteration may stand on, never what it converges to.
 MIN_STATIC_ENTHALPY_FRACTION = 1e-3
 
 # Default continuation schedule: (artificial resistance, smoothing width), warm-started in order,

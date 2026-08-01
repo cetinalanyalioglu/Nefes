@@ -6,9 +6,10 @@ import numpy as np
 import pytest
 
 import nefes
-from nefes.assembly.recover import ES_MDOT
+from nefes.assembly.recover import ES_HT, ES_MDOT, ES_U
 from nefes.elements import catalog as cat
 from nefes.shell.network import Network
+from nefes.solver import control, solve
 from nefes.solver.control import KAPPA_STAGES, _rungs
 from nefes.solver.report import residual_breakdown, states_table
 from nefes.thermo.configure import perfect_gas
@@ -102,6 +103,37 @@ def test_sharpening_the_width_removes_its_imprint():
     assert _spread(coarse, sharp) > 30.0 * _spread(floor, sharp)
     # the default schedule ends two rungs below the floor, so it agrees with the sharpest
     assert _spread(_quiet(net.solve), sharp) < 1e-9
+
+
+def test_the_merit_refuses_a_state_at_the_vacuum_limit():
+    """A state that has spent its total enthalpy on kinetic energy is not one to step onto.
+
+    The steady residual has a descent path into that limit from some starts, along which the merit
+    falls the whole way, so the line search only turns back if the region itself is refused.
+    """
+    net = _nozzle()
+    sol = _quiet(net.solve)
+    prob, res_scale = sol.problem, sol.problem.res_scale
+    eps = sol.eps
+
+    good, _R = control._merit(prob, sol.x, eps, 0.0, res_scale)
+    assert np.isfinite(good)
+
+    # the same state carrying far more flow: the static enthalpy is then a sliver of the total
+    runaway = sol.x.copy()
+    runaway[0, :] *= 1e4  # Mach 120, and the recovery still returns a state
+    est = states_table(prob, runaway)
+    fraction = float(np.min((est[ES_HT].real - 0.5 * est[ES_U].real ** 2) / est[ES_HT].real))
+    assert fraction < control.MIN_STATIC_ENTHALPY_FRACTION
+    assert not np.isfinite(control._merit(prob, runaway, eps, 0.0, res_scale)[0])
+
+
+def test_a_state_from_another_network_is_refused():
+    """A stale warm start is named rather than solved from, which would run long and reach nothing."""
+    small = _quiet(_nozzle().solve)
+    bigger = _grid().compile()
+    with pytest.raises(ValueError, match="different network"):
+        _quiet(solve, bigger, x0=small.x)
 
 
 def test_a_reverse_wired_chain_converges_under_the_default_schedule():

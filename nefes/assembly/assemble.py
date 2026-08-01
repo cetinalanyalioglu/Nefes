@@ -337,10 +337,15 @@ def _warm_cache(prob):
     return np.zeros((prob.n_edges, width), dtype=np.float64)
 
 
-def residual(prob, x2d, eps, eps_fb, kappa=0.0):
-    """Assemble the residual vector (R) for state ``x2d`` of shape (n_solve, E)."""
+def residual(prob, x2d, eps, eps_fb, kappa=0.0, est_out=None):
+    """Assemble the residual vector (R) for state ``x2d`` of shape (n_solve, E).
+
+    ``est_out``, when given, is the ``(NS_EST, n_edges)`` array the recovered edge state is written
+    into.  The pass builds that table in any case, so a caller that needs the recovered state
+    alongside the residual gets it without a second recovery.
+    """
     R = np.zeros(prob.n_eq, dtype=x2d.dtype)
-    est = np.zeros((NS_EST, prob.n_edges), dtype=x2d.dtype)
+    est = np.zeros((NS_EST, prob.n_edges), dtype=x2d.dtype) if est_out is None else est_out
     _ASSEMBLE_RESIDUAL(
         prob.edge_model,
         prob.tf,

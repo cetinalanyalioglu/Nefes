@@ -131,6 +131,16 @@ One such place is the undetermined split of a perfectly symmetric branching netw
 The solver adapts the damping per iteration, raising it when a step fails to reduce the residual and lowering it as the iteration homes in.
 Robustness far from the solution and speed near it are thereby traded automatically.
 
+Descent alone does not bound where the iteration may go, because the residual has one region the line search will walk into unopposed.
+Spending an edge's total enthalpy on kinetic energy drives its static enthalpy $h = h_t - u^2/2$ toward zero, which is the vacuum limit.
+From certain starts the scaled residual norm falls monotonically the whole way there, so every step along that path is a genuine descent step.
+Neither a shorter step nor a heavier damping turns it back.
+The solver therefore refuses the region rather than the step: a state holding less than a thousandth of its total enthalpy as static, about Mach $71$, is given an infinite merit.
+The line search then shortens the step instead of accepting it.
+That bound lies far outside the modeled scope by construction.
+No converging solve across the shipped example models and the robustness battery takes an iterate below eight hundredths, so the bound sits roughly eighty times clear of anything that reaches an answer.
+Refusing the region leaves every converged state and iteration count of that set unchanged (test: `test_the_merit_refuses_a_state_at_the_vacuum_limit`).
+
 ## The continuation {#sec-solver-continuation}
 
 One structural difficulty remains beyond the reach of the damped Newton step.

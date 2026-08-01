@@ -41,7 +41,7 @@ from typing import List
 import numpy as np
 
 from ..assembly.assemble import jacobian, residual
-from ..assembly.recover import ES_M
+from ..assembly.recover import ES_HT, ES_M, ES_U, NS_EST
 from ..assembly.scaling import compose_scales, measure_inflow_scales
 from ..config import config
 from ..elements.ids import (
@@ -78,6 +78,18 @@ SUPERSONIC_REJECT = 1.5
 # regime-switch corner equally well at any flow scale.  Unlike the continuation ``eps`` it
 # does not taper with the schedule; it only regularizes the branch, never the equations.
 EPS_FB = 1e-5
+
+# Least fraction of an edge's total enthalpy that must remain static, h/h_t = 1/(1 + (g-1)/2 M^2),
+# for the state to be one the iteration is allowed to stand on.  Below it the total has gone into
+# kinetic energy and the state is the vacuum limit rather than a flow: the value here is M ~ 71.
+# The merit of such a state is infinite, so the line search refuses the step and shortens it.
+# This is not a scope test, and it is deliberately far outside the scope.  The steady residual has a
+# descent path from certain starts into that limit, along which the merit falls the whole way, so
+# neither the line search nor the damping turns the iteration back -- only refusing the region does.
+# Measured across the robustness battery and the shipped example models, no converging solve takes
+# an iterate below h/h_t = 0.08 (Mach 7.6) on its way, while the runs that fall into the limit reach
+# 5.6e-4 and below, so this sits about eighty times clear of anything that converges.
+MIN_STATIC_ENTHALPY_FRACTION = 1e-3
 
 # Default continuation schedule: (artificial resistance, smoothing width), warm-started in order,
 # the width a multiple of mdot_ref.  The opening rung is wide enough for a reversing branch to find
@@ -568,7 +580,7 @@ class SolveResult:
 
 
 def _merit(prob, x2d, eps, kappa, res_scale):
-    """Scaled residual 2-norm; +inf if the state is non-physical.
+    """Scaled residual 2-norm; +inf if the state is non-physical or outside the modeled scope.
 
     Pressure must stay positive for every model.
     The transported scalar in row 2 is the absolute total enthalpy ``h_t``.
@@ -578,17 +590,30 @@ def _merit(prob, x2d, eps, kappa, res_scale):
     The positivity check therefore applies only to the perfect gas, and the closure then
     enforces the physicality of a reacting state, since a failed ``h -> T`` inversion raises and
     is caught below.
+
+    Both tests read the solved unknowns, which cannot show how much of the total enthalpy is left
+    after the kinetic part is taken out.  The assembly recovers that as it goes, so the last test
+    reads the table it fills rather than paying for a second recovery: an edge holding less than
+    ``MIN_STATIC_ENTHALPY_FRACTION`` of its total is at the vacuum limit, not in flow.
+    That test is the perfect gas's for the same reason the positivity one is.  A reacting network
+    carries formation-inclusive enthalpies, so a fraction of the total is not a measure of anything
+    there, and its closure raises on a state it cannot invert.
     """
     if np.any(x2d[1, :] <= 0.0):
         return np.inf, None
     if prob.model_id == PERFECT_GAS and np.any(x2d[2, :] <= 0.0):
         return np.inf, None
+    est = np.zeros((NS_EST, prob.n_edges), dtype=x2d.dtype)
     try:
-        R = residual(prob, x2d, eps, EPS_FB, kappa)
+        R = residual(prob, x2d, eps, EPS_FB, kappa, est_out=est)
     except Exception:
         return np.inf, None
     if not np.all(np.isfinite(R)):
         return np.inf, None
+    if prob.model_id == PERFECT_GAS:
+        u, h_t = est[ES_U, :].real, est[ES_HT, :].real
+        if np.any(h_t - 0.5 * u * u <= MIN_STATIC_ENTHALPY_FRACTION * h_t):
+            return np.inf, None
     R_hat = R / res_scale
     return float(np.linalg.norm(R_hat)), R
 
@@ -878,6 +903,13 @@ def _solve_attempt(
         raise ValueError(f"kappa_scale must be 'dp' or 'absolute'; got {kappa_scale!r}")
     if x0 is not None:
         x2d = np.array(x0, dtype=np.float64)
+        if x2d.shape != (prob.n_solve, prob.n_edges):
+            # A state saved from a network that has since changed shape is the usual way here, and
+            # solving from it produces a long run to nothing rather than an answer.  Say so instead.
+            raise ValueError(
+                f"x0 has shape {x2d.shape} but this network needs "
+                f"{(prob.n_solve, prob.n_edges)} (rows, edges); it belongs to a different network"
+            )
     elif prob.model_id == EQ_KERNEL or np.any(np.asarray(prob.node_rid) == FLAME_HEAT_RELEASE):
         # A physically-seeded per-edge guess is needed wherever h_t spans a wide range between
         # edges, which a uniform guess cannot straddle: a reacting network (unburnt and burnt

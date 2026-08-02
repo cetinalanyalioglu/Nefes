@@ -37,7 +37,7 @@ Every part of the API follows from these; getting one wrong produces a wrong or 
 - **Area is a property of the edge, not the element.** An area-change element reads the differing areas of its two incident edges; there is no area argument on the factory.
 - The solver **discovers** flow directions, choke points, and the operating state. Edge directions are bookkeeping; the solution is invariant to them.
 - The **acoustic layer is a linearization around a converged mean flow**, not a second solver. Always solve the mean flow first.
-- Present scope is **subsonic** (flowing or quiescent). A model that wants a supersonic mean will not converge to a physical state.
+- Present scope is **subsonic** (flowing or quiescent). `solve()` guards the subsonic branch automatically and warns when the mean is genuinely supersonic, rather than returning it silently.
 
 ## The non-negotiable loop
 
@@ -82,7 +82,7 @@ Hallucinated calls are the dominant failure mode: `PerturbationBC.excitation`, `
 
 Short list; the symptom -> cause -> fix detail is in `docs/best-practices.md` and `docs/reference/modeling-guide.md`.
 
-- **`junction` feeding a fast branch has no steady solution.** Use `splitter` wherever a plenum distributes to fast branches; reserve `junction` for low-Mach merges of comparable streams.
+- **A `junction` merge must have every inflow pinned.** A bare pair of total-pressure feeds into one junction is under-determined; give each inflow a prescribed rate or a branch resistance. For an exactly lossless distribution plenum use `lossless_splitter()`, since the default `junction()` leaves a small residual loss that grows with the inflow's dynamic head; for prescribed split fractions use `forced_splitter(...)`.
 - **Total vs. static pressure.** Inlets pin *total* pressure; outlets pin *static* pressure; loss elements are total-pressure relations. Misreading this shifts the whole operating point.
 - **Area lives on edges.** Model an area change by giving the two incident edges different areas.
 - **Subsonic only.** Keep throats at or below sonic; model a choked exit with `choked_nozzle_outlet`, not a resolved M=1 throat.

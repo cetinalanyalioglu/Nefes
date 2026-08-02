@@ -73,6 +73,8 @@ The residual id is the spine; every table below is keyed on it. Touch, in order:
 
 Numba caches compiled kernels. After editing an `@njit` kernel a stale cache can mask the change, so if results look unchanged after an edit, clear the numba artifacts under `nefes/**/__pycache__/` (both `*.nbi` / `*.nbc` in `assembly/` and `elements/` — the assembly layer caches calls into the element kernels) or run with `NUMBA_DISABLE_JIT=1`. This is a productivity trap, not a correctness one, but it wastes real time when unrecognized.
 
+The ahead-of-time backend has the same trap at install scale: an accel build (`NEFES_BUILD_ACCEL=1 pip install -e .`) made before a kernel edit keeps serving the old compiled kernels to any session on `NEFES_BACKEND=accel`. Rebuild it after kernel edits, or develop on the default numba backend, which `auto` prefers whenever numba is installed. The backend design lives in `docs/design/compiled-backends.md`.
+
 ## Test and verify
 
 - Run the suite in the project conda env (`environment.yml`) or an editable install (`pip install -e .[dev]`): `pytest` (config in `pyproject.toml`, `testpaths = tests`).
@@ -86,7 +88,7 @@ Keep the notation conventions of `docs/nomenclature.md` and `CLAUDE.md`, and kee
 
 ## The commit gate
 
-- Formatting is enforced by pre-commit (`isort` → `black`/`black-jupyter` → `flake8` → `nbstripout`); a commit that leaves unformatted, lint-failing, or output-bearing-notebook code is rejected. Install once with `pre-commit install`. Line length and lint rules are set in `pyproject.toml` / `.flake8`.
+- Formatting is enforced by pre-commit (`isort` → `black-jupyter` → `flake8` → `nbstripout`); a commit that leaves unformatted, lint-failing, or output-bearing-notebook code is rejected. Install once with `pre-commit install`. Line length and lint rules are set in `pyproject.toml` / `.flake8`.
 - Notebook outputs are never committed (`nbstripout` strips them); plot with plotly and the bundled theme.
 - Commit-message and branch conventions (no authorship/tool references; delete merged branches) live in `CLAUDE.md`.
 

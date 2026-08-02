@@ -124,6 +124,16 @@ def forced_response(prob, x_bar, freqs, *, eps=None, eps_fb=1e-6, u_floor=1e-8, 
             CompositionalNoiseWarning,
             stacklevel=2,
         )
+    if isentropic and node_bc:
+        offenders = [i for i, bc in enumerate(node_bc) if bc is not None and "entropy" in getattr(bc, "driven", ())]
+        if offenders:
+            # The isentropic assembly overwrites every transport row with the pin h = 0, so an
+            # entropy drive's right-hand side would land on a row that no longer transports it
+            # and read back as a spurious field.
+            raise ValueError(
+                f"isentropic (acoustics-only) mode pins the entropy wave to zero, but terminal node(s) "
+                f"{offenders} drive 'entropy'; drop the drive or solve without isentropic"
+            )
     omegas = 2.0 * np.pi * freqs  # operator assembly works in angular frequency (rad/s)
     blocks = build_acoustic_blocks(
         prob, x_bar, eps=eps, eps_fb=eps_fb, u_floor=u_floor, isentropic=isentropic, convected=convected

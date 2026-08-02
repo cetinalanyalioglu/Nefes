@@ -37,7 +37,9 @@ sensing vector (the reference-edge fluctuation it reads).  ``S`` is **low rank**
 (one rank-1 term per source term -- :mod:`nefes.perturbation.operator.stamps`).  The
 matrix-determinant lemma then factors the stability determinant exactly,
 
-    det A = det A_0 * det(I_r + M(omega)),    M(omega) = diag(F) B^T A_0^{-1} A,
+    det A = det A_0 * det(I_r + M(omega)),    M(omega) = diag(F) B^T A_0^{-1} A_inj,
+
+with ``A_inj = [a_1 ... a_r]`` the block of injection columns,
 
 so the modes are the passive resonances of ``A_0`` (stable, for a passive network)
 plus the zeros of ``det(I_r + M)``.  The **return ratio** is ``L = -M`` (rank ``r``,
@@ -435,6 +437,18 @@ class NyquistResponse:
             warnings.warn(
                 f"Nyquist winding {n2:.2f} is not an even integer; the grid may under-resolve a "
                 "crossing (raise the frequency resolution) or A_0 may not be passive.",
+                NyquistWarning,
+                stacklevel=2,
+            )
+        if n < 0:
+            # A negative even winding cannot come from unstable closed-loop modes alone; it is
+            # the signature of an A_0 that is not passive (an unstable or mismodeled passive
+            # resonance), which is exactly when the relative count misleads.  Clamping without
+            # saying so would report "stable" in that one case.
+            warnings.warn(
+                f"Nyquist winding {n2:.2f} has the opposite sign to any unstable closed-loop mode; "
+                "A_0 appears not to be passive (an unstable source-free resonance), so this count "
+                "is not the absolute unstable-mode total -- check n_unstable_passive.",
                 NyquistWarning,
                 stacklevel=2,
             )

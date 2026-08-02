@@ -552,9 +552,9 @@ def excite_perturbation(
         contributes one driven incoming wave per characteristic it spans at this terminal.
         Default ``("acoustic",)``.
     forcing : tuple of int, optional
-        The pair of terminal node ids whose incoming waves are prescribed (default:
-        the network's two terminals).  All of their incoming waves except the driven
-        ones are pinned to zero, so nothing floats at a boundary.
+        The terminal node ids whose incoming waves are prescribed (default: every open
+        terminal).  All of their incoming waves except the driven ones are pinned to
+        zero, so nothing floats at a boundary.
     eps, eps_fb, u_floor : float, optional
         Operator-assembly regularizers forwarded to ``build_acoustic_blocks``.
 

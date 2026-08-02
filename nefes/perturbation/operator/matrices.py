@@ -72,10 +72,11 @@ def wave_signs(u, c, n=3, u_floor=1e-8):
     ndarray
         Length-``n`` array of ``+1`` / ``-1`` propagation signs.
     """
-    s = np.sign(wave_speeds(u, c, n))
+    speeds = wave_speeds(u, c, n)
+    s = np.sign(speeds)
     s[1] = -1.0 if (c - u) > 0 else 1.0  # upstream acoustic: -1 whenever subsonic
     for k in [0] + list(range(2, n)):
-        if abs(wave_speeds(u, c, n)[k]) < u_floor:
+        if abs(speeds[k]) < u_floor:
             s[k] = 1.0
     return s
 

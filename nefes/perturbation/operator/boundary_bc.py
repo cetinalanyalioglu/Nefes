@@ -297,7 +297,12 @@ class PerturbationBC:
         if k == "open_end":
             return -1.0 + 0.0j
         if k == "mean_flow_open_end":
-            return complex(-(1.0 - M) / (1.0 + M))
+            # The convective open end damps whichever way the mean flow runs, so the
+            # coefficient reads the flow Mach magnitude: at an inflow terminal the outward
+            # Mach is negative, and using it signed would invert the coefficient into an
+            # energy-injecting |R| > 1.
+            m = abs(M)
+            return complex(-(1.0 - m) / (1.0 + m))
         if k == "anechoic":
             return 0.0 + 0.0j
         if k == "reflection":

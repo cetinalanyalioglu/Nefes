@@ -599,7 +599,7 @@ def _terminal_scalar_seats(prob, t, bc, e, specify, freq, x_bar):
     ``d_f = 1`` and ``d_k = -xbar_k / (1 - xbar_f)`` for ``k != f``, so ``sum_k xi'_k = 0``.
     The wave therefore trades one stream for another at constant total mass, and is silent,
     carrying no ``mdot'`` and no ``p'``.
-    at no cost passive scalars, which do not partition unity, the seat is the lone scalar itself.
+    For free passive scalars, which do not partition unity, the seat is the lone scalar itself.
     Each involved scalar is seated as a diagonal identity on its own transport row.
     The seated wave still radiates sound downstream wherever the linearization is inherited,
     since the full Jacobian carries composition into acoustics at a flame, an area change, or an
@@ -625,6 +625,7 @@ def _terminal_scalar_seats(prob, t, bc, e, specify, freq, x_bar):
     ns, E, tr0 = int(prob.n_solve), int(prob.n_edges), int(prob.transport_row0)
 
     direction = np.zeros(K, dtype=np.complex128)  # accumulated xi' seat over all driven scalars
+    involved = np.zeros(K, dtype=bool)  # scalars a drive touches, independent of its amplitude
     for fam in families:
         if fam not in names:
             raise ValueError(f"unknown composition wave family {fam!r}; the network transports {list(names)}.")
@@ -647,10 +648,15 @@ def _terminal_scalar_seats(prob, t, bc, e, specify, freq, x_bar):
                     d[k] = -xbar[k] / (1.0 - x_f)
         amp = complex(bc._drive_amplitude(fam, freq))
         direction = direction + amp * d
+        involved |= d != 0.0
 
+    # Seat every scalar the drives touch, not only those with a nonzero amplitude at this
+    # frequency: a frequency-dependent drive may pass through zero mid-sweep (or at the
+    # pattern-probe frequency), and dropping the seat there would leave the transport row
+    # empty -- an exactly singular operator -- rather than a zero-amplitude drive.
     seats = []
     for k in range(K):
-        if direction[k] != 0.0:
+        if involved[k]:
             row = tr0 + (k + 1) * E + e  # stream k's transport row on the terminal edge
             col = ns * e + 3 + k  # stream k's column (band-1 var 3 + k)
             seats.append((row, (col,), np.array([1.0 + 0.0j]), complex(direction[k])))

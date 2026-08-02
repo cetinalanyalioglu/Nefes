@@ -93,3 +93,20 @@ def test_missing_ports_rejects_conversion():
 def test_scattering_basis_must_be_diagonal():
     with pytest.raises(ValueError):
         ScatteringMatrix(FREQS, _rand_tm(3), basis="primitive", ports=(PA, PB))
+
+
+def test_2x2_scattering_rows_are_station_major():
+    """The 2x2 conversion emits rows in the scattering_labels order: (g_a, f_b).
+
+    The classic acoustic identity produces (f_b, g_a); a conversion that kept that order
+    silently exchanged reflection and transmission against the class contract, the N = 3
+    path, and ``acoustic_scattering_matrix``.
+    """
+    T = TransferMatrix(FREQS, _rand_tm(2), basis="char", ports=(PA, PB))
+    S = T.to_scattering().data
+    t = T.data
+    t11, t12, t21, t22 = t[:, 0, 0], t[:, 0, 1], t[:, 1, 0], t[:, 1, 1]
+    np.testing.assert_allclose(S[:, 0, 0], -t21 / t22, rtol=1e-12)  # g_a <- f_a (reflection at a)
+    np.testing.assert_allclose(S[:, 0, 1], 1.0 / t22, rtol=1e-12)  # g_a <- g_b (transmission b->a)
+    np.testing.assert_allclose(S[:, 1, 0], t11 - t12 * t21 / t22, rtol=1e-12)  # f_b <- f_a
+    np.testing.assert_allclose(S[:, 1, 1], t12 / t22, rtol=1e-12)  # f_b <- g_b

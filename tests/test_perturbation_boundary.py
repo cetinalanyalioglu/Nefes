@@ -120,6 +120,30 @@ def test_mean_flow_open_end():
     assert np.allclose(fr.reflection_at(0), R * _roundtrip(LDUCT, u, c, OMEGAS), atol=1e-9)
 
 
+def test_mean_flow_open_end_at_the_inflow_terminal_damps():
+    """An inflow open end reflects with the same convective damping as an outflow one.
+
+    The closure is stamped with the outward-normal Mach, which is negative at an inlet; reading
+    it signed would invert the coefficient into an energy-injecting ``|R| > 1``.  Driving from
+    the outlet and reading the wave returned by the inlet pins the stamped value: at the outlet
+    station ``f/g = R_in exp(-i omega (tau_+ + tau_-))``.
+    """
+    _, sol = _duct_case(
+        PerturbationBC.mean_flow_open_end(), PerturbationBC.anechoic(driven=("acoustic",)), pt_in=115000.0
+    )
+    u, c = _uc(sol)
+    M = u / c
+    R = -(1.0 - M) / (1.0 + M)
+    assert M > 0.2 and abs(R) < 1.0
+    fr = forced_response(sol.problem, sol.x, FREQS)
+    gamma = 1.0 / fr.reflection_at(1)  # f/g at the outlet edge: the inlet's reflection, delayed
+    assert np.allclose(gamma, R * _roundtrip(LDUCT, u, c, OMEGAS), atol=1e-9)
+    # The coefficient itself is direction-symmetric in the outward Mach.
+    bc = PerturbationBC.mean_flow_open_end()
+    for M0 in (0.0, 0.3, 0.7):
+        assert bc.reflection_coefficient(0.0, 1.2, c, -M0) == pytest.approx(bc.reflection_coefficient(0.0, 1.2, c, M0))
+
+
 def test_frequency_dependent_reflection_table():
     f_tab = np.linspace(0.0, 6000.0, 13)  # reflection table in Hz
     R_tab = 0.2 + 0.1j + (f_tab / 6000.0) * (0.5 - 0.2j)  # ramps with frequency

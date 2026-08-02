@@ -519,8 +519,11 @@ def _boundary_split(
         bc = node_bc[t.node] if node_bc is not None and t.node < len(node_bc) else None
         if bc is not None and "acoustic" in getattr(bc, "driven", ()):
             # pass the mean pressure so the choked-nozzle gamma matches the operator assembly
-            # (state form gamma = rho c^2 / p, backend-consistent) rather than the perfect-gas K
-            r = np.array([complex(bc.reflection_coefficient(f, rho, c, mach, p=p)) for f in freqs_arr])
+            # (state form gamma = rho c^2 / p, backend-consistent) rather than the perfect-gas K;
+            # the coefficient reads the outward-normal Mach, exactly as the operator stamped it,
+            # so a tail (inflow) terminal negates the signed edge Mach
+            m_out = -mach if t.at_tail else mach
+            r = np.array([complex(bc.reflection_coefficient(f, rho, c, m_out, p=p)) for f in freqs_arr])
             w_refl = w.copy()
             w_refl[:, t.incoming] = r * w[:, t.outgoing]  # the return wave without the drive
             face_refl = sign * acoustic_intensity(rho, c, mach, w_refl[:, 0], w_refl[:, 1]) * area

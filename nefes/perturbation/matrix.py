@@ -318,8 +318,10 @@ class TransferMatrix(FreqMatrix):
     ``N = 2`` is acoustics-only, ``(f, g)``, with no scalar wave, whereas ``N = 3`` adds the
     entropy amplitude ``h`` as the third characteristic, so a scalar wave is present exactly when
     ``N = 3``.
-    The 2-D case uses the classic 2x2 acoustic conventions, such as ``matrices.tm_fg_to_sm2``,
-    and the 3-D case the general characteristic algebra.
+    The 2-D case uses the classic 2x2 acoustic identities (``matrices.tm_fg_to_sm2`` and its
+    inverse) internally, re-ordered so the emitted scattering rows follow the station-major
+    convention of ``matrices.scattering_labels``; the 3-D case uses the general
+    characteristic algebra.
     """
 
     kind = "transfer"
@@ -357,7 +359,10 @@ class TransferMatrix(FreqMatrix):
         pa, pb = self._require_ports("converting to a scattering matrix")
         T_char = self._to_char_data()
         if self.n == 2:
-            S = mat.tm_fg_to_sm2(T_char)
+            # tm_fg_to_sm2 emits the classic row order (f_b, g_a); the class contract is the
+            # station-major order of ``matrices.scattering_labels`` -- (g_a, f_b), as the
+            # ``n = 3`` path and ``acoustic_scattering_matrix`` produce -- so swap the rows.
+            S = mat.tm_fg_to_sm2(T_char)[:, ::-1, :]
         else:
             S, _in, _out = mat.tm_to_sm(T_char, pa.u, pa.c, pb.u, pb.c)
         out = ScatteringMatrix(self.freqs, S, basis="char", ports=self.ports)
@@ -395,7 +400,9 @@ class ScatteringMatrix(FreqMatrix):
         pa, pb = self._require_ports("converting to a transfer matrix")
         S = self.data if self.basis == "char" else self._scale_to_char()
         if self.n == 2:
-            T = _sm2_to_tm_fg(S)
+            # The stored rows are station-major (g_a, f_b); the classic inverter expects
+            # (f_b, g_a), so swap them back.
+            T = _sm2_to_tm_fg(S[:, ::-1, :])
         else:
             T = mat.sm_to_tm(S, pa.u, pa.c, pb.u, pb.c)
         out = TransferMatrix(self.freqs, T, basis="char", ports=self.ports)

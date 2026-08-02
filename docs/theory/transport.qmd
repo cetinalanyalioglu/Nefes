@@ -18,10 +18,15 @@ Meeting that standard is what turns the plain statement "each edge inherits its 
 
 ## Standing assumptions {#sec-transport-assumptions}
 
-The relations below are posed at a steady operating point, under the [overview](overview.qmd#sec-overview-assumptions-scope) assumptions, of which two are load-bearing here.
+The relations below are posed at a steady operating point, under the [overview](overview.qmd#sec-overview-assumptions-scope) assumptions, of which two are essential here.
 
-1. **Section-averaged edge scalars.** Each carried quantity takes a single representative value on an edge, the section average of the [network abstraction](abstraction.md#sec-abstraction-averages). The true port flux of a convected scalar $\psi$ is $A\,\langle m\,\psi\rangle = \beta_\psi\,\dot m\,\psi_e$, with the profile-shape factor $\beta_\psi$ as in [edge-state closure](governing-equations.md#sec-govern-edge-closure). The transport relation is written for the edge value $\psi_e$.
-2. **Adiabatic elements unless a source is declared.** An element neither adds nor removes the carried scalar except through an explicit lumped source (a flame's heat release, an inline injector), so that in the absence of such a source the scalar is conserved through the element.
+1. **Section-averaged edge scalars.**
+   Each carried quantity takes a single representative value on an edge, the section average of the [network abstraction](abstraction.md#sec-abstraction-averages).
+   The true port flux of a convected scalar $\psi$ is $A\,\langle m\,\psi\rangle = \beta_\psi\,\dot m\,\psi_e$, with the profile-shape factor $\beta_\psi$ as in [edge-state closure](governing-equations.md#sec-govern-edge-closure).
+   The transport relation is written for the edge value $\psi_e$.
+2. **Adiabatic elements unless a source is declared.**
+   An element neither adds nor removes the carried scalar except through an explicit lumped source (a flame's heat release, an inline injector).
+   In the absence of such a source, the scalar is therefore conserved through the element.
 
 Throughout, an edge $e$ carries the signed mass flow $\dot m_e$ along its reference orientation, and $\sigma_{P,e} = \pm 1$ orients that edge at element $P$, being $+1$ if $P$ is the tail and $-1$ if the head.
 The mass leaving $P$ through $e$ is therefore $\dot m^{\text{out}}_{P,e} = \sigma_{P,e}\dot m_e$, and the mass entering is $\dot m^{\text{in}}_{P,e} = -\sigma_{P,e}\dot m_e$.
@@ -45,7 +50,8 @@ H_P \;=\; \frac{\sum_e \dot m^{\text{in}}_{P,e}\,h_{t,e}}{\sum_e \dot m^{\text{i
 $$
 
 where $\dot m^{\text{in}}_{P,e} = -\sigma_{P,e}\dot m_e$ is the mass entering $P$ through edge $e$.
-**It can be read as the *perfect-mixing* statement of a lumped element.** Having no resolved interior, the element blends its incoming streams into one mixed state and offers that single state to every outlet.
+**It can be read as the *perfect-mixing* statement of a lumped element.**
+Having no resolved interior, the element blends its incoming streams into one mixed state and offers that single state to every outlet.
 All outflow ports of one element therefore carry the same total enthalpy.
 How the mass then *splits* between several outlets is set by the pressure relations, not by energy; the thermodynamic state of the mixed stream is single-valued.
 
@@ -57,7 +63,7 @@ $$
 H_P = \frac{3\,(c_p\cdot 300) + 1\,(c_p\cdot 500)}{3 + 1} = c_p\cdot 350\,\mathrm{K},
 $$
 
-that is $T_{t,\text{out}} = 350\,\mathrm{K}$, pulled toward the larger stream as mixing demands; were there two outlets, both would leave at $350\,\mathrm{K}$.
+that is $T_{t,\text{out}} = 350\,\mathrm{K}$, weighted toward the larger stream as mixing demands; were there two outlets, both would leave at $350\,\mathrm{K}$.
 
 The exact-upwind average above is not yet solver-safe, because "inflow port" is a branch on the sign of $\dot m_e$ and the denominator vanishes at zero throughflow.
 Both are removed by replacing the hard positive part with its smooth counterpart, one of the same $C^\infty$ formulas used throughout the residuals (see [derivatives and smooth switches](derivatives.qmd#sec-smooth-switches)):
@@ -86,13 +92,20 @@ h_{t,e} \;=\; \theta(\dot m_e)\, H_{\operatorname{tail}(e)} \;+\; \big(1 - \thet
 \theta(x) = \tfrac{1}{2}\Big(1 + \frac{x}{\sqrt{x^2 + \varepsilon^2}}\Big),
 $$
 
-where $\theta$ is a smoothed Heaviside step (the regularized upwind weight): for clearly positive $\dot m_e$ it tends to $1$ and the edge inherits the tail element's donor, for clearly negative to $0$ and it inherits the head's, and near zero it blends the two — keeping the relation well-behaved at the one state where the physics genuinely cannot decide which side is upstream.
+where $\theta$ is a smoothed Heaviside step, the regularized upwind weight.
+For clearly positive $\dot m_e$ it tends to $1$, so the edge inherits the tail element's donor; for clearly negative $\dot m_e$ it tends to $0$, so the edge inherits the head's.
+Near zero flow it blends the two, which keeps the relation well behaved at the one state where the physics genuinely cannot decide which side is upstream.
 
-Three properties carry the whole design, and the first is the reason the transport belongs on the edge rather than being reassigned between an element's ports.
+Three properties motivate the whole design, and the first is the reason the transport belongs on the edge rather than being reassigned between an element's ports.
 
-1. **No degeneracy.** The equation always carries a coefficient of $1$ on $h_{t,e}$ itself, so it stays independent of the balances as the flow tends to zero and cannot collapse onto another row of the system. Contrast the near-degeneracy a port-assigned convected condition would develop at rest, discussed in [well-posedness](well-posedness.md#sec-wellposed-flux-energy).
-2. **Smoothness.** The weight $\theta$ has no kink anywhere, so the residual and its Jacobian are smooth and complex-analytic through a flow reversal, and the solver may iterate *through* $\dot m_e = 0$ without a special case.
-3. **Asymptotic exactness.** At a converged state with $|\dot m_e| \gg \varepsilon$ the smooth weight differs from the exact upwind value by $\mathcal{O}\!\big((\varepsilon/\dot m_e)^2\big)$. The leak onto the downstream side is $1 - \theta \approx \tfrac{1}{4}(\varepsilon/\dot m_e)^2$, so with the default $\varepsilon = 10^{-4}\,\dot m_{\text{ref}}$ the imprint on the solution lies near the $10^{-8}$ relative level, far below any engineering tolerance (test: `test_passive_tracer_mixes_mass_weighted`, verifying the mass-weighted donor mix).
+1. **No degeneracy.**
+   The equation always carries a coefficient of $1$ on $h_{t,e}$ itself, so it stays independent of the balances as the flow tends to zero and cannot collapse onto another row of the system.
+   Contrast the near-degeneracy a port-assigned convected condition would develop at rest, discussed in [well-posedness](well-posedness.md#sec-wellposed-flux-energy).
+2. **Smoothness.**
+   The weight $\theta$ has no kink anywhere, so the residual and its Jacobian are smooth and complex-analytic through a flow reversal, and the solver may iterate *through* $\dot m_e = 0$ without a special case.
+3. **Asymptotic exactness.**
+   At a converged state with $|\dot m_e| \gg \varepsilon$ the smooth weight differs from the exact upwind value by $\mathcal{O}\!\big((\varepsilon/\dot m_e)^2\big)$.
+   The leak onto the downstream side is $1 - \theta \approx \tfrac{1}{4}(\varepsilon/\dot m_e)^2$, so with the default $\varepsilon = 10^{-4}\,\dot m_{\text{ref}}$ the imprint on the solution lies near the $10^{-8}$ relative level, far below any engineering tolerance (test: `test_passive_tracer_mixes_mass_weighted`, verifying the mass-weighted donor mix).
 
 The first and third properties are visible directly in the shipped weight, plotted in @fig-upwind-weight.
 Its left panel shows how $\theta$ rounds the hard upwind switch over a blend region of width set by $\varepsilon$.
@@ -168,14 +181,14 @@ $$
 $$
 
 where $\phi_e$ is the scalar carried on edge $e$, $\Phi_P$ the donor value element $P$ offers, $w_e$ and $\theta$ are the same smooth weights as for enthalpy, and $\dot S^{\phi}_P$ is any lumped source of $\phi$ within the element.
-This is not an aspiration but the literal shape of the assembly: a single loop over the carried scalars applies the same donor-and-upwind kernel to the total enthalpy ($\phi = h_t$) and to each transported composition scalar in turn.
+The assembly implements this literally: a single loop over the carried scalars applies the same donor-and-upwind kernel to the total enthalpy ($\phi = h_t$) and to each transported composition scalar in turn.
 Total enthalpy is simply the first instance, with $\phi = h_t$, $\Phi_P = H_P$, and $\dot S^{\phi}_P = \dot Q_P$ the lumped heat-release rate; the mixture-fraction transport of reacting flow is the subject of [thermochemistry](thermochemistry.md#sec-thermo-mixture-fractions).
 
 Each new scalar adds exactly one unknown per edge and one transport equation per edge, so the squareness of the system is preserved automatically, without any change to the element rows (see [equation structure](equation-structure.md#sec-eqstruct-transported-scalars)).
 
 **Sources enter through the donor, not the edge.**
 The source term $\dot S^{\phi}_P$ appears only in the donor — the mixed value becomes "what flowed in, plus what the element added, spread over the throughflow mass" — while the per-edge equation is untouched.
-This is the same hook by which a boundary element overrides its donor: because the element owns its donor, sources, specifications, and overrides all belong in one place and none of them alters the equation count.
+This is the same mechanism by which a boundary element overrides its donor: because the element owns its donor, sources, specifications, and overrides all belong in one place and none of them alters the equation count.
 A heat-addition flame is the archetype, raising the outflow total enthalpy by $\dot Q_P/|\dot m|$ through its enthalpy donor, its $|\dot m|$ floored by the same $\varepsilon$ so the jump stays bounded and smooth at zero flow (see [elements](elements.md)).
 One caveat applies: a fixed source with vanishing net throughflow has no bounded steady donor.
 As $\sum_e w_e$ falls to its regularization floor, $\dot S^{\phi}_P / \sum_e w_e$ grows large, and the floor keeps the value finite rather than undefined, but $\varepsilon$-dependent.
@@ -185,8 +198,14 @@ That regime — steady heating of a stagnant junction — is genuinely ill-posed
 
 Mass conservation deliberately stays a nodal balance and is *not* recast as an edge donor–transport pair, for two independent reasons.
 
-1. **Nothing to carry.** The donor–upwind device transports an intensive, per-unit-mass scalar whose edge value is inherited from upstream. The mass flux $\dot m_e$ is the extensive flux itself — the carrier, not the carried — and it *is* the edge unknown; the analogue of $\phi$ for mass is the constant $1$, whose transport equation would be vacuous.
-2. **No defect to repair.** The per-edge form exists to remove the direction-dependent equation *count* of the convected conditions (see [equation structure](equation-structure.md#sec-eqstruct-information-flow)). The mass balance is already direction-invariant in count, at one per element, with $\sigma_{P,e}\dot m_e$ merely changing sign under a reversal. There is therefore no structural discontinuity to absorb, and recasting the balance would only forfeit exact global conservation and reintroduce the very $\dot m \to 0$ degeneracy the edge form was built to avoid.
+1. **Nothing to carry.**
+   The donor-and-upwind device transports an intensive, per-unit-mass scalar whose edge value is inherited from upstream.
+   By contrast, the mass flux $\dot m_e$ is the extensive flux itself — the carrier, not the carried — and it *is* the edge unknown.
+   The analogue of $\phi$ for mass is the constant $1$, whose transport equation would be vacuous.
+2. **No defect to repair.**
+   The per-edge form exists to remove the direction-dependent equation *count* of the convected conditions (see [equation structure](equation-structure.md#sec-eqstruct-information-flow)).
+   The mass balance is already direction-invariant in count, at one per element, with $\sigma_{P,e}\dot m_e$ merely changing sign under a reversal.
+   There is therefore no structural discontinuity to absorb, and recasting the balance would only forfeit exact global conservation and reintroduce the very $\dot m \to 0$ degeneracy the edge form was built to avoid.
 
 The framework therefore conserves mass nodally, while transporting every intensive carried scalar on the edges by the donor-and-upwind pair of this document.
 Those scalars are the total enthalpy today, and the species and progress variables in a reacting network.

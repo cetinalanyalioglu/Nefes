@@ -40,7 +40,8 @@ Each choice serves the robustness requirement directly:
 2. **Static pressure $p$** is the quantity that boundary conditions and junction models naturally constrain, and — unlike the total pressure — it makes the state recovery single-valued, as shown below.
 3. **Total enthalpy $h_t$** is the quantity transported with the flow and conserved through every adiabatic element, which renders the energy balances nearly linear.
 
-Every other quantity — density, velocity, temperature, sound speed, Mach number, total pressure — is a *dependent* quantity, recovered from this triple and the port area, and the recovery is single-valued for this choice, a property that alternative triples do not share.
+Every other quantity — density, velocity, temperature, sound speed, Mach number, total pressure — is a *dependent* quantity, recovered from this triple and the port area.
+For this choice the recovery is single-valued, a property that alternative triples do not share.
 
 ## State recovery as a thermodynamic closure {#sec-state-recovery-closure}
 
@@ -56,7 +57,8 @@ h = h_t - \tfrac{1}{2}u^2 = h_t - \frac{m^2}{2\varrho^2}.
 $$
 
 The thermodynamic coupling is the equation of state, which the closure supplies: given the static enthalpy and the pressure, it returns the density.
-Consistency between the two — the density assumed in the kinematic coupling and the density the equation of state predicts at the resulting static enthalpy — is one scalar equation in one unknown, the density, and its root is the recovered state.
+Consistency between the two — the density assumed in the kinematic coupling and the density the equation of state predicts at the resulting static enthalpy — is one scalar equation in one unknown, the density.
+The root of that equation is the recovered state.
 The closure enters this construction *only* through the equation of state and its derivatives; the derivatives matter as much as the values, because they are what the recovery hands to the exact-Jacobian layer (see the complex-step section below).
 
 ### The perfect-gas instance
@@ -90,7 +92,8 @@ $$
 
 while $F \to -\infty$ as $\varrho \to \varrho_{\min}^+$ and $F \to +\infty$ as $\varrho \to \infty$, so $F$ rises monotonically through a single zero.
 The density therefore exists and is unique for *every* value of $\dot m$ — positive, negative, zero, subsonic, or supersonic — provided only that $p > 0$ and $h_t > 0$.
-At the root, $H = p\Gamma/\varrho > 0$, so the recovered static temperature $T = H/c_p$ is automatically positive; and since $F(p\Gamma/h_t) \le 0$, a safeguarded Newton iteration started at the always-admissible point $p\Gamma/h_t$ converges unconditionally (tests: `test_real_root_matches_brentq` across the mass-flux range, `test_round_trip_physical_state` for the full recovered state).
+At the root, $H = p\Gamma/\varrho > 0$, so the recovered static temperature $T = H/c_p$ is automatically positive.
+Since $F(p\Gamma/h_t) \le 0$, a safeguarded Newton iteration started at the always-admissible point $p\Gamma/h_t$ converges unconditionally (tests: `test_real_root_matches_brentq` across the mass-flux range, `test_round_trip_physical_state` for the full recovered state).
 This single-crossing behaviour is shown in @fig-density-root, for a fixed port swept from quiescent through subsonic to supersonic; every quantity is recomputed from the shipped `pg_solve_density` kernel, so the recovered roots (marked) are the exact ones the solver would find.
 
 ```{python}
@@ -156,7 +159,8 @@ fig
 
 ### The reacting instance
 
-For a chemical-equilibrium mixture the same two couplings hold, and only the equation of state changes: density and temperature no longer follow from $\varrho = p/(RT)$ with constant $c_p$, but from an equilibrium solve at the given pressure, composition, and static enthalpy.
+For a chemical-equilibrium mixture the same two couplings hold, and only the equation of state changes.
+Density and temperature no longer follow from $\varrho = p/(RT)$ with constant $c_p$; they come instead from an equilibrium solve at the given pressure, composition, and static enthalpy.
 The scalar consistency root is then taken on the static enthalpy, wrapped around the equilibrium solve, and it likewise carries the kinetic-energy coupling exactly.
 Hence the reacting recovery returns the *exact* static state rather than the $\mathcal{O}(M^2)$ approximation $h \approx h_t$.
 Thermochemistry covers the equilibrium closure, the transported mixture fractions it reads, and the marker-gated frozen and burnt blend (see [thermochemistry](thermochemistry.md)).
@@ -185,8 +189,8 @@ $$
 where the partial derivatives are evaluated at the converged real root and are furnished by the closure (here, the perfect gas).
 This introduces no approximation.
 Being exact, the implicit-function relation gives the recovered density the exact derivative even though a branching iteration produced the root, so the complex-step Jacobian of the whole solver stays exact to machine precision.
-Closure-independence holds too, since the reacting recovery splices its seed by the same theorem, using the equilibrium closure's derivatives.
-One implementation serves both paths: it returns the bare real root on the real path, and adds the spliced imaginary part on the seeded path.
+Closure-independence holds too, since the reacting recovery attaches its seed by the same theorem, using the equilibrium closure's derivatives.
+One implementation serves both paths: it returns the bare real root on the real path, and adds the attached imaginary part on the seeded path.
 
 ## Derived state {#sec-state-derived-state}
 
@@ -255,7 +259,7 @@ fig2.update_layout(xaxis_title="Mach number  M", yaxis_title="ṁ √T_t / (A p_
 fig2
 ```
 
-A solver whose intermediate iterates roam freely would meet every one of these features as a failure point, and a solver that must *discover* the flow regime cannot be handed this branch fork at its innermost step.
+A solver whose intermediate iterates are unconstrained would meet every one of these features as a failure point, and a solver that must *discover* the flow regime cannot be handed this branch fork at its innermost step.
 Choosing static $p$ rather than $p_t$ collapses the fork to the single monotone root proved above, which is the whole reason for the variable set of this framework.
 
 With the state recovered on every edge, how the balances and transport relations are counted and assigned is [equation structure](equation-structure.md).

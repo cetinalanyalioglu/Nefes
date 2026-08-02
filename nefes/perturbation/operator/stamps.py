@@ -20,11 +20,11 @@ The omega-dependent blocks and terminal closures:
 
 ``build_storage`` assembles the storage ``M`` block -- the ``d/dt integral_V U``
 term dropped at steady state.  It is populated per element through a small
-registry (``_STORAGE_BUILDERS``, keyed by residual id): a finite-volume
+registry (``_STORAGE_BUILDERS``, keyed by residual id).  A finite-volume
 :func:`~nefes.elements.catalog.cavity` contributes its mass-row compliance, the
 inline pressure elements their per-port compliance + series inertance, and the
-manifolds their chamber compliance + per-branch neck inertance -- all from
-length/volume inputs read off the same per-port layer.  ``M`` enters the
+manifolds their chamber compliance + per-branch neck inertance.  All of these
+come from length/volume inputs read off the same per-port layer.  ``M`` enters the
 operator as ``i*omega*M``, and its stored energy enters the acoustic-power
 ledger (:func:`nefes.perturbation.fields.power._lumped_storage_energy`).
 

@@ -4,7 +4,7 @@ A :class:`nefes.thermo.SpeciesSet` (the species *data* -- NASA polynomials and
 the element matrix, all chemical equilibrium needs) is packed into the immutable
 ``(tf, ti)`` array bundle together with the network's **feed streams**.  A feed
 stream is one distinct injected composition (an oxidizer, a diluent, a fuel,
-...); the network transports one conserved band-1 scalar per stream -- the
+...).  The network transports one conserved band-1 scalar per stream -- the
 **mixture fraction** ``xi_k`` -- and the closures reconstruct everything else by a
 forward blend of ``xi`` (see :mod:`nefes.composition`).  The compiled kernels in
 :mod:`nefes.thermo.kernel` unpack the flat arrays and run the element-potential

@@ -2,7 +2,7 @@
 
 A loaded case (from YAML or built in code) rarely stays fixed: parameter studies, calibration and design sweeps all need the same model solved at many operating points.
 Nefes therefore gives every physical parameter a **name and a dotted address**, and one generic layer to read and write it: `parameters()`, `get`, `set`, `update`, `with_params` and the sweep driver `parameter_study`.
-Parameter writes never touch topology, so the compiled problem keeps its layout and a previous solution remains a valid warm start.
+A parameter write never changes the topology, so the compiled problem keeps its layout and a previous solution remains a valid warm start.
 
 ## Addresses
 
@@ -16,8 +16,8 @@ An address is a dotted `"name.parameter"` string; the head names an element or a
 Element and edge names are assigned at construction (`name=` on the factories, `Network.connect(name=...)`) or by the UI; `Network.add` makes element names unique.
 Note that a factory-default name is always numbered on add (`duct` becomes `duct-1`), so name the elements you intend to address.
 
-Addressing is **fail-closed**: an unknown name or parameter raises immediately, with near-match suggestions, and a batch write resolves every address before anything is written.
-A silent no-op is designed out.
+Addressing **rejects what it does not recognize**: an unknown name or parameter raises immediately, with near-match suggestions, and a batch write resolves every address before anything is written.
+A misspelled address therefore cannot be silently ignored.
 
 ## The inventory
 
@@ -64,11 +64,11 @@ Three write paths warrant a remark:
 
 1. **Composites are rebuilt, never patched.**
    Setting `"orifice.throat_area"` re-runs the orifice factory with the merged parameters and swaps in the fresh spec, so the derived sub-elements and internal edges are regenerated consistently.
-   Editing `sub_elements` or `internal_edges` manually is exactly the drift this design removes.
-2. **Constant-area elements fan out their area.**
+   Editing `sub_elements` or `internal_edges` manually is exactly the inconsistency this design removes.
+2. **Constant-area elements share one area across their edges.**
    A duct, pipe, flame or mass source requires all incident edges to share one area, so `net.set("duct1", area=...)` writes that area to every incident edge (and a single-port boundary's `area` is its one edge).
    An area-change element carries genuinely per-edge areas; address them as `"e3.area"`.
-3. **Object-valued fields go through the same door.**
+3. **Object-valued fields follow the same write path.**
    `perturbation_bc`, `dynamic_source`, `transfer_matrix`, `composition` (paired with `basis`), `marker` and `back_pressure` are set with the same `set`/`update`, validated by type instead of bounds; `set_perturbation_bc` and `set_dynamic_source` remain as named conveniences over it.
    On a reacting network a composition write additionally checks its species against the loaded species set.
 
@@ -81,7 +81,7 @@ base = nefes.load_case("combustor.yaml")
 net  = base.with_params({"inlet.mdot": 0.5})   # base stays pristine
 ```
 
-**The functional `with_params` is the recommended idiom for studies**: the loaded base stays pristine, no state accumulates across sweep points, and each point is safe to solve independently.
+**The functional `with_params` is the recommended idiom for studies**: the loaded base stays unmodified, no state accumulates across sweep points, and each point is safe to solve independently.
 In-place `set`/`update` is the low-level primitive underneath.
 
 Because a parameter write never changes the edge count or order, warm starts chain across points:
@@ -109,10 +109,10 @@ res.probes["M_max"].shape   # (20, 2)
 res.converged               # bool mask, same shape
 ```
 
-By default a non-converged point raises a pointed error; pass `on_fail="continue"` to record it (`converged=False`, probes `NaN`) and carry on.
-Pass `keep_solutions=False` on large sweeps to hold only the probed scalars.
+By default a non-converged point raises an error that names the failing point; pass `on_fail="continue"` to record it (`converged=False`, probes `NaN`) and carry on.
+Pass `keep_solutions=False` on large sweeps to keep only the probed scalars.
 
-For **eigenvalue continuation** over a parameter, the same base plugs into the existing driver through `Network.builder`, which returns the `build(p)` closure `eigenvalue_trajectory` and `nyquist` take:
+For **eigenvalue continuation** over a parameter, the same base serves the existing driver through `Network.builder`, which returns the `build(p)` function that `eigenvalue_trajectory` and `nyquist` accept:
 
 ```python
 traj = eigenvalue_trajectory(
@@ -139,6 +139,6 @@ The object-valued fields are reachable by the same generic `set`, but not all of
 
 The network-level references `p_ref` and `T_ref` (and the advanced `mdot_ref` / `h_ref` seeds) are addressable: they are value parameters that preserve the state-vector dimension, so they are warm-start-safe.
 
-The **gas model is not**: `thermoModel`, the gas constants, the species slate, the reducer and the mechanism file determine the species set and the number of transported scalars.
-Changing any of them reshapes the problem, since `n_solve` changes, and invalidates every warm start.
+The **gas model is not**: `thermoModel`, the gas constants, the species choice, the reducer and the mechanism file determine the species set and the number of transported scalars.
+Changing any of them resizes the problem, since `n_solve` changes, and invalidates every warm start.
 It is therefore a re-specification of the model rather than a parameter change, and it stays behind the explicit construction path, `Network(gas=...)` or the UI Model pane, which forces a cold solve.

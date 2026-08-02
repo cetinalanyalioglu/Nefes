@@ -9,7 +9,7 @@ When in doubt, prefer the patterns in this document over anything found in older
 ## The golden rule
 
 Nefes presents a small, deliberate public surface.
-Use it, and do not reach into internal modules for things the surface already covers.
+Use it, and do not import from internal modules for things the surface already covers.
 
 ```python
 import numpy as np
@@ -101,7 +101,7 @@ spec = net.element("flame")             # the element itself, by name or index
 e = net.edge_between("cold", "flame")   # the edge id joining two elements (e.g. a flame's ref_edge)
 ```
 
-When only one endpoint is known, step the topology instead of hand-counting: `edges_of` gives an element's incident edges (and `nodes_of` inverts it), so you never reach into a private edge list.
+When only one endpoint is known, step the topology instead of hand-counting: `edges_of` gives an element's incident edges (and `nodes_of` inverts it), so you never read a private edge list.
 Both take a name or a node index, and the ids they return index the same edge table as `connect`, so they read straight off a solution (`sol.edge(e)`, `sol.field(name)[e]`).
 
 ```python
@@ -130,7 +130,7 @@ Ports auto-assign in attachment order; pin them only when you must (`edges=[(t, 
 **Do not pass reference scales.**
 `Network(...)` accepts `p_ref`, `T_ref`, `mdot_ref`, `h_ref`, but they are advanced overrides — leave them out.
 The solver reads the operating pressure from the network's own boundaries, and re-measures the mass-flow and enthalpy scales from the realized inflow at solve time, so it self-scales to a 1-bar duct or a 200-bar reacting chamber alike.
-Passing a scale is not just noise: a mismatched `mdot_ref` can nudge the cold start into the wrong basin (it is what put the converging-nozzle solve on the spurious supersonic branch before the subsonic guard existed).
+Passing a scale is not just noise: a mismatched `mdot_ref` can put the cold start in the wrong basin (it is what put the converging-nozzle solve on the spurious supersonic branch before the subsonic guard existed).
 Set one only in the rare case with no pressure boundary and no inflow to measure, and even then prefer letting it auto-derive first.
 
 ### Element catalog (`from nefes.elements import catalog as cat`)
@@ -187,7 +187,9 @@ Sizing helper: `cat.segments_for_frequency(length, sound_speed, f_max, points_pe
 ### Choosing a junction closure
 
 Wherever streams meet or split, use one `junction`; the `recovery` / `K` / `static_pressure` options pick how it closes its pressure equations.
-The two settings worth naming have their own factories — `lossless_splitter()` (`K = 0`) and `ideal_mixer()` (`recovery = 1`) — which build exactly the junction they name and say in the model what the numbers would leave implicit. The common cases:
+The two settings worth naming have their own factories, `lossless_splitter()` (`K = 0`) and `ideal_mixer()` (`recovery = 1`).
+Each builds exactly the junction it names and says in the model what the numbers would leave implicit.
+The common cases:
 
 | You want to model | Use | Why |
 | :-- | :-- | :-- |
@@ -331,9 +333,9 @@ An empty value is the normal outcome; a non-empty one says the seed the solve wa
 ### The schedule
 
 By default the solve sharpens the smoothing width over five rungs, from `3e-2` to `1e-8` times the reference mass flow, each warm-started from the last.
-Opening wide is what lets a branch find a direction the seed had wrong; the rungs below `1e-4` remove the width's imprint on the answer, which is second order in it, and cost an iteration or none.
+Opening wide is what lets a branch find a direction the seed had wrong; the rungs below `1e-4` remove the width's bias in the answer, which is second order in it, and cost an iteration or none.
 A rung that fails is skipped, so the state and the width of the finest rung that converged are the ones returned, and `sol.eps` reports that width.
-Leave it unset unless you are studying the solver: it converges on every case measured, and a schedule of your own will more often cost accuracy than buy robustness.
+Leave it unset unless you are studying the solver: it converges on every case measured, and a schedule of your own will more often cost accuracy than gain robustness.
 
 A rung may be given as one number, an artificial-resistance coefficient whose width follows it, or as a `(kappa, eps)` pair that sets the two independently:
 
@@ -443,7 +445,9 @@ net.with_params({"flame.dynamic_source.gain": 0.5,  # blend the FTF halfway towa
 # a multi-term source indexes its terms: "flame.dynamic_source.terms[1].gain"
 ```
 
-**Layer tags.** Every inventory row carries `layer`: `"mean"` (reshapes the mean flow — feed conditions, lengths, areas) or `"perturbation"` (enters only the acoustic operator — storage volumes, inertance lengths, source and boundary parameters; the mean state is invariant to them by construction).
+**Layer tags.** Every inventory row carries `layer`, either `"mean"` or `"perturbation"`.
+A `"mean"` parameter reshapes the mean flow: feed conditions, lengths, areas.
+A `"perturbation"` parameter enters only the acoustic operator — storage volumes, inertance lengths, source and boundary parameters — and the mean state is invariant to it by construction.
 `net.parameters(layer=...)` filters on it, and the eigenvalue sensitivities use it to skip the mean-flow chain term where it vanishes identically.
 
 ---
@@ -484,7 +488,7 @@ grid.probes["dp"].shape  # (8, 12)
 ```
 
 For stability continuation, prefer `net.eigenvalue_trajectory("address", params, ...)` (or `net.nyquist_stability_map`); it uses `with_params` internally.
-Reach for `net.builder("address")` or a hand-written `build(p)` only when the free drivers need a closure and the change is not a single address.
+Use `net.builder("address")` or a hand-written `build(p)` only when the free drivers need a build function and the change is not a single address.
 
 ---
 
@@ -495,7 +499,9 @@ The linear acoustic/entropy behaviour is solved *on top of a converged mean flow
 **Call the analyses as methods on the `Solution`.**
 The four everyday analyses are bound methods: `sol.eigenmodes(...)`, `sol.forced_response(freqs)`, `sol.perturbation_response(freqs)`, `sol.nyquist_stability(freqs)`.
 Parameter-swept stability belongs on the `Network`: `net.eigenvalue_trajectory(address, params, ...)` and `net.nyquist_stability_map(address, params, freqs)`.
-The free functions in `nefes.perturbation` still exist and also accept a `Solution` as their first argument (`eigenmodes(sol, ...)`, `identify_transfer_function(sol, measured, ...)`, ...); use them for the analyses without a bound method (identification, terminals, verification). The lowest-level `(prob, x_bar)` pair keeps working too, but there is no reason to unpack a `Solution` yourself.
+The free functions in `nefes.perturbation` still exist and also accept a `Solution` as their first argument (`eigenmodes(sol, ...)`, `identify_transfer_function(sol, measured, ...)`, ...).
+Use them for the analyses without a bound method (identification, terminals, verification).
+The lowest-level `(prob, x_bar)` pair keeps working too, but there is no reason to unpack a `Solution` yourself.
 
 **Set the boundary closures first.**
 Each single-port terminal carries a `PerturbationBC`; set it on the element factory or on the network.
@@ -561,7 +567,7 @@ resp.plot_transfer_matrix(0, 2).show()
 
 Use `multiport_scattering_matrix()` when terminals straddle branches; `transfer_matrix(a, b)` assumes a serial path (check `resp.transfer_residual(a, b) ~ 0`).
 
-**Freezing terminals to fold in closed branches.**
+**Freezing terminals to include closed branches.**
 By default `perturbation_response` neutralizes every 1-port terminal into a measurement port.
 Pass `freeze=[node, ...]` to instead hold the listed terminals at their *declared* boundary condition and include them in the operator.
 An interior branch terminated by a wall, such as a closed tuning stub, a side resonator, or a Helmholtz neck, is then removed from the port list, and the network reduces to its genuine open ports.
@@ -633,7 +639,7 @@ sens.failed  # parameters that could not be probed, with reasons
 sens.plot().show()  # ranked bar chart (nefes.plotting.plot_sensitivities)
 ```
 
-A zero-valued parameter (an unset `volume` or `end_correction`) is probed with a small absolute step and ranked by that step's effect, so untapped geometric features still show their leverage.
+A zero-valued parameter (an unset `volume` or `end_correction`) is probed with a small absolute step and ranked by that step's effect, so a geometric feature left at zero still shows its influence.
 Since the derivatives are local slopes, confirm a finite design change with a trajectory (7d).
 A near-degenerate pair warns, because such modes respond to a parameter by splitting, and their individual slopes are ill-conditioned.
 
@@ -710,7 +716,7 @@ A plain table (`tabulated`) is real-axis only and cannot go to the eigensolver.
 Two routes; choose by the physics of the response:
 
 **Impulse-response route (recommended default) — for finite-memory responses.**
-A flame forgets a velocity fluctuation after a convective time; compact elements have no internal resonator.
+A flame's response to a velocity fluctuation decays within a convective time; compact elements have no internal resonator.
 The fit is a finite sum of pure delays, so it has **no poles anywhere** and cannot put anything artificial in a stability window.
 
 Both continuation routes belong under `nefes.perturbation`:
@@ -754,7 +760,7 @@ ident.conditioning  # identifiability diagnostic (large -> ill-posed)
 
 ## 11. Composite elements and acoustic refinement
 
-A composite presents as one element and expands into a small atomic graph at build time; the solver, Jacobian, and perturbation layers never see the composite.
+A composite presents as one element and expands into a small atomic graph at build time; the solver, Jacobian, and perturbation layers never operate on the composite itself.
 For distributed elements (a horn, a con-di nozzle, a friction pipe), the mean flow is exact at any segment count but the *acoustic* response converges as `O(1/N)`.
 Size the segmentation for the top frequency, or drive it automatically:
 
@@ -858,8 +864,9 @@ A reacting save also embeds a companion `"<dataset> chemistry"` dataset by defau
 
 ## 14. Troubleshooting
 
-Nefes fails loudly and rarely: it validates ill-posed setups before solving, the Newton solve is globalized (artificial-resistance continuation plus a Levenberg-Marquardt fallback), and the reacting recovery and boundary-pressure seed reach extreme operating points from a cold start.
-When something does go wrong it is almost always one of a few categories, each with a specific tell.
+Nefes fails rarely, and it reports every failure explicitly.
+It validates ill-posed setups before solving, the Newton solve is globalized (artificial-resistance continuation plus a Levenberg-Marquardt fallback), and the reacting recovery and boundary-pressure seed reach extreme operating points from a cold start.
+When something does go wrong it is almost always one of a few categories, each with a specific symptom.
 
 **When `solve()` raises** the setup is ill-posed, and the failure is caught before or early in the Newton loop with a specific message.
 The causes are: no absolute-pressure reference, meaning two flow-fixing boundaries and nothing pinning pressure; a non-finite or non-positive edge area; a disconnected sub-network; an unknown element type; a supersonic boundary, which is deferred; or an unknown composition species.
@@ -875,27 +882,36 @@ sol.result.history  # the discriminator (below)
 
 The residual `history` tells you which of two very different situations you are in:
 
-- **still decreasing** → it was converging, just ran out of road: warm-start `x0=prev.x` from a nearby solved case (or `parameter_study(warm_start=True)`), or raise `max_iter`.
-- **flat / stalled** → the demand is physically infeasible in subsonic flow (more mass flux than a throat can pass, a heat release the flow cannot absorb). No amount of iterating helps; change the setup — `print_residuals()` names the equation that cannot be met.
+- **still decreasing** → it was converging and stopped only at the iteration limit: warm-start `x0=prev.x` from a nearby solved case (or `parameter_study(warm_start=True)`), or raise `max_iter`.
+- **flat / stalled** → the demand is physically infeasible in subsonic flow (more mass flux than a throat can pass, a heat release the flow cannot absorb).
+  No amount of iterating helps; change the setup — `print_residuals()` names the equation that cannot be met.
 
-High-pressure reacting cold-starts now converge on their own (the seed reads the boundary pressures), so warm-starting is an accelerant, not a necessity.
+High-pressure reacting cold-starts now converge on their own (the seed reads the boundary pressures), so warm-starting speeds the solve rather than enabling it.
 
-**Subsonic scope is enforced automatically.** The steady rows admit a spurious *supersonic* isentropic branch beside the physical subsonic one, and a cold start can occasionally land on it. `solve()` guards against this by detecting a genuinely supersonic edge and re-solving once from a near-stagnation seed that reaches the subsonic branch.
-A bare `net.solve()` therefore returns the subsonic root with no manual seeding, and real choking is untouched, since a throat still pins at M=1. It is on by default; opt out with `nefes.config.enforce_subsonic = False` (or `net.solve(enforce_subsonic=False)`) for the deferred supersonic work. If a case is *genuinely* supersonic in the mean, the re-solve cannot remove it and `solve()` warns rather than returning it silently.
+**Subsonic scope is enforced automatically.** The steady rows admit a spurious *supersonic* isentropic branch beside the physical subsonic one, and a cold start can occasionally land on it.
+`solve()` guards against this by detecting a genuinely supersonic edge and re-solving once from a near-stagnation seed that reaches the subsonic branch.
+A bare `net.solve()` therefore returns the subsonic root with no manual seeding, and real choking is untouched, since a throat still pins at M=1.
+The guard is on by default; opt out with `nefes.config.enforce_subsonic = False` (or `net.solve(enforce_subsonic=False)`) for the deferred supersonic work.
+If a case is *genuinely* supersonic in the mean, the re-solve cannot remove it and `solve()` warns rather than returning it silently.
 
 **When an acoustic analysis raises or will not certify**
 
-- *"non-subsonic / degenerate terminal"* or *"mean Mach >= 1"* — the mean flow is sonic somewhere and the plane-wave split is degenerate at M=1. Model a choked exit with the compact `choked_nozzle_outlet` (which never resolves the sonic point), not a resolved M=1 throat.
-- `eigenmodes` returns `certified=False` with a warning — read it: a mode on the search-region boundary (shift/widen `freq_band`/`growth_band`), near-degenerate modes, or the low-Mach entropy limit (use `isentropic=True`, or read resonances off `forced_response` peaks). The modes found are still meaningful; only the completeness certificate is withheld.
+- *"non-subsonic / degenerate terminal"* or *"mean Mach >= 1"* — the mean flow is sonic somewhere and the plane-wave split is degenerate at M=1.
+  Model a choked exit with the compact `choked_nozzle_outlet` (which never resolves the sonic point), not a resolved M=1 throat.
+- `eigenmodes` returns `certified=False` with a warning — read it.
+  The warning names a mode on the search-region boundary (shift/widen `freq_band`/`growth_band`), near-degenerate modes, or the low-Mach entropy limit (use `isentropic=True`, or read resonances off `forced_response` peaks).
+  The modes found are still meaningful; only the completeness certificate is withheld.
 
 **Analytic-continuation fits — check the fit, not just the call.** Both routes succeed silently even on unsuitable data, so verify quality:
 
 - `fit_impulse_response(...).rms_misfit` — a high value means the memory `duration`/`dt` under-resolves the response (a sharply-delayed FTF needs a finer `dt`; a *ringing* response needs the rational route instead).
-- `rational_fit(...)` on noisy data can scatter spurious poles into the search band — check `fit.poles_in_region(freq_band, growth_band)` (or `continuation_warning(...)`) before trusting eigenmodes near them.
+- `rational_fit(...)` on noisy data can place spurious poles in the search band — check `fit.poles_in_region(freq_band, growth_band)` (or `continuation_warning(...)`) before trusting eigenmodes near them.
 
-**Results computed but flagged.** Some outcomes are valid but carry a warning worth heeding: an unchoked `choked_nozzle_outlet` (`sol.unchoked_nozzles()`), a plane-wave cut-on exceeded (`sol.cuton_report()`), an ill-conditioned identification (`ident.conditioning`). The result is correct for the model; the warning says the assumption is being stretched.
+**Results computed but flagged.** Some outcomes are valid but carry a warning worth heeding: an unchoked `choked_nozzle_outlet` (`sol.unchoked_nozzles()`), a plane-wave cut-on exceeded (`sol.cuton_report()`), an ill-conditioned identification (`ident.conditioning`).
+The result is correct for the model; the warning says the assumption is near its limit.
 
-**The one rule.** Nefes does not silently return a wrong answer: a bad setup raises with a message, a hard problem returns an inspectable `converged=False`, and a stretched assumption warns. A number returned with no warning is trustworthy.
+**The one rule.** Nefes does not silently return a wrong answer: a bad setup raises with a message, a hard problem returns an inspectable `converged=False`, and an assumption near its limit warns.
+A number returned with no warning is trustworthy.
 
 ---
 

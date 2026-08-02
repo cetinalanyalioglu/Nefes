@@ -3,7 +3,7 @@
 Given the reconstructed per-path fields (:func:`nefes.perturbation.fields.modeshape.reconstruct_field`)
 this draws the instantaneous physical perturbation ``Re{psi(x) e^{i theta}}`` against
 developed length and sweeps the phase ``theta`` with a slider + play button, so the
-standing/travelling wave animates.  A static envelope ``+/- |psi(x)|`` frames the
+standing/travelling wave animates.  A static envelope ``+/- |psi(x)|`` bounds the
 oscillation, and compact elements (area changes, junctions, terminals) are marked
 where the field jumps.
 
@@ -11,8 +11,8 @@ The same primitive serves an eigenmode (one shape, complex ``omega``) and a forc
 field (one shape per excited frequency): both reduce to a complex amplitude per
 station, animated over one phase cycle.  Several quantities -- different variables,
 different bases, *and* different modes -- can share one figure: each is an
-:class:`AnimSeries` carrying its own per-path fields and a ``phase_ratio`` so that
-modes of unequal frequency advance at the correct relative rate on a common
+:class:`AnimSeries` carrying its own per-path fields and a ``phase_ratio``.  The
+ratio lets modes of unequal frequency advance at the correct relative rate on a common
 real-time axis (the slowest mode completes one cycle; the rest beat against it).
 """
 

@@ -1,13 +1,14 @@
 """Frequency-domain complex-matrix descriptors: transfer and scattering matrices.
 
-A great deal of the perturbation layer speaks in **complex matrices of frequency** --
+A great deal of the perturbation layer works in **complex matrices of frequency** --
 a 2-port transfer matrix ``T(f)``, a scattering matrix ``S(f)``, a multiport response.
 :class:`TransferMatrix` and :class:`ScatteringMatrix` wrap such a table (shape
 ``(n_f, N, N)``) with the operations that recur: evaluate / re-interpolate on a new grid,
-**analytically continue** it off the real axis (per-entry, via an impulse-response fit or a
-rational fit -- see :meth:`FreqMatrix.continue_`; do this in *scattering* form, whose entries
-are finite-memory responses), convert between variable **bases**
-(``characteristics.basis_matrix``) and between the transfer and scattering forms, and plot.
+convert between variable **bases** (``characteristics.basis_matrix``) and between the
+transfer and scattering forms, and plot.  They also **analytically continue** the table
+off the real axis, per-entry, via an impulse-response fit or a rational fit -- see
+:meth:`FreqMatrix.continue_`; do this in *scattering* form, whose entries are
+finite-memory responses.
 
 These are the objects a user constructs to feed a
 :func:`~nefes.elements.catalog.transfer_matrix_element` (its acoustic identity), and the

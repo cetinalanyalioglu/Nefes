@@ -1,7 +1,7 @@
 # Characteristic variables
 
 A fluctuation in a flowing gas travels in three distinct ways: as a pressure (sound) wave running downstream, as a pressure wave running upstream, and as a temperature or composition pattern simply convected along with the gas.
-The *characteristic variables* $f$, $g$, and $h$ are the amplitudes that book-keep these three carriers, and they are the natural language of duct acoustics and thermoacoustics.
+The *characteristic variables* $f$, $g$, and $h$ are the amplitudes that quantify these three carriers, and they are the standard variables of duct acoustics and thermoacoustics.
 Below, the exact invertible map between the wave amplitudes and the network's own unknowns is derived.
 The document then asks whether solving the *mean flow* in wave variables, rather than in the network variables of [state-and-recovery](state-and-recovery.qmd#sec-state-variable-set), improves convergence.
 Or, in a more general sense, this document shows whether solving the mean flow using any other linearly dependent variable set can affect the convergence behaviour.
@@ -73,7 +73,7 @@ For a reacting or variable-$\gamma$ edge that row is taken instead from a comple
 ## The Newton-invariance {#sec-char-newton-invariance}
 
 With an invertible map in hand, one can ask whether posing the *mean-flow* Newton correction in wave amplitudes would change the iteration.
-The claim is that it does not: solving the Newton system in characteristic amplitudes and mapping back yields the identical update as solving directly in the network variables.
+The claim is that it does not: solving the Newton system in wave amplitudes and mapping back yields the identical update as solving directly in the network variables.
 
 The proof is immediate.
 Let $\overline{\mathbf{J}}$ be the Jacobian of the residuals at the current iterate and $\mathbf{T}$ the invertible, block-diagonal (per-edge) map $\Delta\mathbf{x} = \mathbf{T}\,\mathbf{w}$ between a Newton increment $\Delta\mathbf{x}$ in network variables and its representation $\mathbf{w}$ in wave amplitudes.
@@ -87,17 +87,23 @@ $$
 
 which is exactly the update obtained in the network variables.
 Intuitively, a change of unknowns is a similarity transformation of the linear system, and Newton's method is invariant under it.
-It should be noted that casting the mean-flow correction in characteristic variables therefore **cannot, by itself, improve convergence**.
+It should be noted that casting the mean-flow correction in wave amplitudes therefore **cannot, by itself, improve convergence**.
 What a change of variables *can* affect is the floating-point conditioning of the linear solve, and the metric of any relaxation, both second-order effects.
 Robustness turns instead on the equation structure of [equation structure](equation-structure.md) and [transport](transport.qmd), on the scaling, and on the globalization of the solver (see [the solver](solver.md)).
 
 ## What the characteristics are actually for {#sec-char-roles}
 
-The wave language is justified not in the mean-flow solve but in three other roles, each of which the map above makes exact.
+The wave amplitudes are justified not in the mean-flow solve but in three other roles, each of which the map above makes exact.
 
-1. **Counting and well-posedness.** The characteristic decomposition is what tells one how many boundary and jump conditions a well-posed problem needs, and on which side each belongs, since an inflow carries conditions its outflow does not. The fixed per-edge split of [equation structure](equation-structure.md#sec-eqstruct-fixed-split) is the smooth, direction-independent realization of that count.
-2. **Diagnostics.** Any residual or Newton update can be read per edge as three wave amplitudes through $\mathbf{L}_e$, which makes the state of the iteration physically readable. At the converged mean state the residual-driven wave amplitudes vanish identically, which says that no unbalanced waves remain.
-3. **The acoustic network.** Linearizing the very same element equations at the converged mean state, and transforming with $\mathbf{T}$, turns the base Jacobian $\overline{\mathbf{J}}$ into the acoustic scattering relations between the wave amplitudes. That reuse is the consistency goal of the whole framework, and the subject of the [perturbation network](perturbation-network.md).
+1. **Counting and well-posedness.**
+   The characteristic decomposition is what tells one how many boundary and jump conditions a well-posed problem needs, and on which side each belongs, since an inflow carries conditions its outflow does not.
+   The fixed per-edge split of [equation structure](equation-structure.md#sec-eqstruct-fixed-split) is the smooth, direction-independent realization of that count.
+2. **Diagnostics.**
+   Any residual or Newton update can be read per edge as three wave amplitudes through $\mathbf{L}_e$, which makes the state of the iteration physically readable.
+   At the converged mean state the residual-driven wave amplitudes vanish identically, which says that no unbalanced waves remain.
+3. **The acoustic network.**
+   Linearizing the very same element equations at the converged mean state, and transforming with $\mathbf{T}$, turns the base Jacobian $\overline{\mathbf{J}}$ into the acoustic scattering relations between the wave amplitudes.
+   That reuse is the consistency goal of the whole framework, and the subject of the [perturbation network](perturbation-network.md).
 
-The third role is the through-line of the method: the map $\mathbf{T}$ derived here is precisely the bridge by which the operator assembled for the mean flow becomes, without re-derivation, the operator of the acoustics.
+The third role is the central one: through the map $\mathbf{T}$ derived here, the operator assembled for the mean flow becomes, without re-derivation, the operator of the acoustics.
 One mean-flow phenomenon remains to be treated — the saturation of mass flow when a passage chokes — which emerges from the element rows already written, in [choking](choking.qmd).

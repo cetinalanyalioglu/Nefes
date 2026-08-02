@@ -25,7 +25,7 @@ Each notebook states its network in prose, then builds and solves it entirely th
 
 ## `flow/`
 
-- **`gas_turbine_large.ipynb`** (+ **`gas_turbine_large.yaml`**) — the **large showcase**
+- **`gas_turbine_large.ipynb`** (+ **`gas_turbine_large.yaml`**) — the **large demonstration**
   network (a gas-turbine **secondary-air / cooling** distribution). Two bleed feeds mix at a
   static-pressure junction, pass a contraction, and split across three sub-manifolds metering
   air to ~15 fixed-back-pressure sinks through orifices, dump nozzles and labyrinth seals. A
@@ -35,7 +35,7 @@ Each notebook states its network in prose, then builds and solves it entirely th
   checks the global **mass balance**, draws the network as a **Sankey**, and runs the
   **multiport scattering** perturbation layer with per-terminal source attribution.
 - **`can_annular_combustor.ipynb`** (+ **`can_annular_combustor.yaml`**) — the **reacting
-  showcase**: a whole can-annular combustor **loaded from a saved case** and solved as one
+  demonstration**: a whole can-annular combustor **loaded from a saved case** and solved as one
   reacting network. One plenum (a lossless **junction**, `K=0`) distributes compressor-discharge air in
   two stages, through per-can **distributor** junctions, to a **ring of eight reacting Jet-A(L)
   cans** (dome swirl air, plus liner-cooling and dilution air metered through the annulus and
@@ -52,7 +52,7 @@ Each notebook states its network in prose, then builds and solves it entirely th
   perturbation behaviour.
 - **`composite_elements.ipynb`** — a **composite element** presents as one element but
   expands at build time into a small graph of atomic elements; the solver, Jacobian and
-  perturbation layers never see the composite.
+  perturbation layers receive only the expanded graph.
 - **`parameter_studies.ipynb`** — the **named-parameter API**: the addressable inventory
   (`net.parameters()`), validated `get`/`set`/`update` writes (including a composite parameter
   and the constant-area fan-out), the pristine-base `with_params` idiom, and
@@ -65,7 +65,7 @@ Each notebook states its network in prose, then builds and solves it entirely th
   HP-equilibrium solver (adiabatic flame temperature vs equivalence ratio), the perfect-gas
   **heat-release flame** (`Qdot` total-enthalpy jump with the Rayleigh static-pressure drop),
   and the reacting **equilibrium flame** (`EQ_FROZEN` → `EQ_KERNEL`). Self-contained. `plotly`, Nefes theme.
-- **`burnt_marker.ipynb`** — the **orientation-proof reacting closure**. A transported
+- **`burnt_marker.ipynb`** — the **orientation-independent reacting closure**. A transported
   **burnt marker** scalar `b` gates a single `EQ_MARKER` blend of frozen (unburnt) and
   equilibrium (burnt) states; the flame stamps `b = 1` on whatever edge the flow actually
   leaves it by, so the split is correct no matter how the edges were drawn. Shows
@@ -132,17 +132,18 @@ Each notebook states its network in prose, then builds and solves it entirely th
 - **`eigenvalue_sensitivity.ipynb`** — **what moves each mode**: on the same self-excited
   Rijke tube, `modes.sensitivities()` ranks every setup parameter by how it shifts each
   mode's growth rate (cold-duct length stabilizes the fundamental; flame `n`/`τ`
-  destabilize it; the second mode answers to different parameters). Uses the dedicated
+  destabilize it; the second mode responds to different parameters). Uses the dedicated
   `sens.plot()` bar chart and confirms the top stabilizer with an
   `eigenvalue_trajectory` whose tangent matches the local slope.
 - **`ita_and_cavity_modes.ipynb`** — the same tube, tuned so its spectrum carries **both
   families**: three **cavity** resonances set by the geometry and three **intrinsic
-  thermoacoustic (ITA)** modes set by the flame lag alone. Separates them three ways —
-  **anechoic ends** (`R = 0`) leave only the ITA ladder `f = (2k+1)/(2τ)`, verified against a
-  closed-form growth rate `σ = ln(K/B)/τ`; **`eigenvalue_trajectory`** continued toward `n = 0`
-  makes the ITA branches dive while cavity branches park on the passive resonances; and
-  **`nyquist_stability_map`** recovers the same stability boundary as an integer count step,
-  agreeing with the trajectory on both the onset gain and the onset frequency.
+  thermoacoustic (ITA)** modes set by the flame lag alone. Separates them three ways:
+  - **anechoic ends** (`R = 0`) leave only the ITA ladder `f = (2k+1)/(2τ)`, verified against a
+    closed-form growth rate `σ = ln(K/B)/τ`;
+  - **`eigenvalue_trajectory`** continued toward `n = 0` sends the ITA branches to strong
+    damping while the cavity branches settle on the passive resonances;
+  - **`nyquist_stability_map`** recovers the same stability boundary as an integer count step,
+    agreeing with the trajectory on both the onset gain and the onset frequency.
 - **`equivalence_ratio_instability.ipynb`** — **fuel-supply** combustion instability: a
   chamber fluctuation modulates the **fuel flow rate** → local **equivalence ratio** → a
   mixture fluctuation that convects to the flame and burns into unsteady heat release, with
@@ -151,35 +152,37 @@ Each notebook states its network in prose, then builds and solves it entirely th
   source anywhere**: a *steady* fuel injector, a mixing duct, and a *static* equilibrium
   flame self-excite through the **passive** operator alone. The air-side fluctuation dilutes
   the mixture at the injector (exact relation `ξ' = −ξ̄·ṁ'/ṁ̄`, verified in-notebook), the
-  equivalence-ratio wave convects silently to the flame, and the burnt hot spot converts to
-  sound at the **choked outlet**. Certified unstable modes; per-family `convected=` surgery
-  attributes the loop to the composition wave; boundary-power budget locates the energy
-  entry at the nozzle; the growth rate bands in the transport lag.
+  equivalence-ratio wave convects to the flame without radiating sound, and the burnt hot spot
+  converts to sound at the **choked outlet**. Four results follow:
+  - certified unstable modes;
+  - per-family `convected=` suppression attributes the loop to the composition wave;
+  - the boundary-power budget locates the energy entry at the nozzle;
+  - the growth rate bands in the transport lag.
 - **`indirect_noise_instability.ipynb`** — an **entropy-driven** thermoacoustic instability:
   a compact flame in a duct ending in a **choked nozzle** goes unstable through the entropy
   spot that convects down the hot duct and is partly converted **back into sound** at the
-  nozzle — a path pure acoustics cannot see.
+  nozzle — a path a purely acoustic analysis misses.
 - **`entropy_noise.ipynb`** — **indirect combustion noise**: a flame's heat-release
   fluctuation sheds an entropy spot that is silent until accelerated through a downstream
   nozzle, where it radiates sound.
 - **`flame_identification.ipynb`** — **identifying a flame's dynamic response** from a
   network-wide measurement. A branched combustor is characterized by its inlet→outlet
-  **transfer matrix**, and the flame — buried inside the branches — is de-embedded with
+  **transfer matrix**, and the flame — placed inside the branches — is de-embedded with
   `nefes.perturbation.identify` as a transfer matrix and as a velocity `n-τ` FTF, with the
   de-embedding **conditioning** as the identifiability diagnostic.
 - **`em2c_combustor.ipynb`** — a **cross-code check against OSCILOS** on a published case: the
   stable configuration of the EM2C swirl combustor (plenum → injection unit → chamber, compact
-  flame with a second-order low-pass FTF). Nefes solves the mean flow on the network and pins the
+  flame with a second-order low-pass FTF). Nefes solves the mean flow on the network and finds the
   dominant mode at `153.4 Hz / -19.0 1/s` against the reported `152.6 Hz / -19.1 1/s`. Also
   separates the damping (the **dump plane**, not the flame, is the main sink), shows the shed
   **entropy wave is a spectator** at a pressure-release outlet, and maps the flame-lag stability
-  band the operating point sits below.
+  band the operating point lies below.
 - **`brs_combustor.ipynb`** — the **TUM BRS swirl burner** of Emmert et al., where the published
   spectrum is a *mix* of acoustic and **intrinsic (ITA)** modes. The flame response is published
   only as a figure, so it is digitized (`data/brs_ftf.csv`) and rebuilt as the **finite impulse
   response** it came from — entire, hence exact under analytic continuation, where a rational fit
-  of the same samples would litter the search box with poles. Reproduces the reference's three
-  quantitative figures against published eigenvalues extracted from their vector twins
+  of the same samples would fill the search box with spurious poles. Reproduces the reference's three
+  quantitative figures against published eigenvalues extracted from their vector-graphics counterparts
   (`data/brs_published_*.csv`): the three-system spectrum (full / pure acoustic / pure ITA, with
   the dominant modes at `43.2 / 105.7 / 319.5 Hz` against `42.4 / 111.0 / 315.6`), the modulation
   sweep that assigns each full-system mode to its acoustic or intrinsic parent, and the reflection
@@ -228,7 +231,7 @@ conda activate nefes
 jupyter lab examples/getting-started/converging_nozzle.ipynb
 ```
 
-Every notebook imports `nefes` and reaches only its public surface; state is read by name off the
+Every notebook imports `nefes` and uses only the public API; state is read by name off the
 `Solution`, and the acoustic analyses are `Solution` methods (`sol.eigenmodes(...)`,
 `sol.forced_response(...)`, ...).
 
@@ -256,7 +259,7 @@ separate list to maintain:
 
 The pre-render step `docs/_scripts/build_examples.py` walks every notebook, reads this block, and
 generates the gallery. To promote a notebook from a listed link to a rendered page, flip its `render`
-flag to `full`; to add a notebook, just drop it in with a `metadata.nefes` block. The sources stay
+flag to `full`; to add a notebook, add it with a `metadata.nefes` block. The sources stay
 **output-free** on disk — the doc build executes copies, never the originals — so all plots must be
 Plotly with the Nefes theme, which the `nefes.plotting` figures carry by default and which `set_theme("light" | "dark")` switches; matplotlib is not rendered.
 
@@ -298,11 +301,9 @@ model:
 **Ports matter and are preserved.** Each edge's `sourceHandle`/`targetHandle`
 ends in `-port-<ordinal>`; the loader keeps those ordinals and densifies each
 element's incident ports to `0..d-1`, so port-0 conventions (the LossElement
-reference area, the junction reference port) match the canvas. Element
-`type` names map to the Nefes catalog: `MassFlowInlet`, `TotalPressureInlet`,
-`PressureOutlet`, `Wall`, `IsentropicAreaChange`, `SuddenAreaChange`, `LossElement`,
-`Duct`, `Junction`. Supersonic boundaries are deferred
-in v1 and raise a clear error.
+reference area, the junction reference port) match the canvas.
+Element `type` names map to the Nefes catalog: `MassFlowInlet`, `TotalPressureInlet`, `PressureOutlet`, `Wall`, `IsentropicAreaChange`, `SuddenAreaChange`, `LossElement`, `Duct`, `Junction`.
+Supersonic boundaries are deferred in v1 and raise a clear error.
 
 ## Perturbation boundary conditions
 
@@ -312,7 +313,7 @@ Each single-port element (`MassFlowInlet`, `TotalPressureInlet`, `PressureOutlet
 written on the terminal, every form being a choice of `R` (and an excitation
 forcing `b`).
 
-**In the UI** the surface is deliberately small — each boundary node's *Acoustics*
+**In the UI** the options are deliberately few — each boundary node's *Acoustics*
 group presents a single **Acoustic boundary** dropdown (`boundaryType`) with three
 choices: **Rigid** (a closed wall, `u'=0`), **Open** (an ideal pressure-release open
 end, `p'=0`, `R=−1`), or **Impedance**, which reveals a **specific impedance** as

@@ -2,7 +2,7 @@
 
 $\textsf{Nefes}$ represents a compressible, reacting fluid system as a directed graph of *elements* joined at *ports*.
 It solves the steady mean flow on that graph, then the linear waves about that flow (acoustic, entropy, and compositional), without resolving the three-dimensional field inside each component.
-The mean flow and the waves are two evaluations of one residual operator: the acoustic description cannot drift from the flow it is based on.
+The mean flow and the waves are two evaluations of one residual operator, so the acoustic description stays consistent with the flow it is based on.
 
 ```{mermaid}
 %%| label: fig-overview-workflow

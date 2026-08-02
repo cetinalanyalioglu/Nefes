@@ -31,7 +31,7 @@ mode shapes.
 
 Two scaling facts govern the design.  A network operator mixes rows in incompatible
 units (pressure, velocity, mass flow), so ``cond(A)`` is routinely ``1e12`` or worse
-at *every* frequency; a residual normalized by ``max|A|`` is then satisfied by a
+at *every* frequency.  A residual normalized by ``max|A|`` is then satisfied by a
 near-null vector at any ``omega`` whatsoever and cannot certify a mode.  The residual
 here is therefore measured on ``D_r A D_c`` with the equilibrating diagonals frozen
 once at the band centre (:class:`_ResidualScale`), which restores several decades of

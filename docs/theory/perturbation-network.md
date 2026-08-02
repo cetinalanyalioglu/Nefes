@@ -8,9 +8,9 @@ The acoustic model is posed under three standing assumptions, stated once and re
 First, the perturbations are *linear*, small departures about the converged mean state, so the operator is the Jacobian of the residuals at that state and nothing higher order.
 Second, the fields are *time-harmonic*, with the convention $X'(t) = \Re\{\widehat{X}\,e^{\mathrm{i}\omega t}\}$.
 That sign choice decides the stability convention, because a mode then grows when $\Im(\omega) < 0$ (see [analyses](analyses.qmd#sec-analyses-sign-convention)).
-The fluctuations on each edge are *plane waves*, the one-dimensional acoustics of a duct [@dokumaci_2021], so that the wave amplitudes of [characteristics](characteristics.md) are the natural per-edge coordinates.
+Third, the fluctuations on each edge are *plane waves*, the one-dimensional acoustics of a duct [@dokumaci_2021], so that the wave amplitudes of [characteristics](characteristics.md) are the natural per-edge coordinates.
 This implicitly assumes that the frequencies of interest are below the cut-on frequency of the ducts in the network.
-Nefes offers tools to report the network wide cut-on frequencies to verify this.
+Nefes offers tools to report the network-wide cut-on frequencies to verify this.
 
 ## The one operator {#sec-perturb-one-operator}
 
@@ -23,7 +23,8 @@ $$
 \mathbf{A}(\omega) \;=\; \overline{\mathbf{J}} \;+\; \mathrm{i}\omega\,\mathbf{M} \;+\; \mathbf{P}(\omega) \;+\; \mathbf{S}(\omega),
 $$
 
-where $\overline{\mathbf{J}}$ is the base (algebraic) Jacobian, $\mathbf{M}$ is the storage block of finite-volume compliance and inertance entering through $\mathrm{i}\omega$, $\mathbf{P}(\omega)$ is the propagation block of lossless-duct phase relations, and $\mathbf{S}(\omega)$ is the source block of prescribed unsteady feedback where thermoacoustics live. A boundary reflection closure, written onto the boundary rows, completes the assembly.
+where $\overline{\mathbf{J}}$ is the base (algebraic) Jacobian, $\mathbf{M}$ is the storage block of finite-volume compliance and inertance entering through $\mathrm{i}\omega$, $\mathbf{P}(\omega)$ is the propagation block of lossless-duct phase relations, and $\mathbf{S}(\omega)$ is the source block of prescribed unsteady feedback, through which the thermoacoustic coupling enters.
+A boundary reflection closure, written onto the boundary rows, completes the assembly.
 Each block is either *added* onto the rows $\overline{\mathbf{J}}$ already populates or *overwrites* a set of rows, and the sections below take them in turn.
 
 The reduction at zero frequency is what makes the reuse exact.
@@ -61,8 +62,8 @@ Any end correction is carried by the effective length $L_{\text{eff}} = \ell_{\t
 
 ## The propagation block {#sec-perturb-propagation-block}
 
-To the mean flow a duct is transparent, carrying the total pressure continuously from one end to the other.
-To the acoustics it is *not* compact: a wave takes a finite time to traverse it, and that transit imprints a phase.
+To the mean flow a duct imposes no change, carrying the total pressure continuously from one end to the other.
+To the acoustics it is *not* compact: a wave takes a finite time to traverse it, and that transit time enters as a phase.
 The propagation block therefore *overwrites* the duct's continuity rows with the phase relations of its three characteristic waves.
 The transit times of the downstream-acoustic, upstream-acoustic, and convected paths are given as:
 
@@ -86,14 +87,15 @@ $$
 
 where subscripts $0$ and $1$ denote the upstream and downstream faces and $\widehat{f}, \widehat{g}, \widehat{h}$ the downstream-acoustic, upstream-acoustic, and entropy amplitudes.
 It can be interpreted directly: the downstream wave arrives at the far face delayed by its transit time and phase-shifted accordingly, and likewise for the upstream wave running back and the entropy spot convected along.
-This is where the wave language of [characteristics](characteristics.md#sec-char-roles) is justified — the propagation is diagonal in $(f, g, h)$ and would be dense in any other basis — and any transported composition scalar convects with the entropy wave at $\tau_u$.
-At a quiescent mean state the entropy path is stationary and its phase decouples, and the block reduces to continuity at $\omega = 0$, consistent with the transparency of a duct to the mean flow (tests: `test_meanflow_duct_tau_plus_phase`, `test_duct_scattering_is_lossless_phase`, `test_duct_entropy_phase_and_decoupling`).
+This is where the wave amplitudes of [characteristics](characteristics.md#sec-char-roles) are justified — the propagation is diagonal in $(f, g, h)$ and would be dense in any other basis — and any transported composition scalar convects with the entropy wave at $\tau_u$.
+At a quiescent mean state the entropy path is stationary and its phase decouples.
+The block likewise reduces to continuity at $\omega = 0$, consistent with a duct leaving the mean flow unchanged (tests: `test_meanflow_duct_tau_plus_phase`, `test_duct_scattering_is_lossless_phase`, `test_duct_entropy_phase_and_decoupling`).
 
 ## The source block {#sec-perturb-source-block}
 
 The source block carries the one piece of physics that is genuinely *prescribed* rather than inherited: an element's unsteady feedback, of which a flame's heat-release response is the archetype.
 Unlike the propagation and boundary blocks, it *adds* onto the rows the base Jacobian already populates rather than overwriting them, so it modifies — but does not replace — the element's mean-flow relation.
-For a flame it lands on the downstream edge's total-enthalpy row with a factor $-\delta$, where $\delta = \overline{Q}/\dot m$ is the mean specific enthalpy rise, scaling the flame transfer function $\mathcal{F}(\omega)$ that maps a reference fluctuation to the heat-release response.
+For a flame it enters on the downstream edge's total-enthalpy row with a factor $-\delta$, where $\delta = \overline{Q}/\dot m$ is the mean specific enthalpy rise, scaling the flame transfer function $\mathcal{F}(\omega)$ that maps a reference fluctuation to the heat-release response.
 Because the transfer function need not vanish at $\omega = 0$, neither does the source block there, which is the qualification noted above.
 The full form of $\mathcal{F}$, its $n$–$\tau$ and tabulated instances, and the reference it responds to are the subject of [dynamic sources](dynamic-sources.qmd).
 
@@ -126,31 +128,35 @@ Driving the mixture fraction of one declared stream imposes the physical **equiv
 This trades one stream for another at constant total mass, so the wave carries no mass-flow and no pressure fluctuation.
 Acoustically it is **silent** as it convects along a uniform duct, and it turns into sound only where the flow is accelerated, above all at a compact nozzle (the compositional-noise mechanism of [identification](identification.md)).
 The sum-to-zero direction is essential.
-Raising a single stream's fraction alone would instead be a spurious mass-loading mode, with all species scaled together and the mixture unchanged, so a premixed feed of at least two streams is needed to carry the wave (tests: `test_equivalence_ratio_wave_is_silent`, `test_lone_stream_drive_is_rejected_as_loading_mode`).
+Raising a single stream's fraction alone would instead be a spurious mass-loading mode, with all species scaled together and the mixture unchanged.
+A premixed feed of at least two streams is therefore needed to carry the wave (tests: `test_equivalence_ratio_wave_is_silent`, `test_lone_stream_drive_is_rejected_as_loading_mode`).
 
 ## What is inherited and what is overwritten {#sec-perturb-inherited-overwritten}
 
-The economy of the method is best seen as a ledger of which rows the base Jacobian keeps and which the assembly replaces.
+The economy of the method is best seen by listing which rows the base Jacobian keeps and which the assembly replaces.
 
 - **Inherited verbatim**: every element jump, conservation, and edge-advection row of $\overline{\mathbf{J}}$, reused unchanged as the algebraic content of the acoustics.
 - **Added onto**: the storage block $\mathrm{i}\omega\mathbf{M}$ accumulates onto the conservation rows, and the source block $\mathbf{S}(\omega)$ onto the flame's energy row — neither disturbs the inherited entries.
-- **Overwritten**: a duct's continuity rows become the propagation phases $\mathbf{P}(\omega)$, and a terminal row becomes its reflection closure. A transfer-matrix element's rows become its prescribed two-port relation (see [elements](elements.md#sec-elements-transfer-matrix)). Under an isentropic reduction the pin $\widehat{h}_e = 0$ replaces the entropy-transport rows.
+- **Overwritten**: a duct's continuity rows become the propagation phases $\mathbf{P}(\omega)$, and a terminal row becomes its reflection closure.
+  A transfer-matrix element's rows become its prescribed two-port relation (see [elements](elements.md#sec-elements-transfer-matrix)).
+  Under an isentropic reduction the pin $\widehat{h}_e = 0$ replaces the entropy-transport rows.
 
 The isentropic reduction warrants a remark, because it is the default for a purely acoustic study.
 Pinning the entropy amplitude to zero on every edge, $\widehat{\varrho}' = \widehat{p}'/\overline{c}^{\,2}$, removes the convected wave and leaves a two-amplitude $(f, g)$ acoustics.
 That is *exact* for the acoustic spectrum of a flow with no entropy sources, and it is what one wants when comparing against classical duct-acoustic results.
 One class of edges is exempt from the pin: the energy rows immediately downstream of heat addition, active or steady.
 A heat-adding element converts a mass-flow fluctuation into a temperature spot whose amplitude scales as $\widehat{u}/\overline{u}$, so the spot's convective flux survives the zero-Mach limit.
-Pinning that row would silently replace the zero-Mach jump, with continuous $\widehat{p}$ and $\widehat{u}$ plus the heat-release source, by mass-flux continuity in which $\widehat{u}$ jumps by the density ratio.
+Pinning that row would replace the zero-Mach jump, with continuous $\widehat{p}$ and $\widehat{u}$ plus the heat-release source, by mass-flux continuity in which $\widehat{u}$ jumps by the density ratio.
 Every resonance the temperature discontinuity takes part in would then be detuned.
 Keeping the heat-addition energy rows physical while dropping the convected wave everywhere else is the standard acoustic network with a compact flame.
-The build detects such elements by their mean total-enthalpy jump, which every adiabatic element conserves exactly (test: `test_passive_temperature_jump_keeps_the_zero_mach_velocity_continuity`).
+The assembly detects such elements by their mean total-enthalpy jump, which every adiabatic element conserves exactly (test: `test_passive_temperature_jump_keeps_the_zero_mach_velocity_continuity`).
 It should be noted, however, that the reduction discards the entropy wave altogether, so it misses the indirect combustion noise that an entropy spot generates on reaching a compact nozzle — a distinction taken up quantitatively in [identification](identification.md) and [analyses](analyses.qmd).
 
 ## Transfer and scattering matrices {#sec-perturb-transfer-scattering}
 
 Between any two stations the operator induces a two-port relation, and two equivalent forms of it are used.
-The *transfer matrix* $\mathbf{T}(f)$ relates the flow variables at the two stations along their orientations, $\mathbf{v}_{\text{down}} = \mathbf{T}\,\mathbf{v}_{\text{up}}$, while the *scattering matrix* $\boldsymbol{\mathcal{S}}(f)$ relates the incoming waves to the outgoing ones, $\mathbf{w}_{\text{out}} = \boldsymbol{\mathcal{S}}\,\mathbf{w}_{\text{in}}$; the two are inter-convertible closed-form rearrangements of the same information.
+The *transfer matrix* $\mathbf{T}(f)$ relates the flow variables at the two stations along their orientations, $\mathbf{v}_{\text{down}} = \mathbf{T}\,\mathbf{v}_{\text{up}}$, while the *scattering matrix* $\boldsymbol{\mathcal{S}}(f)$ relates the incoming waves to the outgoing ones, $\mathbf{w}_{\text{out}} = \boldsymbol{\mathcal{S}}\,\mathbf{w}_{\text{in}}$.
+The two are inter-convertible closed-form rearrangements of the same information.
 Both may be expressed in any of several *bases*: the characteristic amplitudes $(f, g, h)$, the velocity-normalized primitives, the network variables $(\widehat{\dot m}, \widehat{p}, \widehat{h}_t)$, or the Riemann normalization.
 Each is a non-singular rescaling of the wave amplitudes, so a matrix converts between bases by a similarity built from the per-edge basis blocks.
 
@@ -167,7 +173,8 @@ $$
 Under the isentropic reduction the entropy row and column are dropped and the two-port acts on $(\widehat{f}, \widehat{g})$ alone.
 The other bases keep this same ordering after their rescaling, so the primitive basis reads $(\,\widehat{p}/\varrho c,\ \widehat{u},\ \widehat{\varrho}\, c/\varrho\,)$ with the pressure component first and the velocity second.
 
-The scattering matrix orders its waves by station and, within a station, by travel direction: the incoming waves are $a$'s downstream-running waves followed by $b$'s upstream-running waves, and the outgoing waves are $a$'s upstream-running waves followed by $b$'s downstream-running ones.
+The scattering matrix orders its waves by station and, within a station, by travel direction.
+The incoming waves are $a$'s downstream-running waves followed by $b$'s upstream-running waves, whereas the outgoing waves are $a$'s upstream-running waves followed by $b$'s downstream-running ones.
 For the reduced $(\widehat{f}, \widehat{g})$ acoustics this reads
 
 $$

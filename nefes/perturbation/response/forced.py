@@ -5,8 +5,8 @@ This module *solves* a network as it is physically terminated, in contrast to
 waves to read out a transfer/scattering matrix irrespective of the actual closures.
 Here each single-port element keeps its own :class:`PerturbationBC`, so ``A(omega)`` is
 assembled with the terminal reflections stamped (``with_boundaries=True``) and a forcing
-``b(omega)`` from the terminals that drive an incoming wave (``driven``); one sparse
-solve per frequency gives the nodal perturbation field.
+``b(omega)`` from the terminals that drive an incoming wave (``driven``).  One sparse
+solve per frequency then gives the nodal perturbation field.
 
 Public: :func:`forced_response`, :class:`ForcedResponse`, :class:`CompositionalNoiseWarning`.
 """

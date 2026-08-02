@@ -4,11 +4,11 @@ This document derives the equations a network solves, starting from the integral
 It settles a distinction that is easy to conflate.
 *Steadiness* is what removes the time-derivative term and leaves an algebraic balance, whereas the *zero-volume limit* is a separate modeling choice, whose only effect is to discard the volumetric terms while the lumped ones survive.
 The algebraic balances derived here are more than the mean-flow model.
-Differentiated at the converged operating point they *are* the content of the acoustic network, so the same operator serves both problems, which is the reuse the whole method turns on (see [perturbation network](perturbation-network.md#sec-perturb-one-operator)).
+Differentiated at the converged operating point they *are* the content of the acoustic network, so the same operator serves both problems, which is the reuse the whole method depends on (see [perturbation network](perturbation-network.md#sec-perturb-one-operator)).
 
 ## Standing assumptions {#sec-govern-assumptions}
 
-The equations below are posed under the [overview](overview.qmd) assumptions, of which three are load-bearing here:
+The equations below are posed under the [overview](overview.qmd) assumptions, of which three are essential here:
 
 1. **Inviscid dynamics at the component scale.** The gas obeys the Euler equations over a component; viscous and turbulent losses enter only through lumped constitutive terms, not a resolved shear field.
 2. **A steady operating point is sought.** The transient term vanishes because $\partial/\partial t \equiv 0$ at the operating point, independently of any element's internal volume.
@@ -43,7 +43,7 @@ That is precisely why it, and not the temperature, is the quantity transported a
 The surface integral over a port is a section average of the flux, in the sense of the [network abstraction](abstraction.md#sec-abstraction-averages).
 Evaluated over a port of area $A$, the boundary term $\oint_{\mathcal{S}} \mathbf{f}_n\,\mathrm{d}\mathcal{S}$ is $A\,\langle \mathbf{f}_n\rangle$.
 The single-state closure of [edge-state closure](#sec-govern-edge-closure) is then the statement that this average is adequately represented by the flux formed from the edge state.
-How turbulence sits relative to that closure — Reynolds stresses are not cancelled by averaging, but are also not resolved as a field — is stated in [turbulence](#sec-govern-turbulence).
+How turbulence relates to that closure — Reynolds stresses are not cancelled by averaging, but are also not resolved as a field — is stated in [turbulence](#sec-govern-turbulence).
 
 ## Turbulence and the inviscid component-scale model {#sec-govern-turbulence}
 
@@ -92,7 +92,7 @@ They enter one balance only — the momentum balance — through the pressure fo
 The mass and energy balances take the same universal form for every interior element, while the momentum/pressure relation encodes the geometry: it is what separates a nozzle from an orifice from a dump diffuser, each exerting a different wall force.
 The catalogue of these relations is the subject of [elements](elements.md).
 
-## The zero-volume limit and the fate of sources {#sec-govern-zero-volume}
+## The zero-volume limit and what survives of the sources {#sec-govern-zero-volume}
 
 The second simplification is the *zero-volume limit*, a modeling convenience applied to an element rather than a necessity — the steady balance above already holds for a finite volume.
 Its effect is to discard whatever scales with the internal volume; the question worth settling is what the net source $\dot{\boldsymbol{\Omega}}_P = \int_{\mathcal{V}_P}\dot{\boldsymbol{\omega}}\,\mathrm{d}\mathcal{V}$ leaves behind as $\mathcal{V}_P \to 0$.
@@ -119,7 +119,7 @@ Consequently the framework fully supports in-element sources, provided they are 
 A heat-release element retains its full power $\dot{Q}_P$ in the energy balance, a fan or pump adds a finite shaft work or momentum source, and a reactor adds a finite species production rate.
 A compact flame is thus a legitimate jump condition carrying a finite source, and mechanically such a source enters through the element's donor term without altering the per-edge transport equations or the equation count (see [transport](transport.qmd#sec-transport-donor-enthalpy)).
 
-A less obvious but equally important point is that the volume an element discards is not dynamically idle.
+A less obvious but equally important point is that the volume an element discards is not without dynamic consequence.
 At steady state its accumulation rate is zero, but its *capacity* to store mass and energy reappears the moment the flow is unsteady: the transient term, restored under a harmonic perturbation, becomes the element's acoustic *storage* (see [perturbation network](perturbation-network.md#sec-perturb-storage-block)).
 Taking an element to the zero-volume limit therefore has a consequence beyond dropping volumetric sources: it removes that element's storage contribution to the acoustic problem.
 The limit is applied selectively for that reason.

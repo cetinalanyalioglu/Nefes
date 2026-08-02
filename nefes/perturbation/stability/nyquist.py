@@ -1,6 +1,6 @@
 """Open-loop (Nyquist) stability of the perturbation network.
 
-The companion to :func:`eigenmodes`.  Where the eigensolver hunts the complex
+The companion to :func:`eigenmodes`.  Where the eigensolver searches for the complex
 frequencies that make ``A(omega)`` singular by a *contour integral in the complex
 plane*, this driver answers the same stability question -- **how many unstable
 modes** -- from a sweep on the **real** frequency axis only.  That real-axis
@@ -15,7 +15,7 @@ entropy ``h`` or a composition scalar, ``isentropic=False`` on a flowing network
 * The count is a **robust integer**.  A flowing network with convected waves fills the
   spectrum with dense, near-marginal entropy/composition modes (period ``~ u/L``) that
   overwhelm the contour method's rank-revealing step and completeness certificate; the
-  argument-principle winding on the real axis sidesteps them.
+  argument-principle winding on the real axis avoids them.
 * No **overflow**.  The convected phase ``e^{-i omega tau_c}`` (``tau_c = L/u``) grows
   like ``e^{Im(omega) tau_c}`` and overflows float64 at the complex frequencies the
   contour samples once ``tau_c`` is long (eigenmodes.py ``_max_tau`` clamp); on the
@@ -65,10 +65,10 @@ lower-half plane).
 
 Beyond the count.  The primary output is the robust integer :attr:`NyquistResponse.n_unstable`.
 The individual **unstable-mode frequencies and their growth rates** are also recoverable from
-the same real-axis sweep, without any complex-plane evaluation: :meth:`NyquistResponse.crossings`
-reports the onset (least-stable) frequencies where the locus skims the critical point, and
-:meth:`NyquistResponse.mode_estimates` fits a rational (AAA) interpolant to ``D(omega)`` and
-reads off its complex zeros -- one ``(frequency, growth rate)`` per mode -- so a measured /
+the same real-axis sweep, without any complex-plane evaluation.  :meth:`NyquistResponse.crossings`
+reports the onset (least-stable) frequencies where the locus passes closest to the critical point,
+and :meth:`NyquistResponse.mode_estimates` fits a rational (AAA) interpolant to ``D(omega)`` and
+reads off its complex zeros, one ``(frequency, growth rate)`` per mode.  Hence a measured /
 tabulated FTF or a dense convected spectrum still yields the off-axis mode locations that the
 contour eigensolver would otherwise provide.
 

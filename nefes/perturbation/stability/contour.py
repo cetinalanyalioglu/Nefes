@@ -1,8 +1,8 @@
 """Beyn's contour-integral solver for the nonlinear eigenproblem ``det A(omega) = 0``.
 
 This is the control-integral technique behind the network's linear-stability
-analysis.  It belongs **above the @njit line** -- pure NumPy/SciPy linear algebra
-over the already-assembled complex operator -- and needs nothing from the kernel
+analysis.  It belongs **above the @njit line**: pure NumPy/SciPy linear algebra
+over the already-assembled complex operator.  From the kernel it needs nothing
 beyond ``A(omega)^{-1}`` applied to a random probe block, which the same sparse
 factorization the forced-response driver uses (``scipy ... splu``) supplies.
 
@@ -33,8 +33,8 @@ symmetric ones.
 It can equally *over*-count.
 On a contour that encloses no eigenvalue the first moment ``A_0`` vanishes identically, so its
 singular values are pure quadrature error.
-A threshold taken relative to the largest of them, ``svd_tol * s[0]``, then sees full rank where
-the true rank is zero.
+A threshold taken relative to the largest of them, ``svd_tol * s[0]``, then reports full rank
+where the true rank is zero.
 :func:`winding_count` supplies the independent answer: the argument principle counts the
 eigenvalues actually *inside* a contour from the winding of ``det A``, through
 :func:`lu_logdet_phase`, which reads phases only and never forms the determinant's magnitude.

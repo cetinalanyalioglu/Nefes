@@ -13,7 +13,7 @@ This saturation is *choking*, the most consequential compressible-flow phenomeno
 
 In this framework choking is not switched on by a regime flag; it is *emergent*.
 The either/or of "subsonic and lossless" versus "sonic and capped" is encoded once, as a complementarity condition inside the area-change and outlet rows already written in [elements](elements.md).
-The network then discovers by itself which passage chokes, and caps the mass flow there, with no regime declaration and no branching logic.
+The solver then discovers which passage chokes, and caps the mass flow there, with no regime declaration and no branching logic.
 This document derives that mechanism and exhibits the operating map it produces, computed directly by the solver.
 In keeping with the [overview](overview.qmd#sec-overview-assumptions-scope) scope, it restricts itself to subsonic operation up to a sonic throat.
 A normal shock inside a compact diverging element is nonetheless carried in *lumped* form, with a stated validity window (@sec-choking-internal).
@@ -48,7 +48,7 @@ The physics is expressed on the geometry the network already carries.
 
 ## Emergent choking via complementarity {#sec-choking-complementarity}
 
-Two facts conspire to make choking invisible to the plain isentropic equation, and understanding them is what motivates the complementarity form.
+Two facts together make choking invisible to the plain isentropic equation, and understanding them is what motivates the complementarity form.
 First, the choking inequality — that the dimensionless mass flux cannot exceed its sonic value — holds *identically* on the edge-state manifold, so it can never be violated and therefore cannot itself act as a limiter.
 Second, at the choked state the total-pressure coupling of the isentropic element becomes tangent to zero, forming a *fold*.
 A fold is a double root at which the Jacobian is singular: the smallest singular value falls to $\sigma_{\min} \sim 5\times10^{-5}$, and an over-driven case stalls pinned at $M = 1$.
@@ -147,7 +147,8 @@ The three regimes are all emergent from the one set of rows, and each matches th
 
 1. **Above the critical ratio** — the passage runs as a subsonic venturi: lossless, with mass flow below the sonic value and the exit pressure equal to the back pressure (validated against the exact isentropic relation, `test_subsonic_nozzle_matches_isentropic`).
 2. **At and below the critical ratio** — the throat edge reaches $M = 1$ and the mass flow saturates at $\dot m^\ast$, never exceeding it. The saturation is continuous and monotone through the knee (`test_choked_nozzle_saturates_mass_flow`, `test_critical_pressure_ratio_is_the_knee`).
-3. **Converging exit below critical** — the exit behaves as a choked orifice: sonic at $M = 1$, mass flow at $\dot m^\ast$, and the exit static pressure detached upward to $p^\ast$, independent of the specified back pressure (`test_choked_nozzle_outlet_critical_mass_flux`).
+3. **Converging exit below critical** — the exit behaves as a choked orifice, sonic at $M = 1$ with the mass flow at $\dot m^\ast$.
+   The exit static pressure detaches upward to $p^\ast$, independent of the specified back pressure (`test_choked_nozzle_outlet_critical_mass_flux`).
 
 Beyond these lies the *resolved*-shock regime, a supersonic patch carried on the network's own edges with the shock's position an unknown of the solve.
 It requires supersonic edge states, and so falls outside the present subsonic scope.
@@ -232,8 +233,8 @@ Tests pin every claim in the figure:
 
 - the sonic throat and capped mass flow (`test_internal_choke_pins_throat_and_caps_mass_flow`);
 - the isentropic converging side, and the monotone Rankine–Hugoniot-realizable loss across the window (`test_lumped_shock_is_realizable_through_the_shock_window`);
-- the warning below that window (`test_supersonic_exit_regime_warns`);
-- the silent subsonic venturi above first critical (`test_subsonic_venturi_reports_no_lumped_shock`).
+- a warning below that window (`test_supersonic_exit_regime_warns`);
+- a silent subsonic venturi above first critical (`test_subsonic_venturi_reports_no_lumped_shock`).
 
 One practical configuration falls squarely inside this window: the **critical-flow venturi** in a feed line, running reservoir → converging–diverging venturi → injector → chamber.
 Metering venturis are run choked on purpose, since the mass flow is then fixed by the upstream stagnation state alone, whatever the chamber pressure does.

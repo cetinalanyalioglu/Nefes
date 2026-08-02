@@ -2,7 +2,7 @@
 
 Plotly renders MathJax (``$...$``) only where a MathJax runtime is present.  In a
 plain notebook kernel, a static HTML/PNG export, or some IDE viewers the math does
-not typeset and the user is left staring at the raw source -- ``$f_{0}$``,
+not typeset and the label shows its raw source -- ``$f_{0}$``,
 ``\\rho``, stray braces.  This module is the single switch that decides, globally,
 whether Nefes labels are emitted as MathJax or as a Unicode plain-text fallback.
 

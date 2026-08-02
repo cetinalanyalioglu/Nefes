@@ -13,9 +13,10 @@ doubles as the zero-frequency perturbation operator.
 
 The common workflow is reachable from this top-level namespace: build a
 :class:`Network` from element factories in :data:`cat`, choose a gas model with
-:func:`perfect_gas` or :func:`equilibrium`, :meth:`Network.solve` it, sweep with
-:func:`parameter_study`, set acoustic terminations with :class:`PerturbationBC`, and
-load or save cases with :func:`load_case` / :func:`save_case`.  The acoustic analyses
+:func:`perfect_gas` or :func:`equilibrium`, and :meth:`Network.solve` it.  From here one
+can also sweep with :func:`parameter_study`, set acoustic terminations with
+:class:`PerturbationBC`, and load or save cases with :func:`load_case` /
+:func:`save_case`.  The acoustic analyses
 (``eigenmodes``, ``forced_response``, ...) belong in :mod:`nefes.perturbation`.
 
 The kernels underneath run on one of three interchangeable backends -- compiled at

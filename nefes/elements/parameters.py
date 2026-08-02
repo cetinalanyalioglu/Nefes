@@ -5,7 +5,7 @@ Every physical parameter an element carries is declared here once, by name: whic
 unit, its admissible range, and how to validate a new value.  The schema is the single
 source of truth the generic parameter API (:meth:`nefes.shell.network.Network.get` /
 ``set`` / ``with_params`` / ``parameters``) reads and writes through, so names, order,
-validation and packing cannot drift apart -- a consistency test
+validation and packing cannot drift apart.  A consistency test
 (``tests/test_parameters.py``) checks the declared packing against every factory's
 actual output.
 

@@ -17,7 +17,7 @@ The test names are the routines in the codebase and can be run as written.
 | A sudden expansion loses the Borda–Carnot total pressure | momentum balance | `test_expansion_unaffected_by_cc` |
 | A sudden contraction loss follows $K_c = (1/C_c - 1)^2$ | vena-contracta model | `test_contraction_loss_matches_Kc`, `test_contraction_lossless_default_conserves_pt` |
 | A refined momentum-pipe chain converges to the subsonic Fanno profile, including near choke and reverse flow | exact Fanno length, pressure, and temperature relations | `test_momentum_fanno_converges_to_analytic_profile`, `test_momentum_fanno_near_choke_converges_to_analytic_profile`, `test_momentum_fanno_is_orientation_safe_in_reverse_flow` |
-| The two pipe closures approach the same hydraulic behavior at low Mach number | Greyvenstein–Laurie pipe network | `test_momentum_formulation_remains_close_in_the_low_mach_regime` |
+| The two pipe closures approach the same hydraulic behaviour at low Mach number | Greyvenstein–Laurie pipe network | `test_momentum_formulation_remains_close_in_the_low_mach_regime` |
 | Element residuals are invariant to reversing an edge | direction-convention algebra | `test_edge_direction_invariance` |
 | A long chain converges from exactly zero flow | continuation well-posedness | `test_long_serial_chain_cold_start` |
 | A pressure-driven quiescent network converges | smoothing width restoring the rank at zero flow | `test_quiescent_cold_start_converges` |
@@ -32,8 +32,8 @@ The test names are the routines in the codebase and can be run as written.
 
 | Claim | Reference | Check |
 |---|---|---|
-| The equilibrium engine matches an independent equilibrium solver | Cantera oracle (needs a Cantera + numba env) | `test_cantera_validation`; public/solver packings agree via `test_public_and_solver_paths_agree`, `test_frozen_from_xi_matches_properties` |
-| The kinetic-energy-coupled reacting state is exact | equilibrium oracle at the KE-coupled enthalpy | `test_ke_burnt_static_matches_oracle` |
+| The equilibrium engine matches an independent equilibrium solver | Cantera (needs a Cantera + numba env) | `test_cantera_validation`; public/solver packings agree via `test_public_and_solver_paths_agree`, `test_frozen_from_xi_matches_properties` |
+| The kinetic-energy-coupled reacting state is exact | equilibrium reference at the KE-coupled enthalpy | `test_ke_burnt_static_matches_oracle` |
 | A transported passive scalar mixes as the mass-weighted donor | convex-combination mixing | `test_passive_tracer_mixes_mass_weighted` |
 | A passive scalar does not perturb the mean flow | scalar-registry squareness | `test_passive_tracer_does_not_perturb_mean_flow` |
 | A carried scalar stays realizable in $[0,1]$ | convexity of the donor mix | `test_passive_tracer_realizable` |
@@ -69,7 +69,8 @@ The test names are the routines in the codebase and can be run as written.
 
 ## Coverage remarks {#sec-vmap-coverage-remarks}
 
-The entries above name one check per claim, not every check that backs it: many claims are tested several times, and the complete list belongs in the tests themselves; this table is only a guide.
+The entries above name one check per claim, not every check that backs it.
+Many claims are tested several times, so the complete list belongs in the tests themselves; this table is only a guide.
 Three items left open in [limitations](../theory/limitations.md) are deliberately omitted here: finite-rate chemistry, supersonic internal flow, and the compositional-noise gap at analytic terminal closures.
 They mark what the present version does not yet cover, or covers only approximately.
 Where a partial check exists, such as a warning when compositional noise is dropped at a closure, the limitations document notes it rather than counting it as a proven result.

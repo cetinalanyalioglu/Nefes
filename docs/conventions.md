@@ -81,7 +81,8 @@ A transfer matrix is a frequency-domain constraint between the two stations and 
 ## Scattering-matrix convention
 
 A scattering matrix relates the incoming waves at the two stations to the outgoing ones, $\widehat{\mathbf{w}}_{\text{out}} = \boldsymbol{\mathcal{S}}(f)\,\widehat{\mathbf{w}}_{\text{in}}$.
-The waves are ordered by station and, within a station, by travel direction: the incoming waves are $a$'s downstream-running waves followed by $b$'s upstream-running waves, and the outgoing waves are $a$'s upstream-running waves followed by $b$'s downstream-running ones.
+The waves are ordered by station and, within a station, by travel direction.
+The incoming waves are $a$'s downstream-running waves followed by $b$'s upstream-running waves, and the outgoing waves are $a$'s upstream-running waves followed by $b$'s downstream-running ones.
 For the reduced $(\widehat{f}, \widehat{g})$ acoustics this reads
 
 $$

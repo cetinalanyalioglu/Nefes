@@ -1,9 +1,9 @@
 """Bound on the mass flow a network can pass, used to size the mean-flow seed.
 
 The compiled reference flow ``prob.var_scale[0]`` is estimated from the boundary pressure drop
-across an edge of median area, so it does not see a restriction: on a throttled network it can
-exceed the flow the network actually passes by one to two orders of magnitude, and the seed built
-from it starts the iteration far above any physical state.
+across an edge of median area, so it does not account for a restriction.
+On a throttled network it can exceed the flow the network actually passes by one to two orders of
+magnitude, and the seed built from it starts the iteration far above any physical state.
 This module estimates the same quantity from the areas instead, and exports:
 
 ``throughput_bound``  the most mass flow the network can carry, from its areas and boundary states

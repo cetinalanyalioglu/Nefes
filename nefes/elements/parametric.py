@@ -10,9 +10,9 @@ hooks:
 
 The parameter inventory recurses into any element field whose value implements the
 protocol, so the parameters join the network's address space (``flame.dynamic_source.gain``,
-``inlet.perturbation_bc.magnitude``) and every driver built on ``get``/``set``/
-``with_params`` -- sweeps, trajectories, eigenvalue sensitivities -- picks them up
-unchanged.  Ownership of "which parameters exist" stays with the object: a custom transfer
+``inlet.perturbation_bc.magnitude``).  Every driver built on ``get``/``set``/
+``with_params`` -- sweeps, trajectories, eigenvalue sensitivities -- therefore picks
+them up unchanged.  Ownership of "which parameters exist" stays with the object: a custom transfer
 presents its own scalars without touching any element schema.
 
 Main exports: :func:`is_parametric`, :class:`AttributeParams`.

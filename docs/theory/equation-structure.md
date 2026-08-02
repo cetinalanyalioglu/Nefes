@@ -22,7 +22,8 @@ We take $n_s = 3$ in the exposition and restore the transported scalars at the e
 ## The information-flow count and its flaw {#sec-eqstruct-information-flow}
 
 The physically natural way to assign equations follows the direction in which information travels in the gas.
-Small fluctuations in a subsonic stream travel along three families of characteristics (see [characteristics](characteristics.md#sec-char-euler-decomposition)): pressure waves running downstream at speed $u + c$, pressure waves running upstream at $c - u$, and entropy and composition patterns simply convected with the flow at speed $u$.
+Small fluctuations in a subsonic stream travel along three families of characteristics (see [characteristics](characteristics.md#sec-char-euler-decomposition)).
+These are pressure waves running downstream at speed $u + c$, pressure waves running upstream at $c - u$, and entropy and composition patterns simply convected with the flow at speed $u$.
 Boundary-condition theory then requires an element to supply exactly as many conditions as there are wave families *leaving it* through its ports, which is given as:
 
 $$
@@ -36,7 +37,7 @@ The familiar special cases recover the classical picture — a through-flow comp
 
 The flaw is that $n_{\text{out}}(P)$ changes discretely when a port reverses.
 With one inflow and two outflows a three-port junction contributes five equations, but with two inflows and one outflow only four.
-A solver iterating across a flow reversal would therefore see the system change size part-way through.
+Across a flow reversal, the system would therefore change size part-way through the iteration.
 No amount of damping or line search can absorb that, since it is a change in the shape of the problem rather than in its conditioning.
 It should be emphasized that the offending conditions are exactly the *convected* ones: the two pressure-wave conditions per port are direction-independent, and only the carried condition migrates from port to port as the flow turns.
 
@@ -64,7 +65,7 @@ $$
 where the sum runs over all elements and the second term is the one transport equation per edge.
 Nothing of the physics of the information-flow count is lost.
 Each edge still receives two pressure-wave conditions, one from each of its ends, and one convected condition.
-That convected condition simply belongs to the edge and chooses its upstream side smoothly, rather than being reassigned discretely between ports.
+That convected condition simply belongs to the edge and selects its upstream side smoothly, rather than being reassigned discretely between ports.
 This fixed one-equation-per-port rule is enforced at assembly time, so a malformed element cannot silently unbalance the system.
 
 ## Generalization to transported scalars {#sec-eqstruct-transported-scalars}
@@ -77,11 +78,12 @@ $$
 \underbrace{2E}_{\text{element rows}} \;+\; \underbrace{(1 + n_Z)\,E}_{\text{transport rows: } h_t \text{ and each } Z} \;=\; (3 + n_Z)\,E \;=\; n_s E.
 $$
 
-The transported quantities — the total enthalpy and every mixture fraction — are precisely those owned by the edges, and each is carried by its own upwinded transport row; the mass flow and static pressure remain the province of the element balances.
+The transported quantities — the total enthalpy and every mixture fraction — are precisely those owned by the edges, and each is carried by its own upwinded transport row.
+The mass flow and the static pressure remain instead assigned to the element balances.
 
 ## Direction discovery and sparsity {#sec-eqstruct-direction-sparsity}
 
-The payoff of the fixed split is that the equation system has a shape independent of the solution.
+The gain from the fixed split is that the equation system has a shape independent of the solution.
 Convected conditions belong to the edges, and select their upstream side by a smooth weight rather than a branch.
 **The solver may therefore reverse the flow on any edge, or discover it from an exactly quiescent start**, without the residual vector or the Jacobian changing dimension.
 Direction is an output of the solve, not an input to the assembly (see [well-posedness](well-posedness.md)).

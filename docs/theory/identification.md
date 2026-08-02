@@ -24,7 +24,7 @@ $$
 where $\mathbf{X}$ is the unknown transfer matrix and $\mathbf{G}$ the unknown source gains, $\mathbf{P}$ selects the element's overwritten rows, and $\mathbf{Q}$ carries the upstream-face characteristic map.
 Because the update is low-rank, the Woodbury identity [@hager_1989] recovers the unknown from the network response while re-using a *single* factorization of $\mathbf{A}_0$ per frequency.
 That factorization serves the whole network, whether a simple cascade or a branched topology, since a branch is absorbed into $\mathbf{A}_0$.
-Intuitively, all the acoustics of the known part are captured once in $\mathbf{A}_0^{-1}$, and the measurement then only has to pin down the small block the unknown occupies.
+Intuitively, all the acoustics of the known part are captured once in $\mathbf{A}_0^{-1}$, and the measurement then only has to determine the small block the unknown occupies.
 
 ## Recovering a two-port transfer matrix {#sec-ident-two-port}
 
@@ -61,7 +61,7 @@ It does so provided the excitation makes their reference fluctuations sufficient
 
 ## Isentropic versus full identification {#sec-ident-isentropic-full}
 
-The identification runs in one of two modes, distinguished by whether the convected entropy wave is retained, and the choice is not cosmetic.
+The identification runs in one of two modes, distinguished by whether the convected entropy wave is retained, and the choice changes what is recovered.
 In the *full* mode all three waves $(f, g, h)$ are carried and the entropy content retained.
 The recovered response therefore includes the coupling by which composition and temperature fluctuations generate sound.
 Pinning the entropy and composition amplitudes to zero, the *isentropic* mode recovers a purely acoustic two-port.

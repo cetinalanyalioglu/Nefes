@@ -1,6 +1,6 @@
 """Plotly presentation layer for Nefes.
 
-A single home for everything Plotly-related: a light and a dark theme matching the
+One place for everything Plotly-related: a light and a dark theme matching the
 documentation and the Nemo interface, so every figure across the examples and notebooks
 shares one consistent look.  The routines here draw with the Nefes theme already; call
 :func:`set_theme` to switch modes, which also makes the theme Plotly's default so
@@ -18,7 +18,7 @@ and 3x3 full perturbation networks)::
     plot_transfer_matrix(resp.transfer_matrix(0, 1), resp.freqs).show()
 
 Labels are MathJax (``$...$``) by default.  Plotly typesets them only where the page
-carries MathJax, which a notebook front end keeps to itself, so open a notebook with
+carries MathJax, which a notebook front end keeps inside its own bundle, so open a notebook with
 :func:`use_mathjax <nefes.plotting.use_mathjax>` alongside the theme.  Where MathJax
 cannot be reached at all (no network, a static export), call :func:`use_latex(False)
 <nefes.plotting.use_latex>` to switch every Nefes figure to a Unicode plain-text

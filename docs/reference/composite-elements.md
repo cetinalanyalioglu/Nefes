@@ -4,7 +4,7 @@ A **composite element** presents to the user as a single element but expands, at
 build time, into a small graph of [atomic elements](atomic-elements.md) joined by internal
 edges. The expansion (`nefes.elements.composite.expand_composites`) is a pure graph
 transformation run once at the top of `build_problem`, so the solver, the Jacobian
-assembly and the perturbation layer never see a composite — at solve time an expanded graph
+assembly and the perturbation layer receive only atomic elements — at solve time an expanded graph
 is indistinguishable from a hand-built one (no new kernels, no solver changes). See
 `scratch/composite-elements.md` for the design theory.
 
@@ -174,7 +174,7 @@ equispaced stations over $[0, L]$ (then `length` and `n_segments` are required).
 ## How composites interact with the rest of Nefes
 
 **Centralized, element-independent layer.** One expander (`expand_composites`) serves every
-composite; it knows only their connectivity, never what the sub-elements are. Adding a new
+composite; it reads only their connectivity, never the sub-element types. Adding a new
 composite means writing a constructor that returns a `CompositeElementSpec` — no solver,
 Jacobian or perturbation code changes.
 
@@ -205,7 +205,7 @@ The UI's *Composite elements* palette category carries the same six elements, so
 in either place round-trips.
 Two conventions to know:
 
-- a `fanno_pipe` with `n_segments = 1` short-circuits to a plain `pipe` atom and therefore
+- a `fanno_pipe` with `n_segments = 1` degenerates to a plain `pipe` atom and therefore
   serializes as a `Pipe` node;
 - a `tapered_duct` built from a callable $A(x)$ serializes as its **resolved station table**
   (the `areaProfile` string), which reloads deterministically.

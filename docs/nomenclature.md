@@ -9,13 +9,17 @@ Where a symbol is genuinely reused in two roles, the two are listed together and
 
 The notation follows a small set of rules, applied uniformly:
 
-- **Mean (base) states** carry an overbar, $\overline{X}$, and denote the converged steady state about which the acoustics are linearized (for example the mean density $\overline{\varrho}$ and sound speed $\overline{c}$). A subscript zero is *not* used for the mean, as numeric subscripts denote port indices.
-- **Fluctuations** carry a prime, $X' = X - \overline{X}$, and are the small unsteady departures from the mean. They are the *organized* (coherent, phase-resolved) fluctuations that the acoustic layer resolves. Where the *stochastic* turbulent departure must be named alongside them it carries a double prime, $X''$, and the constitutive models close it rather than resolve it (see [governing equations](theory/governing-equations.md#sec-govern-turbulence)).
+- **Mean (base) states** carry an overbar, $\overline{X}$, and denote the converged steady state about which the acoustics are linearized (for example the mean density $\overline{\varrho}$ and sound speed $\overline{c}$).
+  A subscript zero is *not* used for the mean, as numeric subscripts denote port indices.
+- **Fluctuations** carry a prime, $X' = X - \overline{X}$, and are the small unsteady departures from the mean.
+  They are the *organized* (coherent, phase-resolved) fluctuations that the acoustic layer resolves.
+  Where the *stochastic* turbulent departure must be named alongside them it carries a double prime, $X''$, and the constitutive models close it rather than resolve it (see [governing equations](theory/governing-equations.md#sec-govern-turbulence)).
 - **Complex amplitudes** carry a hat, $\widehat{X}$, and are the frequency-domain amplitude of a time-harmonic fluctuation, $X'(t) = \Re\{\widehat{X}\,e^{\mathrm{i}\omega t}\}$.
 - **Section (area) averages** carry angle brackets, $\langle X\rangle \equiv \tfrac{1}{A}\int_A X\,\mathrm{d}A$, and denote the average of a field over a port cross-section. The edge quantities are averages of this kind (see [network abstraction](theory/abstraction.md#sec-abstraction-averages)).
 - **Vectors and matrices** are set in bold, $\mathbf{X}$; scalars are set in plain italic, $X$.
 - **Frequency** is reported and prescribed as the ordinary frequency $f$ in hertz. The angular frequency $\omega = 2\pi f$ appears only inside derivations, and the conversion between the two is stated where it occurs.
-- **Edge orientation.** Every edge carries an arbitrary reference orientation fixed at build time. That orientation defines the positive sense of all signed edge quantities, and it makes no claim about the flow direction, which the solver determines: a negative $\dot m_e$ is flow opposite to the orientation.
+- **Edge orientation.** Every edge carries an arbitrary reference orientation fixed at build time.
+  That orientation defines the positive sense of all signed edge quantities, and it makes no claim about the flow direction, which the solver determines: a negative $\dot m_e$ is flow opposite to the orientation.
 - **The imaginary unit** is $\mathrm{i}$, reserved for it; a complex-step derivative uses the same unit with a real step $h_{\text{cs}}$ (see [derivatives](theory/derivatives.qmd#sec-cs-formula)).
 
 ## Roman symbols

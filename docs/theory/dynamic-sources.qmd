@@ -91,7 +91,7 @@ An injected mass pulse perturbs three balances at once:
 
 - it adds mass;
 - it adds the axial momentum $\overline{\dot{m}}_{\text{src}}\,u_{\text{inj}}$ that the injected stream carries;
-- it modulates the mass-weighted mixing of the injected total enthalpy and composition into the outflow.
+- and it modulates the mass-weighted mixing of the injected total enthalpy and composition into the outflow.
 
 The row placement is given in the [stamping section](#sec-source-stamping) (test: `test_mass_source_feedback_on_node_rows`).
 Because the momentum contribution is proportional to the injection velocity $u_{\text{inj}}$, it vanishes for transverse injection, $u_{\text{inj}} = 0$, which adds mass with no axial momentum.
@@ -99,7 +99,7 @@ The mixing contribution is proportional to the *contrast* between the injected s
 An injector delivering a stream that already matches the outflow composition and enthalpy therefore modulates neither, however strongly its mass flow fluctuates.
 
 Intuitively, a fluctuating injector converts an acoustic fluctuation into *convected* waves: an equivalence-ratio wave and an enthalpy (entropy) spot, both carried downstream at the mean flow speed rather than at the speed of sound.
-Those waves are the forward path to the fuel-flow-driven instabilities, in which a downstream flame burns the modulated mixture and closes the loop through its own heat release.
+Those waves are the first stage of a fuel-flow-driven instability, in which a downstream flame burns the modulated mixture and closes the loop through its own heat release.
 When such a spot instead reaches a compact nozzle, it is the origin of indirect combustion noise.
 We emphasize that the injector itself performs no reaction: it sets the mixture that a downstream flame element subsequently burns.
 
@@ -190,7 +190,7 @@ Because $\mathcal{F}(0) = n \neq 0$, the source block has a nonzero gain at zero
 This does not disturb the mean flow, since the steady solve ignores the source entirely and treats the flame as passive.
 It does mean that the acoustic operator at zero frequency is $\overline{\mathbf{J}} + \mathbf{S}(0)$ rather than $\overline{\mathbf{J}}$ alone (see [perturbation network](perturbation-network.md#sec-perturb-one-operator)).
 A mass-injection source stamps analogously, onto the node's mass and momentum rows and onto the scalar-mixing rows.
-It modulates the enthalpy and composition waves a fuel pulse carries downstream, which is the forward path to fuel-flow-driven instabilities (tests: `test_heat_release_lands_on_downstream_energy_row_with_correct_sign`, `test_q_mean_override_scales_the_coupling`).
+It modulates the enthalpy and composition waves a fuel pulse carries downstream, which is the first stage of a fuel-flow-driven instability (tests: `test_heat_release_lands_on_downstream_energy_row_with_correct_sign`, `test_q_mean_override_scales_the_coupling`).
 
 ## Tabulated and continued transfer functions {#sec-source-tabulated-continued}
 

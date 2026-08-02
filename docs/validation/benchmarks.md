@@ -8,7 +8,8 @@ Each benchmark states the case, the reference it is compared against, and the qu
 The steady mean-flow solver is benchmarked against Example 3 of [@greyvenstein_laurie_1994], a compressed-air pipe network solved in that work by an independent method and reported as a table of branch mass flows and nodal pressures.
 
 The network is assembled as a Nefes model with the corresponding pipe, junction, and boundary elements, solved from a cold start, and compared entry by entry against the published table.
-The converged branch mass flows and nodal pressures match the reference table, and the flow is confirmed to lie in the low-Mach regime the original analysis assumes, so the comparison is like-for-like (tests: `test_converges`, `test_mass_flows_match_table_iv`, `test_node_pressures_match_table_iv`, `test_low_mach_regime`).
+The converged branch mass flows and nodal pressures match the reference table (tests: `test_converges`, `test_mass_flows_match_table_iv`, `test_node_pressures_match_table_iv`).
+Moreover, the flow is confirmed to lie in the low-Mach regime the original analysis assumes, so the comparison is like-for-like (test: `test_low_mach_regime`).
 
 This case exercises the mean-flow layer end to end (friction-pipe losses, many junction couplings, boundary conditions, and the continuation that finds the operating point) against an external result rather than an internal consistency check.
 Because that is the model the paper derives, the authoritative comparison retains the atomic pipe's default `darcy-weisbach` closure.
@@ -56,7 +57,7 @@ The text gives the lengths, the radii, the mean velocity at the injector exit, t
 OSCILOS reports the dominant mode at $152.6\;\mathrm{Hz}$ with growth rate $-19.1\;\mathrm{s^{-1}}$.
 
 Nefes solves the mean flow on the network from the mass flow and the heat power alone, rather than stepping through the sections as the reference does, and evaluates the perturbation operator at that converged state.
-The dominant mode comes out at $153.4\;\mathrm{Hz}$ and $-19.0\;\mathrm{s^{-1}}$, agreeing to $0.5\,\%$ in frequency and $0.7\,\%$ in growth rate and landing on the same, stable, side of the axis (tests: `test_mean_flow_matches_the_reported_operating_point`, `test_dominant_mode_matches_oscilos`).
+The dominant mode comes out at $153.4\;\mathrm{Hz}$ and $-19.0\;\mathrm{s^{-1}}$, agreeing to $0.5\,\%$ in frequency and $0.7\,\%$ in growth rate and lying on the same, stable, side of the axis (tests: `test_mean_flow_matches_the_reported_operating_point`, `test_dominant_mode_matches_oscilos`).
 The residual is bounded by an ambiguity in the reference itself, whose cold-tube case states $300\;\mathrm{K}$ while quoting the sound speed of air at $293.15\;\mathrm{K}$; running this case at both temperatures brackets the published pair (test: `test_inlet_temperature_ambiguity_brackets_the_published_mode`).
 
 Two by-products of the same run are checked alongside the eigenvalue.
@@ -84,25 +85,26 @@ For a calorically perfect gas its quoted impedance ratio is $\xi = \sqrt{1 + \th
 Nefes solves the network from the mass flow and the heat power and returns $\theta = 5.5898$ against the stated $5.59$ and an inlet Mach number of $0.00110$ against $0.0011$ (test: `test_mean_flow_reproduces_the_reported_operating_point`).
 
 The one quantity the reference does not state in numbers is the flame transfer function, which it publishes only as a figure.
-Those curves are traced and shipped as `examples/thermoacoustics/data/brs_ftf.csv`.
+Those curves are traced and provided as `examples/thermoacoustics/data/brs_ftf.csv`.
 From them the response is reconstructed as the finite impulse response the reference says it is, using the model of [dynamic sources](../theory/dynamic-sources.qmd#sec-source-impulse-response).
 An independent record of the same quantity confirms the recovery.
-The reference's dissertation prints the impulse response itself as a vector-graphics stem plot, whose exact sample values ship as `examples/thermoacoustics/data/brs_impulse_response.csv`.
+The reference's dissertation prints the impulse response itself as a vector-graphics stem plot, whose exact sample values are provided as `examples/thermoacoustics/data/brs_impulse_response.csv`.
 The two records agree in gain to an rms of $0.006$, and in phase within two printed pixels.
 Both show the positive axial lobe followed by the negative swirl lobe that [@komarek_polifke_2010] describe for this burner.
 The response also peaks at the $4.8\;\mathrm{ms}$ convective delay the dissertation itself quotes (tests: `test_the_impulse_response_has_the_shape_of_a_swirl_flame`, `test_the_reconstructed_response_reproduces_the_digitized_curve`, `test_the_digitized_curve_agrees_with_the_reference_impulse_response`).
 
-The comparison targets are the eigenvalues of the reference's own figures, read from their vector twins in the dissertation, where the coordinates come from the drawing commands rather than from pixels; they ship as `examples/thermoacoustics/data/brs_published_*.csv`.
+The comparison targets are the eigenvalues of the reference's own figures, read from their vector-graphics counterparts in the dissertation, where the coordinates come from the drawing commands rather than from pixels; they are provided as `examples/thermoacoustics/data/brs_published_*.csv`.
 
 With the flame passive the network has exactly the two acoustic modes the reference expects, the Helmholtz mode of plenum and swirler tube, and the quarter wave of the hot chamber.
 They come out at $54.4$ and $320.4\;\mathrm{Hz}$ against the published $54.5$ and $320.5$, both near-neutral as ideal lossless modes must be (test: `test_the_passive_network_matches_the_published_acoustic_modes`).
 Activating the flame damps both and adds a mode near $106\;\mathrm{Hz}$ with no passive counterpart anywhere near it: the intrinsic mode (test: `test_the_flame_adds_one_mode_that_the_passive_network_does_not_have`).
 The three dominant modes come out at $43.2$, $105.7$ and $319.5\;\mathrm{Hz}$ against the published $42.4$, $111.0$ and $315.6$, all stable, with the intrinsic mode the least damped and only marginally so.
-The Helmholtz and intrinsic growth rates land within $2.5\;\mathrm{Hz}$ of the published values.
+The Helmholtz and intrinsic growth rates lie within $2.5\;\mathrm{Hz}$ of the published values.
 At $315\;\mathrm{Hz}$ the pair is near-degenerate, an avoided crossing whose splitting is hypersensitive to the flame response, so it is compared through its robust mean (tests: `test_three_dominant_modes_match_the_published_frequencies`, `test_the_robust_growth_rates_match_the_published_values`, `test_the_near_degenerate_pair_matches_in_its_mean`, `test_the_intrinsic_mode_is_the_least_damped`).
 
-The reference's pure intrinsic system — the burner mouth and flame between anechoic ends — is solved as a network of its own, and its dominant eigenvalue lands on the published square at $105.2\;\mathrm{Hz}$, $-22.1\;\mathrm{Hz}$ growth within a few hertz (test: `test_the_pure_ita_network_matches_the_dispersion_relation`).
-Its scalar dispersion relation surfaced an inconsistency in the printed reference worth recording: solved as printed with the paper's own flame response, the relation predicts an *unstable* pure intrinsic mode, contradicting the paper's own all-stable figure.
+The reference's pure intrinsic system — the burner mouth and flame between anechoic ends — is solved as a network of its own.
+Its dominant eigenvalue falls within a few hertz of the published eigenvalue at $105.2\;\mathrm{Hz}$ and $-22.1\;\mathrm{Hz}$ growth (test: `test_the_pure_ita_network_matches_the_dispersion_relation`).
+Its scalar dispersion relation revealed an inconsistency in the printed reference worth recording: solved as printed with the paper's own flame response, the relation predicts an *unstable* pure intrinsic mode, contradicting the paper's own all-stable figure.
 The scalar equations hold for a heat release normalized by the flame-side velocity, whereas the published FTF is normalized at the burner mouth.
 The area ratio $\alpha_2$ relates the two, and with it the published intrinsic spectrum is recovered (test: `test_the_pure_ita_relation_needs_the_normalization_bridge`).
 Nefes assembles the jump conditions from the conservation laws, so the consistent coupling is automatic.
@@ -111,7 +113,7 @@ The residual is attributed rather than absorbed.
 Reading the published figure to one pixel leaves $0.135\;\mathrm{rad}$ of phase uncertainty, which moves the intrinsic mode by about $\pm 4\;\mathrm{Hz}$.
 Re-running with the dissertation's exact impulse response puts it at $110.8\;\mathrm{Hz}$ and $-2.1\;\mathrm{Hz}$, against the published $111.0$ and $-2.0$.
 The visible offset is therefore the figure-reading of the FTF and nothing else.
-Shrinking the mean flow twentyfold, which removes the Mach-number terms the reference omits, moves every mode by less than a hertz (test: `test_the_mach_number_terms_do_not_carry_the_comparison`).
+Reducing the mean flow twentyfold, which removes the Mach-number terms the reference omits, moves every mode by less than a hertz (test: `test_the_mach_number_terms_do_not_carry_the_comparison`).
 
 The reference's closing paradox is reproduced quantitatively.
 Sweeping the outlet reflection from a perfectly reflecting open end toward an anechoic termination stabilizes the acoustic modes while driving the intrinsic mode unstable.
@@ -127,7 +129,8 @@ Three steps make up the established chain.
 An unsteady heat release generates an entropy fluctuation, the fluctuation convects to the nozzle with the duct's entropy phase, and the nozzle converts it to a reflected acoustic wave through the Marble–Candel entropy coupling.
 The framework reproduces each step (generation at the flame, convection to the nozzle, and conversion to sound) and, as a deliberate negative control, confirms that an isentropic analysis with the entropy wave suppressed misses the indirect noise entirely.
 That is the documented limitation, stated here as a checked result rather than an unsupported claim (tests: `test_entropy_converts_to_indirect_noise_at_nozzle`, `test_isentropic_analysis_misses_the_indirect_noise`).
-The compact-orifice and nozzle two-ports underlying this chain are additionally checked against the De Domenico normalization and an independent Borda composition, confirming the scattering-matrix construction in the presence of a mean flow and composition (tests: `test_orifice_matches_independent_borda_composition`, `test_nonisentropic_nozzle_matches_composition`, `test_scattering_riemann_equals_dedomenico_normalisation`).
+The compact-orifice and nozzle two-ports underlying this chain are additionally checked against the De Domenico normalization and an independent Borda composition.
+Those checks confirm the scattering-matrix construction in the presence of a mean flow and composition (tests: `test_orifice_matches_independent_borda_composition`, `test_nonisentropic_nozzle_matches_composition`, `test_scattering_riemann_equals_dedomenico_normalisation`).
 
 ## Canonical acoustic two-ports {#sec-bench-canonical-two-ports}
 
@@ -144,13 +147,13 @@ Its Fig 13 tabulates twelve components — three concentric extended-tube expans
 Nefes assembles the muffler from that geometry: each extended tube becomes an area change carrying the through flow and a rigid annular side branch closed by the chamber end wall, and the mean flow is solved before the acoustics.
 The reference is the classical transfer-matrix (four-pole) method in the $(p, U)$ variables, an independent computation that shares no code with the network solver.
 Across $20$–$1500\;\mathrm{Hz}$ the two transmission-loss spectra agree to a root-mean-square of about $10^{-5}\;\mathrm{dB}$.
-The only larger residual falls on a stub resonance above $80\;\mathrm{dB}$, where the reference's $\cot(kl)$ is singular (test: `test_muffler_matches_transfer_matrix`).
+The only larger residual occurs at a stub resonance above $80\;\mathrm{dB}$, where the reference's $\cot(kl)$ is singular (test: `test_muffler_matches_transfer_matrix`).
 In the single-chamber limit the closed-form transmission loss is matched to machine precision (test: `test_plain_chamber_matches_analytic`).
 
 The reading of the geometry is checked a second way, against Parrott's own published spectrum rather than a re-implementation of his method.
 His Fig 9 curve, digitised for this muffler, has the same peak and null frequencies as the Nefes spectrum, although its peaks are rounded near $45\;\mathrm{dB}$ where the lossless model is very sharp.
 That rounding is dissipation at the branch end walls, which Parrott modelled with a below-unity reflection factor.
-Giving the stub walls an absorptive reflection $R<1$ and freezing them carries the lossless response down onto Parrott's curve and the measured points, filling the deep nulls and rounding the peaks.
+Giving the stub walls an absorptive reflection $R<1$ and freezing them brings the lossless response into agreement with Parrott's curve and the measured points, filling the deep nulls and rounding the peaks.
 Freezing means that the response includes each wall at its declared closure, so the two-port reads out exactly as in the rigid case.
 It matches an independent lossy transfer-matrix to machine precision at $R=0.8$, so the loss it adds is physical rather than numerical (test: `test_absorptive_stub_walls_match_lossy_transfer_matrix`).
 

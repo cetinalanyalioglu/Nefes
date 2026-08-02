@@ -17,12 +17,12 @@ contributes:
 - **1-port boundary/termination** — a single row: either a mass-flux row ($\dot m$ pinned) or
   an absolute-pressure row ($p$ or $p_t$ pinned).
 - **interior element** ($d \ge 2$) — one **mass-balance** row plus $d-1$ **pressure-coupling**
-  rows (the row-kind map is `nefes.elements.ids.row_kind_tags`, the single source of truth).
+  rows (the row-kind map is `nefes.elements.ids.row_kind_tags`, the defining record).
 
 The **flow area** is a property of each *edge*, not the element: edges are wired as
 `(tail_node, head_node, area)`, so an area-change element simply reads the differing areas of
-its two incident edges. Every element also takes a `name` (a display label; sub-elements of a
-composite are namespaced under it).
+its two incident edges. Every element also takes a `name` (a display label; a composite's
+sub-elements are named under it).
 
 All residual math is **complex-step-safe** (smooth, complex-analytic, no `abs`/`min`/`max`/
 branches on the flow state); Jacobians come from complex-step differentiation.
@@ -55,8 +55,8 @@ descriptor. Single-port boundaries can also carry an explicit `PerturbationBC`
 | `linear_resistance` | `LINEAR_RESISTANCE` (17) | 2 | mass + $\Delta p_t = R\,\dot m$ | default (+$\mathbf{M}$ if length-bearing) |
 | `duct` | `DUCT` (8) | 2 | mass + equal-area $p_t$ continuity | phase $\mathbf{P}(\omega)$ |
 | `pipe` | `PIPE` (20) | 2 | mass + Darcy–Weisbach $K=fL/D$ **or** segment momentum balance | phase $\mathbf{P}(\omega)$ |
-| `heat_release_flame` | `FLAME_HEAT_RELEASE` (12) | 2 | mass + $p_t$ continuity, $\Delta h_t=\dot Q/\dot m$ | default (+$\mathbf{S}(\omega)$ if dynamic) |
-| `equilibrium_flame` | `FLAME_EQUILIBRIUM` (13) | 2 | mass + static-$p$ + $h_t$ + $Z$ conserved | default (+$\mathbf{S}(\omega)$ if dynamic) |
+| `heat_release_flame` | `FLAME_HEAT_RELEASE` (12) | 2 | mass + momentum jump $(\varrho u^2+p)A$, $\Delta h_t=\dot Q/\dot m$ | default (+$\mathbf{S}(\omega)$ if dynamic) |
+| `equilibrium_flame` | `FLAME_EQUILIBRIUM` (13) | 2 | mass + momentum jump $(\varrho u^2+p)A$ + $h_t$ + $Z$ conserved | default (+$\mathbf{S}(\omega)$ if dynamic) |
 | `mass_source` | `MASS_SOURCE` (14) | 2 | mass/momentum/energy/composition injection | default |
 | `junction` | `JUNCTION` (6) | variable | mass + common **effective total** pressure $p_{t,i}^{\text{eff}}=p_{t,0}^{\text{eff}}$ (second law) | default (+$\mathbf{M}$ if plenum) |
 | `forced_splitter` | `FORCED_SPLITTER` (19) | variable | $\dot m_{\text{out},k}=\beta_k\dot m_\text{in}$ | default |
@@ -136,7 +136,7 @@ coupling. $A^{*} < A_\text{outlet}$ (a contraction) is enforced.
 | `perturbation_bc` | — | acoustic termination | — | `None` → Marble–Candel reflection |
 
 ### `wall(perturbation_bc=None)`
-$\dot m = 0$ on its single edge — the leg behind it is stagnant ($M=0$); its purpose is
+$\dot m = 0$ on its single edge — the branch behind it is stagnant ($M=0$); its purpose is
 acoustic. By default a rigid **hard wall** ($u'=0$, $R=+1$), identical at $M=0$ to the
 inherited $\dot m'=0$. Pass `perturbation_bc` for a liner impedance. No physics parameters.
 
@@ -264,7 +264,7 @@ instability.
 | `dynamic_source` | $\mathbf{S}(\omega)$ | unsteady heat-release response (FTF) | — | `None` (passive) |
 
 ### `equilibrium_flame(dynamic_source=None)`
-The headline reacting flame: conserves mass, total enthalpy (adiabatic) and elemental composition $Z$, and imposes the thin-flame momentum jump $(\varrho u^2 + p)A = \text{const}$, so the static pressure falls by the $O(M^2)$ Rayleigh drop across the heat release. "Ignition" is the
+The principal reacting flame: conserves mass, total enthalpy (adiabatic) and elemental composition $Z$, and imposes the thin-flame momentum jump $(\varrho u^2 + p)A = \text{const}$, so the static pressure falls by the $O(M^2)$ Rayleigh drop across the heat release. "Ignition" is the
 per-edge **closure switch** — the approach edge uses the frozen (`EQ_FROZEN`) closure, the
 product edge the equilibrium (`EQ_KERNEL`) closure — so the temperature rise emerges from an
 HP-equilibrium solve at the shared $(Z, h_t, p)$. Acoustically passive; a `dynamic_source`
@@ -308,7 +308,7 @@ $\ell_k = \chi_k\big[(1-\sigma_k)(p_{t,k}-p_k) + \sigma_k\,w_k\,\mathrm{pos}(p_{
 where $\chi_k$ is the smooth inflow indicator, $\sigma_k$ is `recovery`, $p_t^{\min}$ is the smooth
 minimum of the inflow total pressures, and $w_k = q_k/(q_k+\delta)$ (on the branch dynamic head
 $q_k = p_{t,k}-p_k$) is the flow envelope that switches the ideal loss off at a stagnant (dead-leg)
-branch so it stays clean in the perturbation network. `recovery` sets the loss between two limits: $1$ (the default) removes only
+branch so it contributes nothing spurious to the perturbation network. `recovery` sets the loss between two limits: $1$ (the default) removes only
 each inflow's excess over the weakest feed, so the outlet leaves at the minimum inflow total
 pressure, the least dissipation the second law allows (an isentropic split when distributing a
 single inflow); $0$ is the full dump loss of a plenum (each inflow gives up its whole dynamic head),
@@ -320,7 +320,7 @@ it detects this. Lower `recovery` toward $0$ for the robust dump when the feeds 
 pinned. A scalar `recovery` applies one factor to every branch; pass a list (one entry per port, in
 wired order) to give each branch its own, which describes a manifold whose feeds do not enter alike
 — a sharp-edged side injection ($\sigma_k = 0$) beside a smoothly aligned main feed ($\sigma_k=1$).
-The guarantees survive because the bound $p_t^{\text{node}} \le p_{t,i}$ follows from $\ell_k \ge 0$
+The guarantees hold because the bound $p_t^{\text{node}} \le p_{t,i}$ follows from $\ell_k \ge 0$
 on each branch separately, whatever sets it. Since $\sigma_k$ enters only through $\chi_k$, a
 branch's factor acts only while that branch feeds the node.
 

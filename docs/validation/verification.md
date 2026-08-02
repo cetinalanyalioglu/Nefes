@@ -10,12 +10,12 @@ Each check compares the implementation against something it can compute independ
 The most fundamental verification is that the Jacobian is exact, since every Newton step and every acoustic operator depends on it.
 The complex-step Jacobian is checked against a finite-difference Jacobian to tolerance, both at the operating point and away from it, so agreement in a well-conditioned region does not mask a discrepancy elsewhere (tests: `test_cs_jacobian_matches_finite_difference`, `test_cs_jacobian_matches_fd_off_operating_point`).
 Each element kernel is also checked on its own, and every element must supply a probe.
-Each kernel is then tested so that its complex-step and finite-difference derivatives agree across forward, reverse, near-zero, and near-choke states, the regimes where a hidden branch would show itself (tests: `test_every_element_kernel_is_swept`, `test_kernel_complex_step_safe_across_regimes`).
+Each kernel is then tested so that its complex-step and finite-difference derivatives agree across forward, reverse, near-zero, and near-choke states, the regimes where a hidden branch would appear (tests: `test_every_element_kernel_is_swept`, `test_kernel_complex_step_safe_across_regimes`).
 A companion check confirms that the residual is continuously differentiable through the zero-flow state on every edge, the single point most prone to a concealed kink (test: `test_residual_c1_through_zero_flow_all_edges`).
 
 ## Structural invariances {#sec-verif-structural-invariances}
 
-Two invariances that the theory requires are verified numerically rather than taken on trust.
+Two invariances that the theory requires are verified numerically rather than assumed.
 The first is edge-reversal invariance: an element's physics must not depend on the arbitrary reference orientation assigned to an edge at build time, so reversing an orientation must leave the converged state unchanged.
 This is checked directly, because the invariance is easy to break; writing a convective momentum flux with a sign factor silently violates it (test: `test_edge_direction_invariance`).
 The second is characteristic Newton-invariance: because the per-edge map between network variables and wave amplitudes is an invertible change of coordinates, solving the Newton system in either representation must yield the identical update.
@@ -43,7 +43,7 @@ $$
 SciPy's bracketing root solver inverts this relation at every station without calling Nefes, and the pressure and temperature profiles use the exact starred-state ratios.
 Grid refinement from 8 to 64 segments reduces the worst relative profile error monotonically for a moderate subsonic case, reaching below $10^{-3}$ at 64 segments with an observed order above 1.8.
 A separate near-choke case ends at $M=0.95$ and reaches a worst relative error below $3\times10^{-3}$ at 64 segments.
-The same oracle is exercised in reverse flow, and zero friction reduces both pipe formulations to the lossless relation (tests: `test_momentum_fanno_converges_to_analytic_profile`, `test_momentum_fanno_near_choke_converges_to_analytic_profile`, `test_momentum_fanno_is_orientation_safe_in_reverse_flow`, `test_zero_friction_pipe_is_lossless`).
+The same reference is exercised in reverse flow, and zero friction reduces both pipe formulations to the lossless relation (tests: `test_momentum_fanno_converges_to_analytic_profile`, `test_momentum_fanno_near_choke_converges_to_analytic_profile`, `test_momentum_fanno_is_orientation_safe_in_reverse_flow`, `test_zero_friction_pipe_is_lossless`).
 
 ## The thermochemistry closure {#sec-verif-thermochemistry-closure}
 
@@ -51,7 +51,8 @@ The reacting closure is verified against an independent chemical-kinetics packag
 Temperature, density, and composition from the compiled equilibrium engine are checked against Cantera's equilibrium solve at matched conditions (test: `test_cantera_validation`).
 A second check confirms that the solver and the public entry point reach that same engine identically.
 The burnt state and the frozen state reconstructed from transported mixture fractions agree whether they are assembled for a standalone call or inside the network (tests: `test_public_and_solver_paths_agree`, `test_frozen_from_xi_matches_properties`).
-The kinetic-energy-coupled recovery, the outer root that returns the exact static state rather than the low-Mach approximation, is verified against Cantera evaluated at the KE-coupled static enthalpy, so that the coupling as well as the equilibrium is confirmed (test: `test_ke_burnt_static_matches_oracle`).
+The kinetic-energy-coupled recovery, the outer root that returns the exact static state rather than the low-Mach approximation, is verified against Cantera evaluated at the KE-coupled static enthalpy.
+That comparison confirms the coupling as well as the equilibrium (test: `test_ke_burnt_static_matches_oracle`).
 
 ## Forward and inverse consistency {#sec-verif-forward-inverse}
 
@@ -60,7 +61,7 @@ The transfer-matrix and scattering-matrix representations of a two-port are conv
 Strongest of all is the identification round-trip.
 A known element is placed in a network, its acoustic response is computed forward, and identification is then asked to recover the element from that response, given a model of the rest.
 The recovered transfer matrix or flame transfer function must match the element it was measured from (tests: `test_identify_transfer_matrix_cascade`, `test_identify_single_input_ftf`).
-Where a measurement cannot separate the unknown, the reported condition number rises and the recovery degrades in an orderly way rather than returning a confident wrong answer (test: `test_identify_noise_degrades_gracefully`).
+Where a measurement cannot separate the unknown, the reported condition number rises and the recovery degrades in an orderly way rather than returning a wrong answer without warning (test: `test_identify_noise_degrades_gracefully`).
 
-Together these checks verify that the implementation realizes the mathematics: exact derivatives, honoured invariances, a faithful closure, and consistent forward and inverse acoustics.
+Together these checks verify that the implementation realizes the mathematics: exact derivatives, confirmed invariances, a closure that matches its reference, and consistent forward and inverse acoustics.
 The literature comparisons in [benchmarks](benchmarks.md) examine whether the equations match physical reality.

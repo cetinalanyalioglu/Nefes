@@ -104,7 +104,7 @@ $$
 where $R^{\text{mom}}_2$ is the expansion momentum residual scaled to pressure units and $R^{\text{contr}}_2$ the contraction residual above, both sign-normalized so that near $\dot m = 0$ their pressure content is the same $(p_0 - p_1)$ and the two halves of the blend cannot cancel there and leave the element without an effective equation.
 One subtlety is worth recording: the convective momentum flux $\dot m\,u = \dot m^2/(\varrho A)$ is *even* under a reversal, since both factors change sign together.
 No $\sigma$ may therefore multiply it.
-Writing the momentum balance as $\sum \sigma(\dot m u + pA)$ by analogy with the mass and energy balances would silently destroy the element's independence of orientation, which `test_edge_direction_invariance` guards.
+Writing the momentum balance as $\sum \sigma(\dot m u + pA)$ by analogy with the mass and energy balances would destroy the element's independence of orientation, which `test_edge_direction_invariance` checks.
 
 ## The loss family {#sec-elements-loss-family}
 
@@ -129,7 +129,9 @@ Three related elements carry a length, and are named here for completeness:
 
 1. **Lossless duct**: a length-bearing but loss-free segment enforcing total-pressure continuity, $R_2 = p_{t,0} - p_{t,1} - \kappa\text{-term}$; the length it carries matters only to the acoustics, where it supplies the propagation phase.
 2. **Friction pipe**: a constant-area segment with a selectable mean-flow closure and the duct acoustic phase described below.
-3. **Linear resistance**: a screen, perforate, or damper whose drop is *linear* in the through-flow, $R_2 = p_{t,0} - p_{t,1} - r_{\text{lin}}\,\dot m_{\text{through}} - \kappa\text{-term}$. Unlike the quadratic head, this term does not vanish with the mean dynamic head. It therefore stays active in the linearized problem even at zero mean flow, as the resistance a quiescent network still presents to an acoustic wave.
+3. **Linear resistance**: a screen, perforate, or damper whose drop is *linear* in the through-flow, $R_2 = p_{t,0} - p_{t,1} - r_{\text{lin}}\,\dot m_{\text{through}} - \kappa\text{-term}$.
+   Unlike the quadratic head, this term does not vanish with the mean dynamic head.
+   It therefore stays active in the linearized problem even at zero mean flow, as the resistance a quiescent network still presents to an acoustic wave.
 
 The pipe's default `darcy-weisbach` formulation is the mean-flow and acoustic unification of duct and concentrated loss following Greyvenstein & Laurie, with $K_L=fL/D$ in the total-pressure relation above.
 Exact in the incompressible limit, it is retained for low-Mach hydraulic networks and their literature comparisons.
@@ -162,7 +164,7 @@ Both formulations become the ordinary Darcy pressure drop at low Mach number, bu
 
 ## The junction {#sec-elements-junctions-splitters}
 
-A junction is a multi-port node that merges and distributes streams while conserving mass, energy, and species and never manufacturing total pressure.
+A junction is a multi-port node that merges and distributes streams while conserving mass, energy, and species and never creating total pressure.
 A single element serves both roles at any port Mach number: the special cases drawn elsewhere as a distinct static-pressure header, a lossless splitter, and a mixer are recovered as limits of its two closures, discussed below.
 Two of those limits are common enough to keep their names, as settings of this same element rather than elements of their own: the lossless splitter ($K = 0$) and the ideal mixer ($\sigma = 1$).
 It accepts any number of ports ($n \ge 2$) with the flow direction at each port discovered by the solve, and it supplies one mass balance together with $n-1$ pressure couplings of its remaining ports against port $0$.
@@ -190,10 +192,11 @@ p_t^{\min} = \min_{j\,\in\,\text{inflows}} p_{t,j},
 $$
 
 where $p_k$ is the static pressure at port $k$, $\chi_k$ is the smooth inflow indicator (one on an inflow port, zero on an outflow), $p_t^{\min}$ is the smooth minimum of the total pressures over the inflow ports, $\mathrm{pos}(\cdot)$ is the regularized positive part, and $w_k$ is the flow envelope introduced below.
-The recovery carries a port index because it may be set per branch; a single value given for the element is the case $\sigma_k = \sigma$ for every $k$, and the discussion below is written for that uniform case unless stated otherwise.
+The recovery carries a port index because it may be set per branch; a single value given for the element is the case $\sigma_k = \sigma$ for every $k$.
+Unless stated otherwise, the discussion below is written for that uniform case.
 The two limits are the worst and best merges the state admits.
-At $\sigma = 0$ each inflow surrenders its whole dynamic head $p_{t,k}-p_k$, the full dump loss of a plenum: the most dissipative merge, and the best conditioned because the loss is a private per-port quantity.
-At $\sigma = 1$ each inflow surrenders only its excess over the weakest feed $p_{t,k}-p_t^{\min}$, so every port leaves at the minimum inflow total pressure, the least dissipation the second law permits for the given streams.
+At $\sigma = 0$ each inflow gives up its whole dynamic head $p_{t,k}-p_k$, the full dump loss of a plenum: the most dissipative merge, and the best conditioned because each port's loss depends on its own state alone.
+At $\sigma = 1$ each inflow gives up only its excess over the weakest feed $p_{t,k}-p_t^{\min}$, so every port leaves at the minimum inflow total pressure, the least dissipation the second law permits for the given streams.
 An outflow ($\chi_k \to 0$) takes no loss and leaves at the common node total pressure.
 For any $\sigma$ the couplings hold the node total pressure at or below every inflow's, $p_t^{\mathrm{node}} \le p_{t,i}$, so no branch ever gains total pressure.
 The donor mass-averages the total enthalpy and composition, while specific entropy decreases in total pressure at fixed enthalpy and composition, and is concave in enthalpy.
@@ -207,7 +210,7 @@ Merging several streams, $\sigma = 1$ is well posed precisely when the network p
 A prescribed inflow does that, as does a real resistance in the branch: a loss, an orifice, or a pipe.
 Two total-pressure reservoirs attached directly to the node instead leave the weakest feed's rate undetermined, so the merge has no unique steady state.
 For $\sigma < 1$ the dump term rises with each inflow's own dynamic head, a self-supplied resistance that pins the split without help from the network, so lower recovery converges on any topology.
-The solve accordingly carries a topological check, warning when two or more total-pressure inlets reach a junction near $\sigma = 1$ through no resistance.
+The solver accordingly runs a topological check, warning when two or more total-pressure inlets reach a junction near $\sigma = 1$ through no resistance.
 The default is $\sigma = 1$, the least-dissipative ideal.
 Lowering $\sigma$ toward $0$ gives the robust full dump.
 At low Mach number that reduces, to $\mathcal{O}(M^2)$, to a common-static-pressure header, since a fast port's dynamic head is then negligible; it is the classical junction of incompressible pipe-network practice.
@@ -251,8 +254,9 @@ $$
 $$
 
 where $K_k \ge 0$ is the loss coefficient of branch $k$ and the sign factor $2\chi_k - 1$ is $+1$ on an inflow and $-1$ on an outflow.
-An inflow (combining branch) thus loses $K_k(p_{t,k}-p_k)$ on entering the mix and an outflow (dividing branch) loses $K_k(p_{t,k}-p_k)$ on leaving it, so both directions dissipate and, for any $K_k \ge 0$, the node total pressure again stays at or below every inflow's.
-Because the loss is referenced to each branch's *own* dynamic head, which vanishes as $\dot m_k \to 0$, this closure needs no envelope and is clean at a dead leg without further construction.
+An inflow (combining branch) thus loses $K_k(p_{t,k}-p_k)$ on entering the mix and an outflow (dividing branch) loses $K_k(p_{t,k}-p_k)$ on leaving it.
+Hence both directions dissipate, and for any $K_k \ge 0$ the node total pressure again stays at or below every inflow's.
+Because the loss is referenced to each branch's *own* dynamic head, which vanishes as $\dot m_k \to 0$, this closure needs no envelope and stays regular at a dead leg without further construction.
 A remark on units is in order: a handbook coefficient is most often tabulated against the combined-branch velocity head, whereas the closure charges it on the branch's own head.
 The supplied $K_k$ must therefore be the value referenced to the branch's own head, obtained from the tabulated one by the squared velocity ratio, equivalently the squared area ratio.
 The coefficient $K_k = 0$ recovers exact total-pressure continuity on that branch, the lossless splitter, with no smoothing floor.
@@ -269,7 +273,7 @@ $$
 the classical header of incompressible pipe-network practice, and exactly linear in the flow state.
 It is offered chiefly for cross-comparison with such tools.
 It is not second-law-consistent at a fast port.
-Equal static pressure plus a port's velocity head gives that branch a total pressure $p + \tfrac12\varrho u^2$ exceeding the feed's, which manufactures free energy.
+Equal static pressure plus a port's velocity head gives that branch a total pressure $p + \tfrac12\varrho u^2$ exceeding the feed's, a spurious gain of mechanical energy.
 Its use must therefore be restricted to configurations where every port runs at low Mach number.
 
 **Forced splitter.**
@@ -285,7 +289,7 @@ A boundary element terminates a single edge and supplies exactly one equation; i
 A prescribed inflow rate pins the outflow into the domain, given as $R = \sigma_{P,e}\dot m_e - \dot m^{\text{spec}}$, with the donor $H_P = c_p T_t^{\text{spec}}$ supplying the specified stagnation enthalpy.
 
 **Total-pressure inlet (reservoir).**
-A reservoir is drawn from losslessly, so the natural condition is on total pressure; but if the network turns around and discharges into the reservoir that condition becomes impossible, and the correct condition is then on static pressure.
+A reservoir is drawn from losslessly, so the natural condition is on total pressure; but if the flow reverses and the network discharges into the reservoir, that condition becomes impossible, and the correct condition is then on static pressure.
 The residual blends the two according to the flow direction, given as:
 
 $$
@@ -295,7 +299,7 @@ R \;=\; \xi\,\big(p_t - p_t^{\text{spec}}\big) \;+\; (1 - \xi)\,\big(p - p_t^{\t
 $$
 
 where $\xi \to 1$ on outflow into the domain (draw) and $\xi \to 0$ on ingestion (discharge into the reservoir).
-The blend is a necessity rather than a convenience: an arriving stream carrying surplus total pressure cannot shed it losslessly, so demanding $p_t = p_t^{\text{spec}}$ on ingestion would leave *no steady solution*.
+The blend is a necessity rather than a convenience: an arriving stream carrying surplus total pressure cannot give it up losslessly, so demanding $p_t = p_t^{\text{spec}}$ on ingestion would leave *no steady solution*.
 Physically the jet dumps its velocity head into the reservoir by turbulent mixing outside the network, which is why the static-pressure branch is the correct one.
 
 **Pressure outlet.**
@@ -331,8 +335,9 @@ A finite cavity shares this mean-flow residual — it is a wall to the steady fl
 
 ## The transfer-matrix element {#sec-elements-transfer-matrix}
 
-Some components are known not by a constitutive law but by a *measured or prescribed* two-port frequency response, and the transfer-matrix element is the vehicle for embedding such a component in the network.
-To the mean flow it is passive — its steady residual is identical to that of an isentropic area change, conserving mass and energy and remaining isentropic — so it perturbs the operating point no more than a lossless duct would.
+Some components are known not by a constitutive law but by a *measured or prescribed* two-port frequency response, and the transfer-matrix element is the means of embedding such a component in the network.
+To the mean flow it is passive: its steady residual is identical to that of an isentropic area change, conserving mass and energy and remaining isentropic.
+It therefore perturbs the operating point no more than a lossless duct would.
 Its distinctive behaviour is confined to the perturbation layer, where the user-supplied transfer matrix overwrites its acoustic rows in place of the linearized jump.
 That stamp, and the identification procedure that can supply the matrix from data, are the subject of the [perturbation network](perturbation-network.md) and [identification](identification.md#sec-ident-two-port).
 Note that the matrix is a frequency-domain relation between the two stations, and **it should not be read as a causal input–output law**: it constrains the linearized states at a frequency, nothing more.
@@ -352,9 +357,10 @@ $$
 where $\kappa$ is the artificial-resistance coefficient actually stamped into the row, $\kappa_s$ the dimensionless continuation schedule, and $r_{\text{art}}$ a resistance scale built from $\Delta p_{\max}$, the span between the network's highest and lowest prescribed absolute pressure.
 Scaling by $r_{\text{art}}$ sizes the fictitious pressure drop at the reference flow as a fixed fraction $\kappa_s$ of the real driving drop.
 The cap at unity means the scaling only ever *reduces* the friction, for a network whose driving drop is small against its flow, and leaves an ordinary one untouched at $r_{\text{art}} = 1$.
-Where no driving drop is known a priori, as in a purely mass-driven network, the scale falls back to unity.
+Where no driving drop is known a priori, as in a purely mass-driven network, the scale is taken as unity.
 It is a small fictitious friction between port $0$ and port $i$, signed as the second law dictates.
 Why it is needed, namely that it removes a zero-flow degeneracy which would otherwise leave the solver without a step, is argued in [well-posedness](well-posedness.md#sec-wellposed-zero-flow).
-It is harmless because the final solver stage sets $\kappa_s = 0$, so the equations satisfied at convergence are the exact constitutive relations of this document rather than their stabilized surrogates (test: `test_long_serial_chain_cold_start`, converging from rest through the staged continuation to $\kappa = 0$).
+It is harmless because the final solver stage sets $\kappa_s = 0$.
+The equations satisfied at convergence are therefore the exact constitutive relations of this document rather than their stabilized surrogates (test: `test_long_serial_chain_cold_start`, converging from rest through the staged continuation to $\kappa = 0$).
 
 Why these particular forms are chosen over the more obvious flux-form or hard-switch alternatives is argued in [well-posedness](well-posedness.md).

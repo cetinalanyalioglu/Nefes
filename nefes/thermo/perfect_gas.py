@@ -1,7 +1,7 @@
 """Calorically-perfect-gas thermo kernels.
 
-The density recovery is the load-bearing, complex-step-critical routine of the
-whole solver.  Given mass-flux ``m = mdot/A``, static pressure ``p`` and total
+The density recovery is the complex-step-critical routine the whole solver
+depends on.  Given mass-flux ``m = mdot/A``, static pressure ``p`` and total
 enthalpy ``h_t`` it returns the density ``rho`` solving
 
     F(rho) = rho - p*K / (h_t - m^2/(2 rho^2)) = 0,   K = cp/R

@@ -6,8 +6,8 @@ coefficient ``R(f)`` -- lives only on a **real** frequency grid.  The forced res
 and the real-axis Nyquist driver consume it directly (:func:`open_loop_response`).  The
 **stability eigenproblem**, however, searches the *complex* frequency plane (it looks
 for ``det A(omega) = 0`` off the real axis), so it needs the response as a function that
-can be evaluated at a complex frequency -- and a grid interpolant (linear, spline,
-magnitude/phase) is not analytic, so it cannot.
+can be evaluated at a complex frequency.  A grid interpolant (linear, spline,
+magnitude/phase) is not analytic, so it cannot serve.
 
 Two routes close that gap, and the choice follows from the physics of the response:
 
@@ -26,13 +26,13 @@ Two routes close that gap, and the choice follows from the physics of the respon
 (the AAA algorithm, Nakatsukasa--Sete--Trefethen 2018, via :class:`scipy.interpolate.AAA`).
 A rational function is analytic everywhere except at its poles, so it continues off the
 real axis: the same object that reproduces the data on the grid is also a legal
-``S(omega)`` / ``R(omega)`` for the contour eigensolver.  The price is that a fit of
-noisy data can scatter *artificial* poles near the search region -- check them with
+``S(omega)`` / ``R(omega)`` for the contour eigensolver.  The cost is that a fit of
+noisy data can place *artificial* poles near the search region -- check them with
 :meth:`RationalFit.poles_in_region` before trusting an eigenvalue.  Because it is a
 :class:`~nefes.elements.dynamic_source.TransferFunction` with :attr:`analytic` ``True``,
-it drops straight into :func:`~nefes.elements.dynamic_source.heat_release_response` /
+it is accepted directly by :func:`~nefes.elements.dynamic_source.heat_release_response` /
 :func:`~nefes.elements.dynamic_source.mass_flow_response`, and -- being a plain
-``freq -> complex`` callable -- into :meth:`~nefes.perturbation.operator.boundary_bc.PerturbationBC.reflection`.
+``freq -> complex`` callable -- by :meth:`~nefes.perturbation.operator.boundary_bc.PerturbationBC.reflection`.
 
 Robustness
 ----------
@@ -40,13 +40,13 @@ Robustness
   kilohertz grids fit as cleanly as unit ones.
 * ``clean_up`` (on by default) removes the spurious near-cancelling pole/zero pairs
   ("Froissart doublets") AAA can introduce on noisy data; ``rtol`` stops the fit once the
-  residual reaches a tolerance, so it does not chase measurement noise to machine
-  precision (which would seed poles on the real axis).
+  residual reaches a tolerance, so it does not fit measurement noise down to machine
+  precision (which would place poles on the real axis).
 * For a **delay-dominated** response (every flame FTF carries a transport lag), the pure
-  delay ``e^{-i 2 pi f tau}`` is entire but not rational, so AAA spends poles approximating
-  it.  Passing ``delay="auto"`` (or an explicit ``tau``) factors the delay out before the
+  delay ``e^{-i 2 pi f tau}`` is entire but not rational, so AAA needs many poles to
+  approximate it.  Passing ``delay="auto"`` (or an explicit ``tau``) factors the delay out before the
   fit and re-applies it analytically on evaluation: the rational part is then slowly
-  varying and fits with a handful of poles, all comfortably off the real axis.
+  varying and fits with a handful of poles, all well off the real axis.
 * :meth:`RationalFit.poles_in_region` reports any pole that lands inside a stability search
   window so the fit's validity there can be checked before trusting an eigenvalue.
 

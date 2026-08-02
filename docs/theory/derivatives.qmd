@@ -137,7 +137,8 @@ One test fails if any element type in the catalogue has no probe, so a newly add
 For each registered element a sweep then verifies that the complex-step derivative agrees with a finite-difference derivative across the regimes where analyticity is most likely to fail: forward flow, reverse flow, near-zero flow, and near the choking limit.
 A hidden branch is thereby caught as a disagreement between the two derivatives (tests: `test_kernel_complex_step_safe_across_regimes`, `test_cs_detector_flags_nonanalytic`).
 
-The assembled Jacobian is checked in the same spirit.
-It is compared against a finite-difference Jacobian to tolerance, both at the operating point and away from it, and every residual is separately verified to be continuously differentiable through the zero-flow state on every edge (tests: `test_cs_jacobian_matches_finite_difference`, `test_cs_jacobian_matches_fd_off_operating_point`, `test_residual_c1_through_zero_flow_all_edges`).
+The same discipline applies to the assembled Jacobian.
+The suite compares it against a finite-difference Jacobian to tolerance, both at the operating point and away from it.
+A separate test verifies that every residual is continuously differentiable through the zero-flow state on every edge (tests: `test_cs_jacobian_matches_finite_difference`, `test_cs_jacobian_matches_fd_off_operating_point`, `test_residual_c1_through_zero_flow_all_edges`).
 An element is thus admitted to the framework only once it is demonstrably smooth across the states the solver will drive it through.
 The layer that assembles the complex-stepped kernels into a sparse operator, and the iteration that drives it, are described in [the solver](solver.md).

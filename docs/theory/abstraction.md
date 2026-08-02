@@ -11,7 +11,9 @@ The standing assumptions of the [overview](overview.qmd) carry over.
 Two of them are specific to the network abstraction, and the sections that follow examine both:
 
 1. **Port quantities are adequately described by their cross-sectional averages.** Each edge carries a single representative state for the average over its port. The profile-shape factor and the treatment of turbulence are developed with the governing equations ([edge-state closure](governing-equations.md#sec-govern-edge-closure); [turbulence](governing-equations.md#sec-govern-turbulence)).
-2. **A thermodynamic closure supplies the state relations.** The abstraction requires a closure that returns the thermodynamic state, and its derivatives, from the carried variables. Whether that closure is a calorically perfect gas or a chemical-equilibrium mixture does not matter to it.
+2. **A thermodynamic closure supplies the state relations.**
+   The abstraction requires a closure that returns the thermodynamic state, and its derivatives, from the carried variables.
+   Whether that closure is a calorically perfect gas or a chemical-equilibrium mixture does not matter to it.
 
 ## The network as a directed graph {#sec-abstraction-graph}
 

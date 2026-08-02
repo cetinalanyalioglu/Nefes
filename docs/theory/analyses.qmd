@@ -41,7 +41,8 @@ $$
 $$
 
 where each root $\omega$ yields a modal frequency $\omega_r/(2\pi)$ and a growth rate $\sigma = -\omega_i$.
-The operator is *entire* in $\omega$ — its only $\omega$-dependence is through $\mathrm{i}\omega\mathbf{M}$, the duct phases $e^{-\mathrm{i}\omega\tau}$, and any analytic source or boundary transfer function, none of which has a pole — so the roots are isolated and can be counted.
+The operator is *entire* in $\omega$: its only $\omega$-dependence is through $\mathrm{i}\omega\mathbf{M}$, the duct phases $e^{-\mathrm{i}\omega\tau}$, and any analytic source or boundary transfer function, none of which has a pole.
+Hence the roots are isolated and can be counted.
 
 The roots are found by the contour-integral method of Beyn [@beyn_2012], which recovers all eigenvalues inside a chosen contour from moments of the resolvent, given as:
 
@@ -67,7 +68,7 @@ N \;=\; \frac{1}{2\pi\mathrm{i}}\oint \frac{\det'\mathbf{A}(z)}{\det\mathbf{A}(z
 $$
 
 where the phase of $\det\mathbf{A}$ is accumulated from the triangular factors of an LU decomposition so that its magnitude is never formed.
-The search region is covered by overlapping elliptical sub-contours; on each, $N$ is evaluated first and handed to Beyn as the rank of its moment matrix, so a sub-contour enclosing nothing is skipped rather than mined for noise.
+The search region is covered by overlapping elliptical sub-contours; on each, $N$ is evaluated first and handed to Beyn as the rank of its moment matrix, so a sub-contour enclosing nothing is skipped rather than probed for spurious modes.
 Taken over the region as a whole, the same count then certifies the mode set as *complete* rather than merely "some modes found", and the search re-tiles and repeats until the two agree.
 Those sub-contours must genuinely cover the region they certify: ellipses laid side by side leave gaps at their seams, and a strongly damped mode in such a gap would be counted yet never found.
 
@@ -88,11 +89,12 @@ The reduction removes two convected families, the entropy wave and the compositi
 The contribution of each carrier to a mode's damping or drive can therefore be isolated on an unchanged mean state (tests: `test_nonreacting_spectral_invariants`, `test_controls_touch_exactly_their_own_rows`).
 
 Membership must also be decided on a scale-invariant footing.
-A network operator assembles rows in incompatible units — pressure, velocity, mass flow — so $\operatorname{cond}\mathbf{A}$ routinely reaches $10^{12}$ at *every* frequency, and a residual normalised by $\max|\mathbf{A}|$ is satisfied by a near-null vector wherever one cares to look.
+A network operator assembles rows in incompatible units — pressure, velocity, mass flow — so $\operatorname{cond}\mathbf{A}$ routinely reaches $10^{12}$ at *every* frequency, and a residual normalised by $\max|\mathbf{A}|$ is satisfied by a near-null vector at any frequency one tests.
 Modes are accepted on the residual of the equilibrated operator $\mathbf{A}_s = \mathbf{D}_r\mathbf{A}\mathbf{D}_c$, whose diagonal scalings are frozen once at the band centre; the Newton polish that precedes the test converges on $|\Delta\omega|$, which needs no scale at all.
 
 Each mode carries an eigenvector, projected per edge to the characteristic amplitudes $(f, g, h)$ through $\mathbf{L}_e$ (see [characteristics](characteristics.md)), which is the mode's spatial wave pattern.
-The behaviour is illustrated in @fig-spectrum for a Rijke tube — a duct with a compact heat source — whose modes move across the stability boundary as the flame is activated (tests: `test_beyn_oracle_lossy_complex_modes_and_sign`, `test_eigenmodes_certified_count_matches`, `test_beyn_moment_rank_is_ambiguous_on_an_empty_contour`, `test_no_modes_survive_an_eigenvalue_free_region`, `test_n_tau_flame_drives_self_excited_instability`).
+@fig-spectrum shows the behaviour for a Rijke tube, a duct with a compact heat source.
+As the flame is activated, its modes move across the stability boundary (tests: `test_beyn_oracle_lossy_complex_modes_and_sign`, `test_eigenmodes_certified_count_matches`, `test_beyn_moment_rank_is_ambiguous_on_an_empty_contour`, `test_no_modes_survive_an_eigenvalue_free_region`, `test_n_tau_flame_drives_self_excited_instability`).
 
 The frequency and growth bands set the *semi-axes* of the search ellipse, not the sides of a rectangle: a mode near a corner of the implied box lies outside the region, and is neither counted nor returned.
 
@@ -193,10 +195,10 @@ Such a pair responds to a parameter by splitting rather than by moving independe
 
 ## Open-loop stability on the real axis {#sec-analyses-open-loop-stability}
 
-The contour eigensolver is powerful but not universal, and three circumstances put it out of reach:
+The contour eigensolver does not cover every case, and three circumstances put it out of reach:
 
 - a *measured* flame transfer function is defined only on the real axis, and cannot be evaluated on the complex contour;
-- a flowing network fills its spectrum with dense, near-marginal convected entropy and composition modes that overwhelm the completeness certificate;
+- the spectrum of a flowing network fills with dense, near-marginal convected entropy and composition modes that overwhelm the completeness certificate;
 - a long convective delay makes $e^{-\mathrm{i}\omega\tau_u}$ overflow once the contour reaches into the complex plane.
 For these regimes stability is assessed on the real axis, by a Nyquist argument [@nyquist_1932] on the feedback the source introduces.
 
@@ -214,10 +216,10 @@ The matrix-determinant lemma then factors the determinant into the passive one a
 $$
 \det\mathbf{A} = \det\mathbf{A}_0\,\cdot\,\det(\mathbf{I} - \mathbf{L}),
 \qquad
-\mathbf{L}(\omega) = -\operatorname{diag}(\mathcal{F})\,\mathbf{B}^{\top}\mathbf{A}_0^{-1}\mathbf{A},
+\mathbf{L}(\omega) = -\operatorname{diag}(\mathcal{F})\,\mathbf{B}^{\top}\mathbf{A}_0^{-1}\mathbf{A}_{\text{inj}},
 $$
 
-where $\mathbf{L}$ is the return ratio (a scalar for a single flame) and $D(\omega) = \det(\mathbf{I} - \mathbf{L}) = \det\mathbf{A}/\det\mathbf{A}_0$ is the stability determinant.
+where $\mathbf{A}_{\text{inj}} = [\mathbf{a}_1 \;\cdots\; \mathbf{a}_r]$ is the block of injection columns and $\mathbf{B} = [\mathbf{b}_1 \;\cdots\; \mathbf{b}_r]$ the block of sensing columns, one column per feedback term, $\mathbf{L}$ the return ratio (a scalar for a single flame), and $D(\omega) = \det(\mathbf{I} - \mathbf{L}) = \det\mathbf{A}/\det\mathbf{A}_0$ the stability determinant.
 Evaluated along the real-frequency axis, the locus of $D(\omega)$ encircles the origin once for each unstable mode, so the count follows from the encirclements, given as:
 
 $$

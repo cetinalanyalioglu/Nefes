@@ -13,7 +13,7 @@ The mean state partitions the three characteristics ``w = (f, g, h)`` into the
 ``arriving`` set (speeds pointing out of the domain) and the ``specify`` set (speeds
 pointing in) -- see :func:`matrices.partition`.  For a subsonic terminal that is a
 duct **tail** (an inlet) the flow carries ``f`` and ``h`` in and lets ``g`` out, so
-``A`` is ``2 x 1``; at a duct **head** (an outlet) only ``g`` enters while ``f`` and
+``A`` is ``2 x 1``.  At a duct **head** (an outlet) only ``g`` enters while ``f`` and
 ``h`` leave, so ``A`` is ``1 x 2``.  ``b`` is the optional forcing -- an incoming wave
 injected at the boundary (see ``driven`` below).  Transported reacting scalars (composition
 waves) are further convected characteristics beyond ``(f, g, h)``: the reflection closures

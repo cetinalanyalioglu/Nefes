@@ -22,7 +22,8 @@ Everything that makes it C belongs in a counterpart declaration file, read only 
 cpdef prim_t smooth_step(prim_t x, prim_t delta) noexcept nogil
 ```
 
-The type `prim_t` is generic over `double` and `double complex`, so one body yields the real specialization that evaluates the residual and the `complex128` one that carries the complex-step seed — the same pair numba produces, from the same source (see [derivatives](../theory/derivatives.qmd)).
+The type `prim_t` is generic over `double` and `double complex`, so one body yields the real specialization that evaluates the residual and the `complex128` one that carries the complex-step seed.
+That is the same pair numba produces, from the same source (see [derivatives](../theory/derivatives.qmd)).
 The declarations are checked against the bodies when the build runs, so a signature that drifts from its function is a build error rather than a silent mismatch.
 
 Two consequences are worth stating plainly.
@@ -65,7 +66,7 @@ The lesson generalizes — where a kernel is slower compiled than jitted, look f
 ## Scratch buffers, and why the equilibrium engine is not simply mechanical {#sec-backends-scratch}
 
 A kernel that allocates its own working arrays costs little under numba and a great deal compiled.
-numba has its own allocator and reaches an array in tens of nanoseconds; the compiled kernels go back through numpy, which is an order of magnitude dearer:
+numba has its own allocator and reaches an array in tens of nanoseconds; the compiled kernels go back through numpy, which is an order of magnitude more expensive:
 
 | three scratch buffers, per call | |
 |---|---|
@@ -101,10 +102,10 @@ On the reacting 42-edge combustor this took the compiled build from 765 ms to 57
 Types can equally be given as decorators and annotations in the Python source.
 That form is more expressive, since it can name a calling convention and branch on the specialization inside a body.
 The two mechanisms are nonetheless mutually exclusive: a module cannot use both, and only the declaration file lets *other* compiled modules call in.
-A kernel layer is a web of calls between modules, and a call that crosses back into Python costs 86 ns against 2.7 ns for the body, so the declaration file is the only viable choice.
+The kernel layer is built of calls between modules, and a call that crosses back into Python costs 86 ns against 2.7 ns for the body, so the declaration file is the only viable choice.
 
 **Letting a specialization test reach the bodies.**
-A test such as `if prim_t is double` written inside a body is invisible to numba, which type-infers the whole function including branches it will never take and fails on a name that means nothing to it.
+numba cannot compile a test such as `if prim_t is double` written inside a body: it type-infers the whole function, including branches it will never take, and fails on a name it does not know.
 Keeping the bodies free of compiler names avoids this entirely.
 
 **Slicing in the argument list of a generic kernel.**
@@ -114,11 +115,11 @@ Every such call site names its view first.
 **Claiming contiguity that the caller does not have.**
 A declaration such as `prim_t[::1]` promises a contiguous buffer and is rejected at the boundary when one does not arrive.
 Several kernels take a composition vector that reaches them as a *column* of the two-dimensional solve state, whose entries are a row apart; those must be declared strided.
-numba accepts either without being told, so this is a class of mistake that only the compiled build finds — and it finds it loudly, at the call rather than in the answer.
+numba accepts either without being told, so this is a class of mistake that only the compiled build finds — and it reports it explicitly, at the call rather than in the answer.
 
 **Enabling fast-math.**
 `-ffast-math` implies flush-to-zero, which would erase the $10^{-30}$ imaginary part the complex-step Jacobian is carried in.
-It must never be added to these modules, however inviting the arithmetic looks.
+It must never be added to these modules.
 
 ## The one difference between the backends {#sec-backends-promotion}
 
@@ -126,16 +127,16 @@ Numba promotes: given a call whose arguments mix real and complex, it unifies th
 The ahead-of-time compiler chooses a specialization from the first argument instead and then coerces the rest, so widening a later real argument is fine and narrowing a later complex one is refused.
 
 No part of the solver depends on it, because every call site already passes the state-derived argument first and the smoothing scale last, which is the natural order to write them in.
-What does notice is a complex-step probe, which seeds one input at a time and leaves the others real.
+What does depend on it is a complex-step probe, which seeds one input at a time and leaves the others real.
 Those promote every *state* argument before calling, with a zero imaginary part on the unseeded ones — precisely what numba was doing implicitly, so the derivative is unchanged and the probe reads the same on all three backends.
-The promotion stops at the state: an element's own parameters are build-time constants that are real everywhere in the package, and a probe that promotes them too is asking for a specialization the solver never runs.
+The promotion stops at the state: an element's own parameters are build-time constants that are real everywhere in the package, and a probe that promotes them too requests a specialization the solver never runs.
 
 ## Where a generic call has to be told which form to run {#sec-backends-untyped}
 
-The choice above is made at the call, from the argument types the compiler can see — and there is one place where it can see none.
+The choice above is made at the call, from the declared argument types — and one place declares none.
 A handful of routines in a compiled module are deliberately left untyped, because they choose between kernels of different argument types and no single declaration can express that.
 Their arguments are therefore plain Python objects, and a generic call made from one of them has nothing to choose from: the compiler picks the complex form, and a real state comes back complex.
-Nothing raises, because complex arithmetic goes on working; the residual simply carries an imaginary part that means nothing.
+Nothing raises, because complex arithmetic goes on working; the residual simply carries a spurious imaginary part.
 
 Where such a call must stay generic it is made through a module-level name instead — a Python call, which chooses on the value rather than the declaration.
 That costs about a microsecond and is paid once per edge recovery, against a recovery that is already several.
@@ -175,7 +176,7 @@ Four and a half times is worth understanding rather than guessing at, and the gu
 Each of these was measured, and each is recorded because ruling a cause out is worth as much as finding one.
 
 **It is not the arithmetic.**
-Timing a kernel from Python charges every call for handing its arguments across; sweeping the work per call separates the two, and the slope is what the maths costs.
+Timing a kernel from Python includes, in every call, the cost of handing its arguments across; sweeping the work per call separates the two, and the slope is what the maths costs.
 For the species polynomial evaluator that slope is **4.6 ns per species compiled against 4.3 jitted** — parity.
 The instruction mixes agree too: about twenty multiplies and twenty adds either way, both scalar, neither vectorized, neither using fused multiply-add.
 
@@ -199,7 +200,7 @@ Every layer of the reacting path, measured on the same warm state, one Python cr
 | `equilibrate_hp_cs`, its wrapper | 1.90 µs | 4.91 µs | 2.6 |
 | the whole warm closure | 1.38 µs | 7.21 µs | 5.2 |
 
-The ratio rising monotonically with how deep the call sits is the signature of a fixed cost per call rather than slow arithmetic: the closure is several layers deep and a reacting assembly evaluates it tens of thousands of times.
+The ratio rising monotonically with how deep the call sits indicates a fixed cost per call rather than slow arithmetic: the closure is several layers deep and a reacting assembly evaluates it tens of thousands of times.
 Crossing into a kernel *from Python* costs 708 ns compiled against 268 ns jitted, because a buffer must be acquired for each array argument.
 That is why a small kernel timed from Python looks far worse than it is, and why the `cimport`s above mattered so much.
 
@@ -212,7 +213,7 @@ That is four percent, not a factor, which is the same answer the parity measurem
 
 **What the crossings actually cost, by how the callee is declared.**
 The ratio climbing with depth was first read as inlining, on the grounds that each kernel module is its own shared object and no call between them can be folded away.
-That reading was incomplete, and the correction matters because it points the work somewhere else entirely.
+That reading was incomplete, and the correction matters because it directs the work somewhere else entirely.
 Three routines doing identical arithmetic, called the same number of times from compiled code, differing only in their declaration:
 
 | the call | cost |
@@ -225,7 +226,7 @@ A declared call is a C call and costs nothing worth naming.
 Returning a tuple costs forty times that, because a real Python tuple is built and every value in it boxed: a float becomes an object, an array becomes a memoryview object.
 Calling a routine the `.pxd` does not cover costs two hundred and fifty times as much, since every argument is boxed on the way in, and an array argument is the costly kind.
 
-**The inner loop is not where most of the gap is, but it was not clean either.**
+**The inner loop is not where most of the gap is, but it was not free of Python either.**
 Timed over its iteration cap, where per-call cost amortizes away, one Newton iteration of `equilibrate_hp` was **324 ns jitted against 500 ns compiled -- 1.54x**.
 That was first read as the floor, on the grounds that everything the loop calls is declared.
 Reading the disassembly rather than the timings said otherwise.
@@ -260,7 +261,7 @@ The question moved into `_prim` instead, which is where the allowance to write a
 Each is three lines, each is answered by the compiler in a compiled build and by the value in an interpreted one, and between them the splice becomes an ordinary declared routine writing into space the caller owns.
 The kernels above it are unchanged, which is the property that mattered.
 
-What it bought, measured before and against after on the same machine:
+What it gained, measured before against after on the same machine:
 
 | | before | after |
 |---|---|---|
@@ -269,8 +270,8 @@ What it bought, measured before and against after on the same machine:
 | a 15-element reacting solve | 27.6 ms | 25.4 ms |
 | that solve against numba | 3.54 | 3.39 |
 
-The complex-step path is where it lands, and that is the one a solve spends its time in: a Jacobian is built by complex step, so each real residual is followed by a column per unknown.
-The real path barely moves, because what the call cost it got back it spends again on the two buffer views and the copy that replace the tuple -- worth knowing before assuming the same change pays everywhere.
+The gain falls on the complex-step path, and that is the one a solve spends its time in: a Jacobian is built by complex step, so each real residual is followed by a column per unknown.
+The real path barely moves, because what it saves in call cost it spends again on the two buffer views and the copy that replace the tuple -- worth knowing before assuming the same change helps everywhere.
 
 Eight percent end to end, against thirteen predicted for this item.
 
@@ -292,7 +293,7 @@ So a kernel function must be either declared or explained, and `tests/test_backe
 - the routines of the reacting hot chain are named individually, since an undeclared one there is a mistake rather than a judgement;
 - the engine's constants are C globals, since each one left Python is a dictionary lookup per use.
 
-Naming the reason in the `.pxd` rather than in a list beside the test is deliberate: it keeps the account next to the declarations it is about, where the next person to add one will be reading.
+Naming the reason in the `.pxd` rather than in a list beside the test is deliberate: it keeps the explanation next to the declarations it is about, where the next person to add one will be reading.
 
 ## What a compiled kernel does besides arithmetic {#sec-backends-crossings}
 
@@ -302,11 +303,11 @@ A declared body still crosses into Python whenever it reaches a name the declara
 Reading the generated C for every kernel found three hundred and thirty-three such operations, most of them on paths a solve takes for every edge:
 
 - the equilibrium engine's constants, `RU` among them, fetched from the dictionary per use;
-- the kinetic-energy root's control constants, fetched inside a bracket-and-bisect loop;
-- the gas-model ids, so that each per-edge dispatch boxed an integer and compared two objects, four times over to reach the last branch;
-- the scratch sizers, declared but never cimported, so each call boxed three integers and went out by name;
+- control constants of the kinetic-energy root, fetched inside a bracket-and-bisect loop;
+- gas-model ids, so that each per-edge dispatch boxed an integer and compared two objects, four times over to reach the last branch;
+- scratch sizers, declared but never cimported, so each call boxed three integers and went out by name;
 - three layers of the kinetic-energy path left undeclared alongside the one dispatcher that needs to be;
-- the edge-state slot indices, declared as C constants where they are defined and not where the residual sweep reads them, so `est[ES_MDOT, e]` was a dictionary lookup for every edge of every scalar;
+- edge-state slot indices, declared as C constants where they are defined and not where the residual sweep reads them, so `est[ES_MDOT, e]` was a dictionary lookup for every edge of every scalar;
 - `for nd in (nt, nh)`, which builds a tuple of two boxed integers each time round, inside the Jacobian's column sweep.
 
 None remain.
@@ -326,7 +327,7 @@ Each slot is eight values wide: four for the state, and four for the routines be
 The dispatcher said to be irreducible was not: `kiscomplex` answers its question at compile time, once `kcomplex` and `kimag` replaced the complex literals that could not be written generically.
 
 What this is worth is smaller than the count suggests, and the reason is worth stating: **a count says what the compiler emitted, not what the processor runs**.
-Some of the three hundred sat on branches a warm solve never takes.
+Some of the three hundred were on branches a warm solve never takes.
 The per-iteration constants were worth 1.54x to 1.12x on the Newton loop; the rest of it moved a fifteen-element reacting solve from 23.1 ms to 22.2, against 7.3 under numba.
 
 `tests/test_backend_coverage.py` holds the routines that may do none of it, by reading the same generated C.
@@ -336,9 +337,10 @@ That is the part meant to last: everything above was found by looking once, and 
 A routine declared so cannot contain a Python operation, because the compiler refuses to build one that does -- it fails at the build, not in a test, and it holds for code nobody thought to list.
 The per-node kernels of the residual sweep were declared `except *`, which both permitted Python inside them and made every call to them carry an error check.
 Declaring them `noexcept nogil` removed the checks and immediately refused to compile: `est[ES_AREA, e].real`, an attribute access on a value whose type is generic, once per element, where `kreal` is the spelling that resolves at compile time.
-That is the mechanism to reach for first; the generated-C check is for the layers that must keep the GIL because they allocate or return objects.
+That is the mechanism to try first; the generated-C check is for the layers that must keep the GIL because they allocate or return objects.
 
-Which layers those are is not a judgement call, and the compiler settles it: `_ke_secant`, `recover_edge`, `recover_all` and `pg_solve_density` were each tried and each refused, because every one of them reaches a routine that returns a tuple or raises.
+Which layers those are is not a judgement call, and the compiler settles it.
+`_ke_secant`, `recover_edge`, `recover_all` and `pg_solve_density` were each tried and each refused, because every one of them reaches a routine that returns a tuple or raises.
 A tuple is a Python object and a raise needs somewhere to put the exception, so the GIL has to be held for both.
 That is the boundary in the current shape of the code, and moving it means removing tuple returns from the layers rather than arguing about the declaration.
 
@@ -368,7 +370,7 @@ It is therefore requested only off that platform:
 "numba>=0.60; sys_platform != 'emscripten'",
 ```
 
-Nothing changes for any other install — the marker is true everywhere else — and the backend seam already treats numba as something to look for rather than something to assume.
+Nothing changes for any other install — the marker is true everywhere else — and the backend selection already treats numba as something to look for rather than something to assume.
 
 **A tree of kernel sources is not a build.**
 The build copies each kernel source into `nefes/_accel` and *then* compiles it, so the tree exists well before anything in it can run, and a wheel built without a compiler carries the copies and none of the results.
@@ -376,7 +378,7 @@ What the backend looks for is therefore a built extension rather than the direct
 Otherwise such an install announces the compiled backend and runs every kernel as plain Python, which is the shortfall this design is otherwise careful to report.
 
 There is one failure that only a bare install produces.
-The redirect that points a kernel's import name at its compiled twin is placed ahead of the ordinary import path, so it is consulted about every module the session loads.
+The redirect that points a kernel's import name at its compiled counterpart is placed ahead of the ordinary import path, so it is consulted about every module the session loads.
 That includes any module it imports itself, which is then asked back through it.
 `importlib.util` was imported inside it, and a desktop session never noticed, because numba imports that module long before.
 Where numba is absent nothing does, and the session ends in unbounded recursion rather than in an error that names the cause.
@@ -422,5 +424,6 @@ running as plain Python, orders of magnitude slower than either compiler:
     ...
 ```
 
-One inventory in `nefes/_backend/_kernel_modules.py` is what both the build and the report read, and a module is ported precisely when a declaration file appears beside it — so the build list is derived rather than repeated, and the two cannot drift.
+One inventory in `nefes/_backend/_kernel_modules.py` is what both the build and the report read, and a module is ported precisely when a declaration file appears beside it.
+The build list is therefore derived rather than repeated, so the two cannot drift.
 A test steps the package for modules that apply the backend's decoration and fails if the inventory has fallen behind them.

@@ -19,7 +19,7 @@ Neither the element rows nor the choking complementarity names a concrete gas mo
 Concretely the work divides between two parts, and keeping the division sharp is what lets each be tested on its own.
 Thermochemistry proper carries the species data, as NASA-style polynomials [@mcbride_2002], together with the chemical-equilibrium solve.
 It is entirely independent of the network: its inputs and outputs are purely thermodynamic, being composition, enthalpy, pressure, and derived properties, with no notion of an edge or an element.
-On the network side sits a thin layer that forms the thermodynamic point from an edge's carried variables, calls that engine, and writes the result into the edge-state table the assembly reads.
+On the network side, a thin layer forms the thermodynamic point from an edge's carried variables, calls that engine, and writes the result into the edge-state table the assembly reads.
 The equilibrium solve uses an element-potential (CEA-style) Gibbs minimization [@gordon_mcbride_1994], formulated to be branch-free so that the complex-step derivative propagates through it natively (see [derivatives](derivatives.qmd#sec-cs-analyticity)).
 Each Newton step of that minimization forms and solves a reduced system whose size is set by the number of chemical *elements* rather than the number of species — four to ten rows for the mixtures of practical interest.
 Two properties of that system are used when it is built and solved.
@@ -168,7 +168,7 @@ In the enthalpy-constrained solve that row also carries the enthalpy coupling wh
 A condensed phase therefore adds to the element balance and to the energy balance, without ever entering the gas total-mole constraint.
 
 Which condensed phases are present is itself part of the solution, decided on the real state so the complex-step derivative is untouched.
-A phase is admitted when forming it would lower the Gibbs energy, given as the condition that its potential undercuts the element-potential combination:
+A phase is admitted when forming it would lower the Gibbs energy, given as the condition that its potential lies below the element-potential combination:
 
 $$
 \frac{g_c}{R T} \;<\; \sum_{i} a_{ic}\,\pi_i,
@@ -181,7 +181,8 @@ Because the phase set is a property of the converged real state, the implicit-fu
 Which species may condense is read from the data: a species carrying the CEA condensed-phase flag qualifies as a product only if its polynomial extends to combustion temperatures.
 Graphite, valid to several thousand kelvin, is therefore a soot product.
 A liquid fuel, whose polynomial stops near its boiling point, remains a feed that sets elements and the enthalpy datum but never appears as a product.
-Qualification is a property of the data, not of the default slate: the automatic product slate is gas-only, so a condensed product must be named explicitly (``must_species=("C(gr)",)``) for a rich case to reach the sooting equilibrium rather than the infeasible gas-only system.
+Qualification is a property of the data, not of the default slate: the automatic product slate is gas-only.
+A condensed product must therefore be named explicitly (``must_species=("C(gr)",)``) for a rich case to reach the sooting equilibrium rather than the infeasible gas-only system.
 The equilibrium sound speed re-equilibrates the gas at the acoustic frequency and holds the condensed phase frozen, since a solid does not re-form on the wave time scale.
 The condensed mass still enters the density, through the reduced gas mole count.
 
@@ -199,7 +200,8 @@ The specific heat and the caloric partials of the acoustic table are re-derived 
 The two values differ appreciably only where dissociation is strong; at a hydrogen-air flame temperature near 1650 K the frozen value exceeds the equilibrium one by about a tenth of a percent.
 
 One consequence is worth stating.
-With the frozen value selected, the storage block of the perturbation operator carries frozen thermodynamics while the mean Jacobian carries equilibrium ones, which is the intended physical picture but means the operator is no longer the exact linearization of the residual at finite frequency.
+With the frozen value selected, the storage block of the perturbation operator carries frozen thermodynamics while the mean Jacobian carries equilibrium ones.
+That is the intended physical picture, but it means the operator is no longer the exact linearization of the residual at finite frequency.
 The zero-frequency limit is unaffected, since the storage vanishes there.
 
 ## The frozen, equilibrium, and marker closures {#sec-thermo-marker-closures}
@@ -220,7 +222,7 @@ b = 1 - \prod_i \bigl(1 - \theta_i\, b_i\bigr),
 $$
 
 where the product runs over the ports of the node, $b_i$ is the marker on port $i$, and $\theta_i \in [0, 1]$ is the smooth upwind indicator the scalar transport already carries (unity on an inflow, zero on an outflow).
-Any burnt inflow ($\theta_i b_i \to 1$) saturates $b$ to one, while an all-fresh node returns $b = 0$ exactly (no numerical creep off zero).
+Any burnt inflow ($\theta_i b_i \to 1$) saturates $b$ to one, while an all-fresh node returns $b = 0$ exactly rather than merely small.
 This is the behaviour a mass average cannot provide.
 Where burnt products mix with a fresh oxidizer, as in the quench of a rich-quench-lean combustor or in exhaust-gas recirculation, an average would dilute the marker below the gate.
 It would then wrongly freeze a zone that must re-equilibrate, whereas the saturating form keeps the zone burnt, so the added air completes combustion.

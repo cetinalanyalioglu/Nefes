@@ -5,7 +5,7 @@ Each repairs a *structural* singularity that breaks a formulation which is physi
 This document collects those failure modes, because each is a property of compressible-network equations rather than a tuning problem, and understanding them is what justifies the design decisions taken earlier.
 
 The organizing object is the Jacobian, the matrix of first-order sensitivities on which Newton's method entirely relies (see [the solver](solver.md)).
-When two rows of the system respond identically to every unknown the Jacobian is singular, and the solver receives contradictory or empty guidance that no step-size control or damping can repair — the missing information is simply absent.
+When two rows of the system respond identically to every unknown the Jacobian is singular, and no step-size control or damping can restore a well-defined step: the missing information is simply absent.
 
 ## What ill-posedness means here {#sec-wellposed-definition}
 
@@ -31,7 +31,8 @@ $$
 $$
 
 where the first sum weights the mass-flux sensitivities by the port enthalpies and the second is proportional to the mass flows themselves.
-As the flows vanish, $\dot m_i \to 0$, the second sum disappears; and if the enthalpy field is still uniform, $h_{t,i} = h_t$ — the natural state of a cold start — the first sum is exactly $h_t$ times the derivative of the mass balance.
+As the flows vanish, $\dot m_i \to 0$, the second sum disappears.
+If the enthalpy field is still uniform, $h_{t,i} = h_t$ — the natural state of a cold start — then the first sum is exactly $h_t$ times the derivative of the mass balance.
 The energy row is then $h_t$ times the mass row, the Jacobian is singular, and no information about the temperature field survives.
 
 Intuitively, this degeneracy is physical and not merely algebraic: at zero flow the statement "energy carried in equals energy carried out" is satisfied by *any* temperature field, so the equation genuinely says nothing there.
@@ -98,4 +99,4 @@ Taken together, these repairs are why the mean-flow system is solvable from any 
 - the fixed split and smooth upwinding remove the switch discontinuities;
 - the continuation in the smoothing width removes the pressure-driven stationarity;
 - the damping absorbs the residual symmetric indeterminacy.
-The wave language of characteristic variables — the natural coordinates of the acoustics, and the setting in which the same operating-point Jacobian is reused — is developed in [characteristics](characteristics.md).
+The characteristic variables — the natural coordinates of the acoustics, and the setting in which the same operating-point Jacobian is reused — are developed in [characteristics](characteristics.md).

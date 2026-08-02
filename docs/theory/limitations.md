@@ -4,7 +4,7 @@ Stating the boundary of a method's validity is part of stating the method.
 This document collects in one place the scope boundaries and approximations noted in passing throughout the theory.
 Each limitation below is one of two kinds.
 A *scope boundary* is a regime the present version does not attempt; a *bounded approximation* is a model accurate to a stated order, with a designed path to exactness.
-None is a hidden assumption, and the intent is to draw the edge of the tool plainly, so that a result is trusted exactly as far as it should be.
+None is a hidden assumption, and the intent is to state the tool's boundary plainly, so that a result is trusted exactly as far as it should be.
 
 ## Mean-flow scope {#sec-limits-mean-flow}
 
@@ -65,7 +65,7 @@ For every other flame it uses the sensible-enthalpy rise $\dot m\,\overline{c}_p
 
 ## What is exact {#sec-limits-what-is-exact}
 
-Against these bounded approximations it is worth restating plainly what carries *no* approximation, so the edge is not mistaken for the whole.
+Against these bounded approximations it is worth restating plainly what carries *no* approximation, so that the boundary is not mistaken for the whole.
 **The Jacobian is exact to machine precision,** obtained by complex-step differentiation of analytic residuals rather than by finite differences (see [derivatives](derivatives.qmd)).
 Exactly linear and globally conservative, the mean-flow mass balance is joined by an energy transport that is exact up to the quadratically small smoothing of the upwind weights (see [transport](transport.qmd)).
 The isentropic and choking rows reproduce the classical compressible-flow relations exactly in the subsonic regime, to the order of the fixed complementarity smoothing (see [choking](choking.qmd)).

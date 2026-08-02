@@ -21,8 +21,8 @@ The distinction between static and total pressure across a restriction decides h
 Total pressure is the quantity a loss consumes: an ideal, loss-free restriction conserves it, and a real one destroys an amount set by its loss characteristic.
 Static pressure, by contrast, can *rise* through a restriction even as total pressure falls.
 A sudden expansion shows this most clearly, since the flow decelerates and recovers static pressure while losing total pressure to turbulence.
-The framework's loss elements are therefore written as total-pressure relations, and its boundary conditions are careful about which pressure they pin.
-An inlet drawn from a reservoir constrains total pressure, whereas an outlet discharging to the atmosphere constrains static pressure (see [elements](../theory/elements.md)).
+The framework's loss elements are therefore written as total-pressure relations, and each boundary condition pins a stated choice of pressure.
+An inlet drawn from a reservoir pins total pressure, whereas an outlet discharging to the atmosphere pins static pressure (see [elements](../theory/elements.md)).
 Reading a catalogue datum correctly means knowing which pressure it refers to and where it was measured, and the mapping below assumes total-pressure loss unless stated.
 
 ## Orifices, valves, and filters
@@ -87,7 +87,7 @@ Since a physical loop always carries resistance, leaving it out is the modeling 
 
 ## Where the orifice analogy ends
 
-Some components resist the orifice analogy, and it is worth knowing the limits.
+The orifice analogy does not cover every component, and it is worth knowing its limits.
 An axial swirler loses total pressure not by a sudden-expansion mechanism but by turning the flow and shedding swirl.
 Its loss is therefore not the Borda–Carnot amount, and its two questions, loss and choking, separate in a way a plain loss element does not capture.
 A loss element with a measured coefficient represents it, on the understanding that the model reproduces the pressure drop but not the swirl physics.

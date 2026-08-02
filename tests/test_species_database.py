@@ -107,3 +107,11 @@ def test_cea_flame_matches_cantera(thermo_inp, cantera):
     ctg.equilibrate("HP")
     assert abs(res.T - ctg.T) < 10.0
     assert np.isclose(res.X[idx["H2O"]], ctg.X[ctg.species_index("H2O")], atol=2e-3)
+
+
+def test_parenthesized_species_names_parse():
+    """Records whose name opens with a parenthesis (the acid dimers) are species, not comments."""
+    from nefes.thermo.database import read_thermo_inp
+
+    names = read_thermo_inp().keys()
+    assert "(CH3COOH)2" in names and "(HCOOH)2" in names

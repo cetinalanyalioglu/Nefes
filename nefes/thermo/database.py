@@ -148,7 +148,9 @@ def read_thermo_inp(path=None):
     while i < n:
         line = lines[i]
         stripped = line.strip()
-        if not stripped or line[0] in "!#" or not line[0].isalpha():
+        if not stripped or line[0] in "!#" or not (line[0].isalpha() or line[0] == "("):
+            # A record header is any column-1 non-comment: a species name starts with a letter
+            # or, for the parenthesized dimers such as (CH3COOH)2, an opening parenthesis.
             i += 1
             continue
         if stripped.upper().startswith("END"):

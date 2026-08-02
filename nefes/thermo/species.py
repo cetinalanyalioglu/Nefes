@@ -273,7 +273,6 @@ class SpeciesSet:
             self._Tint = Tint
         else:
             self._Tint = None
-        self._arangeS = np.arange(S)
 
     def _thermo9(self, T: Quantity) -> Tuple[np.ndarray, np.ndarray, np.ndarray]:
         """Per-species ``(cp/R, h/RT, g/RT)`` at scalar ``T`` via the compiled evaluator.

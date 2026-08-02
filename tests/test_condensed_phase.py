@@ -227,3 +227,42 @@ def test_rich_flame_network_converges_with_graphite():
     base = ["CH4", "O2", "N2", "Ar", "CO2", "H2O", "CO", "H2", "OH", "O", "H", "NO"]
     mdot = 0.9 * 0.35  # very rich (C/O > 1): the sooting regime a gas-only slate cannot represent
     assert flame(base + ["C(gr)"], mdot).converged  # graphite closes the equilibrium
+
+
+def test_mixture_properties_condensed_carries_no_pressure():
+    """Post-processing properties use the gas-mole convention when a condensed phase is present.
+
+    A condensed species adds mass, enthalpy and heat capacity but no partial pressure, so the
+    density must be ``p / (R_u T n_gas)`` with ``n_gas`` the gas moles per kilogram, and its
+    entropy carries no ideal-mixing or pressure term (a pure phase at unit activity).
+    """
+    from nefes.thermo.constants import R_UNIVERSAL
+    from nefes.thermo.properties import mixture_properties
+
+    lib = _lib(extra=("C(gr)",))
+    names = [s.name for s in lib.species]
+    Y = np.zeros(len(names))
+    Y[names.index("CO2")] = 0.5
+    Y[names.index("N2")] = 0.2
+    Y[names.index("C(gr)")] = 0.3
+    T, p = 2000.0, 2.0e5
+    ms = mixture_properties(lib, Y, T, p)
+
+    Wk = lib.molar_masses
+    nk = Y / Wk
+    n_gas = nk[names.index("CO2")] + nk[names.index("N2")]
+    assert ms.rho == pytest.approx(p / (R_UNIVERSAL * T * n_gas), rel=1e-12)
+    # Caloric content sums over every phase.
+    cp_ref = R_UNIVERSAL * float(np.sum(Y * lib.cp_R(T) / Wk))
+    assert ms.cp == pytest.approx(cp_ref, rel=1e-12)
+    # The graphite entropy term is s_R alone: removing the graphite from the mixture must
+    # change s by exactly its Y-weighted pure-phase entropy (no mixing/pressure part).
+    sR = lib.s_R(T)
+    Y_gas = Y.copy()
+    Y_gas[names.index("C(gr)")] = 0.0
+    ms_gas = mixture_properties(lib, Y_gas / Y_gas.sum(), T, p)
+    s_graphite = R_UNIVERSAL * nk[names.index("C(gr)")] * sR[names.index("C(gr)")]
+    assert ms.s == pytest.approx(0.7 * ms_gas.s + s_graphite, rel=1e-10)
+    # An all-gas mixture keeps the classic single-phase relations.
+    assert ms_gas.rho == pytest.approx(p * ms_gas.W / (R_UNIVERSAL * T), rel=1e-12)
+    assert ms_gas.a_frozen**2 == pytest.approx(ms_gas.gamma * p / ms_gas.rho, rel=1e-10)

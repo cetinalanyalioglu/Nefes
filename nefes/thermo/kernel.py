@@ -139,7 +139,7 @@ def _mix_cp_h(coeffs, Tint, nj, T, out):
     Ns = coeffs.shape[0]
     m = Tint.shape[1]
     Tr = kreal(T)
-    lnT = klog(T)  # unused for cp/h but keeps one code path; low-cost
+    lnT = klog(T)  # the a2*lnT/T term of the NASA-9 enthalpy
     Tinv = 1.0 / T
     Tinv2 = Tinv * Tinv
     T2 = T * T
@@ -1166,6 +1166,12 @@ def _frozen_T_real(coeffs, Tint, nj, h_target, T_init, out):
         cp_mix = RU * out[0]
         f = h - h_target
         dT = -f / cp_mix
+        if T + dT <= 0.0:
+            # An overshoot past T = 0 (a pathological enthalpy datum on a wild mid-solve
+            # composition) would make the next polynomial evaluation NaN and propagate
+            # silently; halving toward zero keeps the iterate on the physical side.
+            T = 0.5 * T
+            continue
         T += dT
         if abs(dT) <= 1e-12 * T:
             break

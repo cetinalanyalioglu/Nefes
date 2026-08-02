@@ -2,8 +2,9 @@
 
 Builds the immutable ``(model_id, tf, ti)`` bundle and a manifest describing the
 transported composition (empty for a perfect gas).  The bundle has a fixed dtype
-/ contiguity signature across all models so a single compiled ``thermo_update``
-serves every backend.
+/ contiguity signature across all models, so consumers dispatch on ``model_id``
+alone: ``thermo_update`` serves the perfect gas, and the reacting models go
+through the edge-state closure (:mod:`nefes.thermo.edge_state`).
 """
 
 from dataclasses import dataclass, field

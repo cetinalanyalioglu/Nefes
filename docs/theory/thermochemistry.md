@@ -181,6 +181,7 @@ Because the phase set is a property of the converged real state, the implicit-fu
 Which species may condense is read from the data: a species carrying the CEA condensed-phase flag qualifies as a product only if its polynomial extends to combustion temperatures.
 Graphite, valid to several thousand kelvin, is therefore a soot product.
 A liquid fuel, whose polynomial stops near its boiling point, remains a feed that sets elements and the enthalpy datum but never appears as a product.
+Qualification is a property of the data, not of the default slate: the automatic product slate is gas-only, so a condensed product must be named explicitly (``must_species=("C(gr)",)``) for a rich case to reach the sooting equilibrium rather than the infeasible gas-only system.
 The equilibrium sound speed re-equilibrates the gas at the acoustic frequency and holds the condensed phase frozen, since a solid does not re-form on the wave time scale.
 The condensed mass still enters the density, through the reduced gas mole count.
 

@@ -424,19 +424,18 @@ def auto_initial_guess(prob, mdot0=None, p0=None, max_sweeps=1000):
             inj_scal[n] = npar_f[pb + 2 : pb + 2 + nscal]
             has_inj[n] = 1.0
 
+    # Every edge's tail node has that edge leaving it, so out_count[tail] is at least one.
     out_count = np.zeros(N)
     np.add.at(out_count, tail, 1.0)
 
     # (1) propagate the edge mass flow; a topological propagation converges in at most the
     # longest path length, so the allclose break normally exits well before max_sweeps.
     edge_mdot = np.full(E, md)
-    has_out = out_count[tail] > 0
     mdot_converged = False
     for _ in range(max_sweeps):
         node_in = inj_mdot * has_inj
         np.add.at(node_in, head, edge_mdot)
-        new = edge_mdot.copy()
-        new[has_out] = (node_in[tail] / np.maximum(out_count[tail], 1.0))[has_out]
+        new = node_in[tail] / out_count[tail]
         if np.allclose(new, edge_mdot, rtol=1e-12, atol=1e-12 * md):
             edge_mdot = new
             mdot_converged = True
@@ -469,7 +468,7 @@ def auto_initial_guess(prob, mdot0=None, p0=None, max_sweeps=1000):
         node_mix = np.zeros((N, nscal))
         node_mix[good] = node_num[good] / node_den[good][:, None]
         new = edge_scal.copy()
-        valid = has_out & good[tail]
+        valid = good[tail]
         new[valid] = node_mix[tail][valid]
         new[valid, 0] += edge_dh[valid]
         if np.allclose(new, edge_scal, rtol=1e-12, atol=1e-12):
@@ -553,7 +552,7 @@ def _warn_on_cold_flame_seed(prob, flame_edges, seed_mdot, x2d, mdot_ref):
 
 @dataclass
 class SolveResult:
-    x: np.ndarray  # converged state, shape (3, E)
+    x: np.ndarray  # converged state, shape (n_solve, E)
     converged: bool
     iterations: int
     residual_norm: float
@@ -568,7 +567,8 @@ class SolveResult:
     # Smoothing width of the last stage, in mass-flow units.  Any later residual evaluation must use
     # it: a state converged at one width does not satisfy the equations at another, so re-deriving
     # the width from a schedule the caller may not have used gives a residual that disagrees with
-    # the one reported here.  ``nan`` marks a state that was restored rather than solved.
+    # the one reported here.  ``nan`` means no stage converged: the state was restored rather than
+    # solved, or every rung of the solve failed (``converged`` tells the two apart).
     eps: float = float("nan")
 
     def __repr__(self) -> str:
@@ -613,7 +613,11 @@ def _merit(prob, x2d, eps, kappa, res_scale):
     est = np.zeros((NS_EST, prob.n_edges), dtype=x2d.dtype)
     try:
         R = residual(prob, x2d, eps, EPS_FB, kappa, est_out=est)
-    except Exception:
+    except (ValueError, ZeroDivisionError, np.linalg.LinAlgError):
+        # The closures reject a non-physical trial state with ValueError (a failed h -> T
+        # inversion), ZeroDivisionError (a degenerate flow quantity inside a compiled kernel),
+        # or LinAlgError (a singular equilibrium sensitivity); the trial is then infinitely
+        # bad to the line search.  Any other exception is a defect and propagates.
         return np.inf, None
     if not np.all(np.isfinite(R)):
         return np.inf, None
@@ -770,14 +774,15 @@ def solve(
     enforce_subsonic=None,
     recover=True,
 ):
-    """Solve the steady mean flow.  Returns a SolveResult (state shape (3, E)).
+    """Solve the steady mean flow.  Returns a SolveResult (state shape ``(n_solve, E)``).
 
     Parameters
     ----------
     prob : Problem
         Compiled flow network.
     x0 : ndarray, optional
-        Initial state, shape ``(3, E)`` (default: a uniform co-directional guess).
+        Initial state, shape ``(n_solve, E)``, rows ``(mdot, p, h_t[, z..., marker])``
+        (default: a uniform co-directional guess).
     tol : float, optional
         Convergence tolerance on the scaled residual 2-norm.
     max_iter : int, optional

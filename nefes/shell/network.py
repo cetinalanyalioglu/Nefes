@@ -884,7 +884,8 @@ class Network:
         Keyword arguments
         ------------------
         x0 : ndarray, optional
-            Initial state, shape ``(3, E)`` (default: a uniform co-directional guess).
+            Initial state, shape ``(n_solve, E)``, rows ``(mdot, p, h_t[, z..., marker])``
+        (default: a uniform co-directional guess).
         tol : float, optional
             Convergence tolerance on the scaled residual 2-norm (default ``1e-10``).
         max_iter : int, optional

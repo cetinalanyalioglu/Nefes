@@ -26,11 +26,6 @@ from ..thermo.api import EQ_KERNEL
 # ones converging in their present iteration counts; smaller floors start costing convergence.
 SHRINK_FLOOR = 0.3
 
-# Heat-capacity ratio assumed where the compiled thermodynamic constants do not yield one, as for a
-# gas model that carries no single cp.  Only the critical-flux estimate uses it, whose sensitivity
-# to gamma is weak (the flux varies by ~5% between 1.2 and 1.67).
-DEFAULT_GAMMA = 1.4
-
 # Cap on the number of augmenting paths taken when accumulating the throughput, so a pathological
 # graph cannot spin.  Reaching it under-states the bound, which only shrinks the seed further and
 # is the forgiving direction; the floor above bounds how far.
@@ -69,8 +64,6 @@ def _critical_flux(p_t: float, h_t: float, cp: float, R: float) -> float:
     if not np.isfinite(T_t) or T_t <= 0.0:
         return float("inf")
     gamma = cp / (cp - R)
-    if not np.isfinite(gamma) or gamma <= 1.0:
-        gamma = DEFAULT_GAMMA
     exponent = (gamma + 1.0) / (2.0 * (gamma - 1.0))
     return p_t / np.sqrt(R * T_t) * np.sqrt(gamma) * (2.0 / (gamma + 1.0)) ** exponent
 

@@ -40,6 +40,7 @@ class _Reporter:
     res_scale: Optional[np.ndarray] = (
         None  # live per-row scale of the current stage (adaptive); falls back to prob.res_scale
     )
+    eps: Optional[float] = None  # smoothing width of the current stage, recorded at stage_start
     # cached (labels, ids, header, widths) for the per-iteration group table
     _grp: Optional[tuple] = None
     _IT_W: int = 4  # width of the leading iteration-index column
@@ -57,9 +58,11 @@ class _Reporter:
         return "  " + "  ".join(parts)
 
     def stage_start(self, kappa: float, eps: float, res_scale: Optional[np.ndarray] = None) -> None:
-        # Record the live (per-stage, adaptive) row scale so the printed residual matches the
-        # one the solver actually tests against, not the stale compiled ``prob.res_scale``.
+        # Record the live (per-stage, adaptive) row scale and smoothing width so every later
+        # printout matches what the solver actually tests against, not the stale compiled
+        # ``prob.res_scale`` or a width re-derived from a schedule the caller may not have used.
         self.res_scale = res_scale
+        self.eps = eps
         if self.level >= 2:
             print(f"[kappa={kappa:<5g} eps={eps:.2e}]")
             _labels, _ids, header, widths = self._groups()
@@ -69,9 +72,6 @@ class _Reporter:
         if self.level < 2 or (it % self.interval != 0):
             return
         labels, ids, _header, widths = self._groups()
-        if R is None:
-            print(self._row(str(it), ["(non-physical)"], [len("(non-physical)")]))
-            return
         scale = self.res_scale if self.res_scale is not None else self.prob.res_scale
         R_hat = R / scale
         cells = [f"{float(np.linalg.norm(R_hat[ids == g])):.3e}" for g in range(len(labels))]
@@ -83,11 +83,15 @@ class _Reporter:
             print(f"kappa={kappa:<5g} -> {it:3d} iters, ||R_hat||={norm:.3e}, converged={converged}")
 
     def failure(self, prob: Any, x2d: np.ndarray, kappa: float, top: int = 10) -> None:
-        """Dump the worst-converged equations after a failed solve (verbose >= 1)."""
+        """Dump the worst-converged equations after a failed solve (verbose >= 1).
+
+        The width and row scale recorded at ``stage_start`` are passed through, so the table
+        is evaluated exactly as the failed stage measured it.
+        """
         if self.level >= 1:
             shown = min(top, prob.n_eq)
             print(f"did not converge; {shown} largest residual(s) (equation-by-equation):")
-            print(format_residuals(prob, x2d, kappa=kappa, top=top))
+            print(format_residuals(prob, x2d, kappa=kappa, eps=self.eps, res_scale=self.res_scale, top=top))
 
 
 def states_table(prob: Any, x2d: np.ndarray, caloric: bool = True, acoustic: bool = False) -> np.ndarray:
@@ -371,7 +375,11 @@ def residual_groups(prob: Any) -> Tuple[List[str], np.ndarray]:
 
 
 def residual_breakdown(
-    prob: Any, x2d: np.ndarray, kappa: float = 0.0, eps: Optional[float] = None
+    prob: Any,
+    x2d: np.ndarray,
+    kappa: float = 0.0,
+    eps: Optional[float] = None,
+    res_scale: Optional[np.ndarray] = None,
 ) -> Tuple[List[str], np.ndarray, np.ndarray]:
     """Per-equation residual: ``(labels, R, R_hat)``.
 
@@ -390,7 +398,13 @@ def residual_breakdown(
         Artificial-resistance continuation parameter (default ``0.0``, the exact equations).
     eps : float, optional
         Complementarity smoothing width.  Defaults to the continuation-stage width for
-        ``kappa`` (``max(0.3*kappa, 1e-4) * mdot_ref``), matching what the solver used.
+        ``kappa`` (``max(0.3*kappa, 1e-4) * mdot_ref``).  A solved state satisfies the
+        equations only at the width it converged at, so pass ``sol.eps`` when reporting on
+        one; the default matches the solver only for a stage at that same ``kappa``.
+    res_scale : ndarray, optional
+        Per-row scale dividing ``R`` into ``R_hat``.  Defaults to the compiled
+        ``prob.res_scale``; a solver stage running with adaptive scaling measures its own,
+        which the failure diagnostic passes through here.
 
     Returns
     -------
@@ -406,7 +420,7 @@ def residual_breakdown(
     if eps is None:
         eps = _stage_eps(prob.var_scale[0], kappa)
     R = residual(prob, x2d, eps, EPS_FB, kappa)
-    R_hat = R / prob.res_scale
+    R_hat = R / (prob.res_scale if res_scale is None else res_scale)
     return residual_labels(prob), R, R_hat
 
 
@@ -415,6 +429,7 @@ def format_residuals(
     x2d: np.ndarray,
     kappa: float = 0.0,
     eps: Optional[float] = None,
+    res_scale: Optional[np.ndarray] = None,
     sort: bool = True,
     top: Optional[int] = None,
     precision: int = 4,
@@ -431,8 +446,9 @@ def format_residuals(
         The compiled problem to evaluate.
     x2d : ndarray
         A converged (or trial) mean-flow state, shape ``(n_solve, n_edges)``.
-    kappa, eps : float, optional
-        Continuation parameter and smoothing width; see :func:`residual_breakdown`.
+    kappa, eps, res_scale : optional
+        Continuation parameter, smoothing width, and per-row scale; see
+        :func:`residual_breakdown`.
     sort : bool, optional
         If ``True`` (default), order rows by descending ``|scaled residual|`` so the
         worst-converged equations come first; otherwise keep natural row order.
@@ -447,7 +463,7 @@ def format_residuals(
         A newline-joined, column-aligned table ready to print.
     """
     try:
-        labels, R, R_hat = residual_breakdown(prob, x2d, kappa=kappa, eps=eps)
+        labels, R, R_hat = residual_breakdown(prob, x2d, kappa=kappa, eps=eps, res_scale=res_scale)
     except Exception:
         # The residual could not even be assembled: an edge recovered a non-finite state (a
         # failed h->T inversion, a diverged equilibrium solve), and the inner linear algebra

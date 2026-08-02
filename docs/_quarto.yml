@@ -132,6 +132,12 @@ quartodoc:
         - shell.build_problem
         - shell.build_problem_from_connectivity
         - shell.validate_network
+        - shell.network.CompiledProblem
+        - shell.network.CompositeView
+        - shell.network.print_residuals
+        - shell.ParameterInventory
+        - shell.ParameterInfo
+        - shell.checks
     - title: "Elements — atomic"
       desc: "Factories for the atomic elements: boundaries, area changes, losses, ducts, junctions, and reacting closures."
       contents:
@@ -166,6 +172,14 @@ quartodoc:
         - elements.catalog.segments_for_frequency
         - elements.catalog.ElementSpec
         - elements.catalog.CompositeElementSpec
+    - title: "Dynamic sources"
+      desc: "Frequency-domain source models attached to an element: flame responses and fitted transfer functions."
+      contents:
+        - elements.DynamicSource
+        - elements.TransferFunction
+        - elements.n_tau_flame
+        - elements.heat_release_response
+        - elements.fit_impulse_response
     - title: "Perturbation and acoustics"
       desc: "The linear perturbation network: boundary closures, responses, eigenmodes, matrices, and identification."
       contents:
@@ -182,6 +196,13 @@ quartodoc:
         - perturbation.identify_transfer_matrix
         - perturbation.find_terminals
         - perturbation.verify_perturbation
+        - perturbation.eigenvalue_trajectory
+        - perturbation.nyquist_stability
+        - perturbation.nyquist_stability_map
+        - perturbation.Contour
+        - perturbation.CutOnReport
+        - perturbation.RationalFit
+        - perturbation.reconstruct_field
     - title: "Input / output"
       desc: "Load and save cases and solutions."
       contents:

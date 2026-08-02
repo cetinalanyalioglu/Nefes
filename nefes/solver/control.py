@@ -599,8 +599,12 @@ def _merit(prob, x2d, eps, kappa, res_scale):
     reads the table it fills rather than paying for a second recovery: an edge holding less than
     ``MIN_STATIC_ENTHALPY_FRACTION`` of its total is at the vacuum limit, not in flow.
     That test is the perfect gas's for the same reason the positivity one is.  A reacting network
-    carries formation-inclusive enthalpies, so a fraction of the total is not a measure of anything
-    there, and its closure raises on a state it cannot invert.
+    carries formation-inclusive enthalpies, so the same fraction measures nothing there: where the
+    total is negative, taking the kinetic part out makes it larger, and the fraction rises above one
+    as the flow grows rather than falling toward zero.
+    A reacting network is held off the vacuum limit by its closure instead, which stops returning a
+    state a few Mach numbers past the subsonic scope, well below the limit this test cuts at.  Either
+    way the merit is infinite, which is what the line search reads.
     """
     if np.any(x2d[1, :] <= 0.0):
         return np.inf, None

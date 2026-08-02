@@ -12,11 +12,12 @@ from nefes.shell.network import Network
 from nefes.solver import control, solve
 from nefes.solver.control import KAPPA_STAGES, _rungs
 from nefes.solver.report import residual_breakdown, states_table
-from nefes.thermo.configure import perfect_gas
+from nefes.thermo.configure import equilibrium, perfect_gas
 
 R_AIR, GAMMA = 287.0, 1.4
 P_OUT = 101325.0
 GAS = perfect_gas(R_AIR, GAMMA)
+CH4_AIR = {"CH4": 1.0, "O2": 2.0, "N2": 7.52}
 
 
 def _quiet(fn, *args, **kw):
@@ -125,6 +126,40 @@ def test_the_merit_refuses_a_state_at_the_vacuum_limit():
     est = states_table(prob, runaway)
     fraction = float(np.min((est[ES_HT].real - 0.5 * est[ES_U].real ** 2) / est[ES_HT].real))
     assert fraction < control.MIN_STATIC_ENTHALPY_FRACTION
+    assert not np.isfinite(control._merit(prob, runaway, eps, 0.0, res_scale)[0])
+
+
+def test_the_merit_refuses_a_reacting_state_past_the_subsonic_scope():
+    """A reacting network is held off the same descent path, by its closure rather than by the floor.
+
+    The floor above reads the static enthalpy as a fraction of the total, which measures nothing
+    when the total is formation-inclusive, so it is scoped to the perfect gas.  What guards a
+    reacting network instead is that its equilibrium closure stops returning a state a few Mach
+    numbers past the subsonic scope, far below the limit the floor cuts at.  The merit is infinite
+    either way, and that is the property the solver rests on: were the closure to hand back a
+    non-converged state rather than fail, the descent path would open up here too.
+    """
+    net = nefes.Network(
+        equilibrium(),
+        nodes=[
+            cat.mass_flow_inlet(0.1, 300.0, composition=CH4_AIR, name="feed"),
+            cat.equilibrium_flame(name="flame"),
+            cat.pressure_outlet(1.0e5, 300.0, name="out"),
+        ],
+        edges=[(0, 1, 0.01), (1, 2, 0.01)],
+    )
+    sol = _quiet(net.solve)
+    prob, res_scale, eps = sol.problem, sol.problem.res_scale, sol.eps
+    assert np.isfinite(control._merit(prob, sol.x, eps, 0.0, res_scale)[0])
+
+    # the fraction the perfect-gas floor tests rises above one here, so it could never fire:
+    # the total is negative for this feed, and taking the kinetic part out makes it larger
+    est = states_table(prob, sol.x)
+    fraction = float(np.min((est[ES_HT].real - 0.5 * est[ES_U].real ** 2) / est[ES_HT].real))
+    assert fraction > control.MIN_STATIC_ENTHALPY_FRACTION
+
+    runaway = sol.x.copy()
+    runaway[0, :] *= 100.0
     assert not np.isfinite(control._merit(prob, runaway, eps, 0.0, res_scale)[0])
 
 

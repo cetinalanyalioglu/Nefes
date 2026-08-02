@@ -103,6 +103,11 @@ def row_kind_tags(rid, deg):
 FIXED_NPORTS = {
     MASS_FLOW_INLET: 1,
     PT_INLET: 1,
+    # The supersonic boundaries are reserved (no factory or kernel yet); the port count is
+    # declared so a hand-built spec with one of these ids fails the port-count check instead
+    # of indexing past the two-port kernel path.
+    SUPERSONIC_INLET: 1,
+    SUPERSONIC_OUTLET: 1,
     P_OUTLET: 1,
     MASS_FLOW_OUTLET: 1,
     CHOKED_NOZZLE_OUTLET: 1,
@@ -248,10 +253,16 @@ BOUNDARY_RIDS = (MASS_FLOW_INLET, PT_INLET, P_OUTLET, MASS_FLOW_OUTLET, CHOKED_N
 # physical law.  Keyed by residual id -> the set of residual ids it may not be directly
 # connected to; declared on both sides and checked symmetrically (an edge is rejected when
 # either endpoint's type is in the other's set), so it is robust to how the edge was drawn.
-# Seeded with the only rule the UI enforces: two prescribed-inflow boundaries back to back
-# would doubly fix the same edge's flow.  Absent ids (most elements) impose no restriction.
+# Two rules: two inflow boundaries back to back (the rule the UI also enforces), and two
+# mass-flow-prescribing boundaries across one edge -- the wall pins zero and the mass-flow
+# inlet/outlet pin their setpoint, so such a pair doubly fixes the edge's flow (inconsistent
+# values are unsolvable; equal ones leave the edge's pressure row deficient).  Absent ids
+# (most elements) impose no restriction.
 _INLET_RIDS = frozenset((MASS_FLOW_INLET, PT_INLET))
+_MDOT_PINNING_RIDS = frozenset((MASS_FLOW_INLET, MASS_FLOW_OUTLET, WALL))
 DISALLOWED_NEIGHBORS = {
-    MASS_FLOW_INLET: _INLET_RIDS,
+    MASS_FLOW_INLET: _INLET_RIDS | _MDOT_PINNING_RIDS,
     PT_INLET: _INLET_RIDS,
+    MASS_FLOW_OUTLET: _MDOT_PINNING_RIDS,
+    WALL: _MDOT_PINNING_RIDS,
 }

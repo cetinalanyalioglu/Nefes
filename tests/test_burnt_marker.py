@@ -132,20 +132,32 @@ def test_marker_self_corrects_any_seed(seed):
     assert est[ES_T, E_APPROACH] < 400.0 and est[ES_T, E_FLAME_OUT] > 1200.0
 
 
-def test_both_in_flame_draw_degrades_gracefully():
-    # both flame edges drawn INTO the flame (out-degree 0): the worst auto-start.  The marker
-    # closure must not crash -- it degrades to a non-converged result instead of raising.
+def test_both_in_flame_draw_solves_to_the_same_physics():
+    # Both flame edges drawn INTO the flame (out-degree 0): the worst auto-start.  The flame's
+    # rows are even under edge reversal, so the mis-drawn network must reach the same state as
+    # the flow-aligned drawing, with the reversed edge's mass flow carrying the opposite sign.
     gas, h_air = _air_datum()
-    els = [
-        cat.total_pressure_inlet(1.2e5, 300.0, composition=AIR, basis="mole"),
-        cat.mass_source(0.006, 300.0, composition={"H2": 1.0}, basis="mole"),
-        cat.equilibrium_flame(),
-        cat.pressure_outlet(1.0e5, 300.0, composition=AIR, basis="mole"),
-    ]
-    edges = [(0, 1, AREA), (1, 2, AREA), (3, 2, AREA)]  # edge 2 reversed -> flame is both-in
-    prob = build_problem(equilibrium(gas.mech), els, edges, mdot_ref=0.4, p_ref=1e5, h_ref=h_air)
-    res = solve(prob)  # must return, not raise
-    assert not res.converged
+
+    def build(reversed_outlet):
+        els = [
+            cat.total_pressure_inlet(1.2e5, 300.0, composition=AIR, basis="mole"),
+            cat.mass_source(0.006, 300.0, composition={"H2": 1.0}, basis="mole"),
+            cat.equilibrium_flame(),
+            cat.pressure_outlet(1.0e5, 300.0, composition=AIR, basis="mole"),
+        ]
+        last = (3, 2, AREA) if reversed_outlet else (2, 3, AREA)
+        edges = [(0, 1, AREA), (1, 2, AREA), last]
+        return build_problem(equilibrium(gas.mech), els, edges, mdot_ref=0.4, p_ref=1e5, h_ref=h_air)
+
+    aligned = solve(build(reversed_outlet=False))
+    both_in = solve(build(reversed_outlet=True))  # must return, not raise
+    assert aligned.converged and both_in.converged
+    ea = states_table(build(False), aligned.x)
+    eb = states_table(build(True), both_in.x)
+    sign = np.array([1.0, 1.0, -1.0])  # the reversed edge carries its flow against the arrow
+    assert np.allclose(eb[ES_MDOT], sign * ea[ES_MDOT], rtol=1e-6, atol=1e-9)
+    for q in (ES_P, ES_T):
+        assert np.allclose(eb[q], ea[q], rtol=1e-6)
 
 
 # -- parity with the explicit hard closure (acoustics) ----------------------

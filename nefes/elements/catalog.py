@@ -9,8 +9,8 @@ import inspect
 import math
 import sys
 from dataclasses import dataclass, field
-from functools import lru_cache, wraps
-from typing import TYPE_CHECKING, Any, Callable, Collection, FrozenSet, List, Optional, Sequence, Tuple, Union, cast
+from functools import wraps
+from typing import TYPE_CHECKING, Any, Callable, Collection, List, Optional, Sequence, Tuple, Union, cast
 
 from ..annotations import AreaProfile, Basis, Composition, PipeFormulation
 from .composite import CompositeElementSpec
@@ -591,6 +591,10 @@ def loss(
     """
     from .ids import LOSS
 
+    if not float(K) >= 0.0:
+        # A negative coefficient would pump total pressure into the flow, which no passive
+        # restriction does; the sibling resistances reject the same way.
+        raise ValueError(f"loss {name!r}: K must be >= 0 (a passive loss); got {K}")
     rp = int(ref_port)
     if rp not in (0, 1):
         raise ValueError(f"loss: ref_port must be 0 or 1; got {ref_port}")
@@ -645,9 +649,10 @@ def heat_release_flame(
     """A compact constant-area flame that adds heat power ``Qdot`` [W] to the flow.
 
     The perfect-gas counterpart of the reacting (equilibrium) flame: it conserves
-    mass and total pressure (a low-Mach compact-flame idealization, neglecting the
-    ``O(M^2)`` Rayleigh total-pressure loss) while raising the through-flow's total
-    enthalpy by ``Q_dot / mdot`` -- so the downstream total temperature rises by
+    mass and imposes the thin-flame momentum jump ``(rho u^2 + p) A = const`` --
+    which carries the ``O(M^2)`` Rayleigh total-pressure drop of a heated
+    constant-area flow -- while raising the through-flow's total enthalpy by
+    ``Q_dot / mdot``, so the downstream total temperature rises by
     ``Q_dot / (mdot * cp)``.
 
     With ``Q_dot`` fixed the linearized jump carries no fluctuating heat release, so
@@ -677,8 +682,10 @@ def equilibrium_flame(name: str = "flame", dynamic_source: Optional["DynamicSour
     """A compact reacting flame: frozen unburnt inflow -> equilibrium products.
 
     The reacting (headline) flame and counterpart of :func:`heat_release_flame`.
-    It conserves mass, **static pressure** (a low-Mach compact-flame idealization)
-    and total enthalpy (adiabatic), and conserves the elemental composition ``Z``.
+    It conserves mass and total enthalpy (adiabatic), conserves the elemental
+    composition ``Z``, and imposes the thin-flame momentum jump
+    ``(rho u^2 + p) A = const``, so the static pressure falls by the ``O(M^2)``
+    Rayleigh drop across the heat release.
     "Ignition" is the per-edge closure switch: the approach edge uses the frozen
     (``EQ_FROZEN``) closure and the product edge the equilibrium (``EQ_KERNEL``)
     closure (set via ``build_problem(..., edge_models=...)``), so the temperature
@@ -756,6 +763,10 @@ def mass_source(
         burnt); see :func:`mass_flow_inlet`.  An injector normally feeds fresh fuel,
         so the default is appropriate; set it only to inject already-burnt gas.
     """
+    if not float(mdot) > 0.0:
+        # A sink (mdot < 0) approaching the through-flow rate drives the donor-mix denominator
+        # toward zero and the donated scalars unbounded; extraction is not this element's job.
+        raise ValueError(f"mass_source {name!r}: mdot must be > 0 (the element adds mass); got {mdot}")
     return ElementSpec(
         MASS_SOURCE,
         [float(mdot), float(u_inj), float(T)],
@@ -1459,9 +1470,12 @@ def fanno_pipe(
         )
     if N == 1:
         return pipe(L, D, f, name=name, formulation=formulation)
-    area = math.pi * D * D / 4.0  # the constant flow area shared by every segment
     subs = [pipe(L / N, D, f, formulation=formulation, name=f"{name}.seg{i}") for i in range(N)]
-    internal = [(i, i + 1, area) for i in range(N - 1)]  # one edge between consecutive segments
+    # The internal edges inherit the attached edge's area rather than assuming pi D^2/4: the
+    # pipe atom documents D as a *hydraulic* diameter with the passage's actual area on the
+    # edge, and the N = 1 form honors that, so the chain must too (the pipe's equal-area rule
+    # then holds along the whole chain by construction).
+    internal = [(i, i + 1, lambda a_up, a_down: a_up) for i in range(N - 1)]
     return CompositeElementSpec(
         name=name,
         sub_elements=subs,
@@ -1658,26 +1672,6 @@ def unique_name(name: str, taken: Collection[str], always_number: bool = False) 
     while f"{name}-{k}" in taken:
         k += 1
     return f"{name}-{k}"
-
-
-@lru_cache(maxsize=1)
-def default_name_bases() -> FrozenSet[str]:
-    """The set of factory-default element names, read from the catalog factory signatures.
-
-    Every public factory here declares its default label as a ``name=`` keyword (``duct`` for
-    :func:`duct`, ``inlet`` for :func:`mass_flow_inlet`, ...); this collects those defaults.
-    Informational -- the dedup pass numbers factory defaults off each spec's ``name_auto`` flag
-    (set by the factory wrapper), not off this set.  Cached: the signatures are fixed at import.
-    """
-    bases = set()
-    module = sys.modules[__name__]
-    for obj in vars(module).values():
-        if not (inspect.isfunction(obj) and getattr(obj, "__module__", None) == __name__):
-            continue
-        param = inspect.signature(obj).parameters.get("name")
-        if param is not None and isinstance(param.default, str) and param.default:
-            bases.add(param.default)
-    return frozenset(bases)
 
 
 def _track_default_name(factory: Callable[..., Any]) -> Callable[..., Any]:

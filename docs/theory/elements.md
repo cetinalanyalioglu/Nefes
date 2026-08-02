@@ -170,7 +170,7 @@ It accepts any number of ports ($n \ge 2$) with the flow direction at each port 
 The couplings tie every port to a common *effective* total pressure, given as:
 
 $$
-R_{1+i} = p_{t,i}^{\mathrm{eff}} - p_{t,0}^{\mathrm{eff}} - \kappa\text{-term},
+R_{1+i} = p_{t,0}^{\mathrm{eff}} - p_{t,i}^{\mathrm{eff}} - \kappa\text{-term},
 \qquad
 p_{t,k}^{\mathrm{eff}} = p_{t,k} - \ell_k,
 \qquad i = 1,\dots,n-1,

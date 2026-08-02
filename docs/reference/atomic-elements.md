@@ -250,8 +250,7 @@ The diameter $D$ is hydraulic (friction only), while the equal port areas set th
 ## Reacting elements and sources
 
 ### `heat_release_flame(Qdot, dynamic_source=None)`
-A compact constant-area flame conserving mass and total pressure (a low-Mach compact-flame
-idealization neglecting the $O(M^2)$ Rayleigh loss) while raising the total enthalpy:
+A compact constant-area flame conserving mass and imposing the thin-flame momentum jump $(\varrho u^2 + p)A = \text{const}$, which carries the $O(M^2)$ Rayleigh total-pressure drop of a heated constant-area flow, while raising the total enthalpy:
 
 $$\Delta h_t = \frac{\dot Q}{\dot m}, \qquad \Delta T_t = \frac{\dot Q}{\dot m\, c_p}.$$
 
@@ -265,8 +264,7 @@ instability.
 | `dynamic_source` | $\mathbf{S}(\omega)$ | unsteady heat-release response (FTF) | — | `None` (passive) |
 
 ### `equilibrium_flame(dynamic_source=None)`
-The headline reacting flame: conserves mass, **static pressure** (low-Mach compact
-idealization), total enthalpy (adiabatic) and elemental composition $Z$. "Ignition" is the
+The headline reacting flame: conserves mass, total enthalpy (adiabatic) and elemental composition $Z$, and imposes the thin-flame momentum jump $(\varrho u^2 + p)A = \text{const}$, so the static pressure falls by the $O(M^2)$ Rayleigh drop across the heat release. "Ignition" is the
 per-edge **closure switch** — the approach edge uses the frozen (`EQ_FROZEN`) closure, the
 product edge the equilibrium (`EQ_KERNEL`) closure — so the temperature rise emerges from an
 HP-equilibrium solve at the shared $(Z, h_t, p)$. Acoustically passive; a `dynamic_source`

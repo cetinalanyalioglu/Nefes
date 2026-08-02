@@ -111,3 +111,25 @@ def test_zero_friction_pipe_is_lossless(formulation):
     sol = net.solve()
     assert sol.converged
     assert sol.edge(0)["p_t"] == pytest.approx(sol.edge(1)["p_t"], rel=1e-9)
+
+
+def test_non_circular_passage_chains():
+    """A fanno_pipe on a non-circular passage (edge area != pi D^2/4) refines like the atom.
+
+    The pipe atom documents the hydraulic-diameter contract: the passage's actual area lives
+    on the edge, ``D`` only forms the wall term.  The chained form must honor the same
+    contract, inheriting the attached area on its internal edges rather than assuming a
+    circular bore.
+    """
+    area = 0.004  # rectangular passage: well off pi D^2/4 = 0.00196
+    net = nefes.Network(
+        CFG,
+        nodes=[
+            cat.total_pressure_inlet(2.0e5, 300.0),
+            cat.fanno_pipe(2.0, D, F_DARCY, n_segments=3, name="duct"),
+            cat.pressure_outlet(1.8e5, 300.0),
+        ],
+        edges=[(0, 1, area), (1, 2, area)],
+    )
+    sol = net.solve()
+    assert sol.converged

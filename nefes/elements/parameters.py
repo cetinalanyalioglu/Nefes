@@ -463,7 +463,7 @@ ELEMENT_PARAMS: Dict[int, Tuple[ParamDescriptor, ...]] = {
         _EPS,
     ),
     LOSS: (
-        ParamDescriptor("K", slot=0, doc="loss coefficient (dynamic heads dropped)"),
+        ParamDescriptor("K", lo=0.0, slot=0, doc="loss coefficient (dynamic heads dropped)"),
         ParamDescriptor(
             "ref_port", lo=0, hi=1, slot=1, kind="int", doc="port whose dynamic head K references", advanced=True
         ),
@@ -480,7 +480,7 @@ ELEMENT_PARAMS: Dict[int, Tuple[ParamDescriptor, ...]] = {
     ),
     FLAME_EQUILIBRIUM: (_DYNAMIC_SOURCE,),
     MASS_SOURCE: (
-        ParamDescriptor("mdot", unit="kg/s", slot=0, doc="injected mass rate (> 0 adds mass)"),
+        ParamDescriptor("mdot", unit="kg/s", lo=0.0, lo_open=True, slot=0, doc="injected mass rate (> 0 adds mass)"),
         ParamDescriptor("u_inj", unit="m/s", slot=1, doc="axial injection velocity (0 = normal injection)"),
         ParamDescriptor("T", unit="K", lo=0.0, lo_open=True, slot=2, doc="injected stream total temperature"),
         *_STREAM_FIELDS,
@@ -587,6 +587,19 @@ COMPOSITE_PARAMS: Dict[str, Tuple[ParamDescriptor, ...]] = {
 # ``nefes.elements.catalog._RECOVERY_VECTOR_MARKER``).
 _RECOVERY_VECTOR_SELECT = -2.5
 
+# The common-static-pressure header stores its own sentinel (-1) in the recovery slot; the
+# sentinel band is (-2.5, -0.5).
+_STATIC_P_SELECT = -0.5
+
+# The static-pressure header's closure is implied by the sentinel, so only the chamber volume
+# is a parameter.  Exposing recovery/K here would let a write silently overwrite the sentinel
+# and delete the header closure.
+JUNCTION_STATIC_P_PARAMS: Tuple[ParamDescriptor, ...] = (
+    ParamDescriptor(
+        "volume", unit="m^3", lo=0.0, slot=0, doc="plenum chamber volume (0 = no compliance)", layer="perturbation"
+    ),
+)
+
 JUNCTION_BRANCH_RECOVERY_PARAMS: Tuple[ParamDescriptor, ...] = (
     ParamDescriptor(
         "volume", unit="m^3", lo=0.0, slot=0, doc="plenum chamber volume (0 = no compliance)", layer="perturbation"
@@ -605,9 +618,10 @@ JUNCTION_BRANCH_RECOVERY_PARAMS: Tuple[ParamDescriptor, ...] = (
 def descriptors_for(el) -> Tuple[ParamDescriptor, ...]:
     """The parameter descriptors of an element spec (atomic or composite).
 
-    A junction carries one of two schemas depending on how its branch loss was set: the usual one
-    (a scalar ``recovery`` plus an optional ``K`` vector), or, when it was given one recovery
-    factor per branch, a ``recovery`` *vector* in place of both.
+    A junction carries one of three schemas depending on how its closure was set: the usual one
+    (a scalar ``recovery`` plus an optional ``K`` vector); a ``recovery`` *vector* in place of
+    both when it was given one factor per branch; or, for the common-static-pressure header,
+    the chamber ``volume`` alone, since the header closure is implied by its sentinel.
 
     Parameters
     ----------
@@ -630,8 +644,12 @@ def descriptors_for(el) -> Tuple[ParamDescriptor, ...]:
             raise KeyError(f"composite kind {kind!r} has no parameter schema; known kinds: {sorted(COMPOSITE_PARAMS)}")
         return COMPOSITE_PARAMS[kind]
     rid = int(el.residual_id)
-    if rid == JUNCTION and len(el.fparams) > 1 and float(el.fparams[1]) < _RECOVERY_VECTOR_SELECT:
-        return JUNCTION_BRANCH_RECOVERY_PARAMS
+    if rid == JUNCTION and len(el.fparams) > 1:
+        sel = float(el.fparams[1])
+        if sel < _RECOVERY_VECTOR_SELECT:
+            return JUNCTION_BRANCH_RECOVERY_PARAMS
+        if sel < _STATIC_P_SELECT:
+            return JUNCTION_STATIC_P_PARAMS
     return ELEMENT_PARAMS.get(rid, ())
 
 

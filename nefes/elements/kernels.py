@@ -434,8 +434,11 @@ def node_residual(n, rid, row_ptr, col_edge, orient, npar_f, npar_fptr, eps, eps
 
     if rid == FLAME_HEAT_RELEASE or rid == FLAME_EQUILIBRIUM:
         # Constant-area flame: mass balance + the momentum equation (rho u^2 + p) A = const,
-        # the exact thin-flame jump.  Orientation-robust: s_i signs the net momentum+pressure
-        # flux to zero, and mom_i = rho_i u_i^2 is analytic.  Equal areas, so a0 normalizes both.
+        # the exact thin-flame jump.  The row is the plain difference between the two faces:
+        # mom_i = mdot_i u_i is even under edge reversal, as p_i is, so signing it with the
+        # orientation would silently destroy the element's independence of orientation (an
+        # element drawn with both edges inward would sum two positive fluxes to a residual
+        # with no root).  mom_i is analytic.  Equal areas, so a0 normalizes both.
         #
         # FLAME_HEAT_RELEASE: the perfect-gas closure carries kinetic energy, so mass, momentum
         #   and energy (with the Q_dot donor source) are all exact.
@@ -445,20 +448,22 @@ def node_residual(n, rid, row_ptr, col_edge, orient, npar_f, npar_fptr, eps, eps
         # No heat-release source lies on this row -> acoustically passive in J_alg.
         mom0 = est[ES_MDOT, e0] * est[ES_U, e0] / a0
         mom1 = est[ES_MDOT, e1] * est[ES_U, e1] / a0
-        R[r0 + 1] = s0 * (mom0 + est[ES_P, e0]) + s1 * (mom1 + est[ES_P, e1]) - kappa_term
+        R[r0 + 1] = (mom1 + est[ES_P, e1]) - (mom0 + est[ES_P, e0]) - kappa_term
         return
 
     if rid == MASS_SOURCE:
         # Inline mass injection (constant area).  Mass: the net outflow exceeds the inflow by
         # the injected mdot_src (npar_f[pb+0]).  Momentum: the constant-area balance carries the
-        # injected axial momentum mdot_src * u_inj (npar_f[pb+1]); u_inj = 0 is transverse
-        # injection.  Energy and composition enter through the donor mix above.  mom_i is analytic.
+        # injected axial momentum mdot_src * u_inj (npar_f[pb+1]), positive toward port 1;
+        # u_inj = 0 is transverse injection.  Energy and composition enter through the donor mix
+        # above.  As at the flame, the row is the face difference with no orientation sign, since
+        # mom_i and p_i are even under edge reversal.  mom_i is analytic.
         mdot_src = npar_f[pb + 0]
         u_inj = npar_f[pb + 1]
         R[r0] = R[r0] - mdot_src  # mass balance: s0*mdot0 + s1*mdot1 = mdot_src
         mom0 = est[ES_MDOT, e0] * est[ES_U, e0] / a0
         mom1 = est[ES_MDOT, e1] * est[ES_U, e1] / a0
-        R[r0 + 1] = s0 * (mom0 + est[ES_P, e0]) + s1 * (mom1 + est[ES_P, e1]) - mdot_src * u_inj / a0 - kappa_term
+        R[r0 + 1] = (mom1 + est[ES_P, e1]) - (mom0 + est[ES_P, e0]) - mdot_src * u_inj / a0 - kappa_term
         return
 
     if rid == ISEN_AREA_CHANGE or rid == TRANSFER_MATRIX:

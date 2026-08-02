@@ -12,7 +12,7 @@
 [![Documentation](https://img.shields.io/badge/Documentation-latest-blue.svg)](https://cetinalanyalioglu.github.io/Nefes/)
 [![DOI](https://joss.theoj.org/papers/???/status.svg)](???)
 
-[![Tests](https://github.com/cetinalanyalioglu/Nefes/actions/workflows/WORKFLOW_FILE.yml/badge.svg)](https://github.com/cetinalanyalioglu/Nefes/actions/workflows/WORKFLOW_FILE.yml)
+[![Tests](https://github.com/cetinalanyalioglu/Nefes/actions/workflows/test.yml/badge.svg)](https://github.com/cetinalanyalioglu/Nefes/actions/workflows/test.yml)
 [![codecov](https://codecov.io/gh/cetinalanyalioglu/Nefes/branch/master/graph/badge.svg)](https://codecov.io/gh/cetinalanyalioglu/Nefes)
 [![pre-commit](https://img.shields.io/badge/pre--commit-enabled-brightgreen?logo=pre-commit&logoColor=white)](https://github.com/pre-commit/pre-commit)
 [![Code style: black](https://img.shields.io/badge/code%20style-black-000000.svg)](https://github.com/psf/black)

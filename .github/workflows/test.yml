@@ -1,0 +1,29 @@
+name: test
+
+# Run the full suite on every push and pull request, on the supported Python floor and
+# the development version. The suite had only ever run on development machines, which is
+# how a moved example case and stale packaging faults went unnoticed; this closes that gap.
+on:
+  push:
+  pull_request:
+
+jobs:
+  pytest:
+    runs-on: ubuntu-latest
+    strategy:
+      fail-fast: false
+      matrix:
+        python-version: ["3.11", "3.12"]
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: ${{ matrix.python-version }}
+      # The test extra pulls the jupyter stack the notebook-adjacent tests import.
+      # Installing in place keeps imports resolving from this checkout.
+      - name: Install nefes with its test dependencies
+        run: python -m pip install -e ".[test]"
+      # First import compiles the numba kernels, so the first run is minutes slower
+      # than a warm one; the timeout below allows for that cold start.
+      - name: Run the test suite
+        run: python -m pytest --timeout=1200

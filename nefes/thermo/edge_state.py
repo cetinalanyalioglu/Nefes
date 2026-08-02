@@ -98,7 +98,7 @@ KE_BRACKET_MAX_DOUBLES = 200  # upward doublings allowed when bracketing from th
 # the rest sweep the neighbourhood geometrically out to about a quarter of the seed.  That
 # ceiling is deliberate: past it a stale seed can straddle the *other* (dense, formally
 # supersonic) root of ``F`` at high flux, and the quiescent bracket -- which starts below every
-# root and walks up -- is the one that reliably picks the physical branch.
+# root and expands upward -- is the one that reliably picks the physical branch.
 KE_WARM_PROBE = KE_ROOT_TOL
 KE_WARM_COARSE = 1.0e-3
 KE_WARM_GROWTH = 6.0

@@ -275,7 +275,7 @@ def test_basis_and_scattering_roundtrips():
     assert np.allclose(mat.sm_to_tm(S, ua, ca, ub, cb), T, atol=1e-9)
     # SM from the stored fields agrees with SM converted from the TM
     assert np.allclose(resp.scattering_matrix(0, 1), S, atol=1e-9)
-    # a flavor change is an invertible similarity: primitive then back == char
+    # a basis change is an invertible similarity: primitive then back == char
     Tp = resp.transfer_matrix(0, 1, basis="primitive")
     Ba = basis_block_from_state("primitive", est[:, 0])
     Bb = basis_block_from_state("primitive", est[:, 1])

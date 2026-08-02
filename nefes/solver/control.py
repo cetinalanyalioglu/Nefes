@@ -110,8 +110,8 @@ KAPPA_STAGES = ((0.0, 3e-2), (0.0, 3e-3), (0.0, 1e-4), (0.0, 1e-6), (0.0, 1e-8))
 LONG_KAPPA_STAGES = (1.0, 0.3, 0.1, 0.03, 0.01, 0.003, 0.0, (0.0, 1e-6), (0.0, 1e-8))
 
 # Fraction of the flow scale a seeded edge carries.  Small enough that the iteration does not start
-# far past what the network can pass, large enough that the first step sees a flow derivative rather
-# than the singular one of the |mdot|*mdot loss law at exactly zero.
+# far past what the network can pass, large enough that the first step takes a finite flow
+# derivative rather than the singular one of the |mdot|*mdot loss law at exactly zero.
 SEED_MDOT_FRACTION = 0.05
 
 # Fraction of the flow scale a recovery seeds when it restarts the iteration from near stagnation.

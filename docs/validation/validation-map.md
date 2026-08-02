@@ -49,7 +49,7 @@ The test names are the routines in the codebase and can be run as written.
 | A cavity stamps the finite-volume compliance | $C = V/\overline{\varrho}\,\overline{c}^{\,2}$ | `test_cavity_storage_is_the_compliance` |
 | A choked-nozzle outlet reflects with the Marble–Candel coefficient | compact-nozzle reflection + entropy coupling | `test_choked_nozzle_outlet_marble_candel` |
 | The characteristic maps are exact and invertible | linearized state definitions | `test_characteristic_maps_are_inverse`, `test_characteristic_amplitude_relations` |
-| Transfer and scattering matrices round-trip, and across bases | closed-form conversions | `test_transfer_scattering_round_trip`, `test_flavor_round_trip` |
+| Transfer and scattering matrices round-trip, and across bases | closed-form conversions | `test_transfer_scattering_round_trip`, `test_basis_round_trip` |
 | An $n$–$\tau$ flame drives a self-excited instability | analytic dispersion root | `test_n_tau_flame_drives_self_excited_instability` |
 | The modal frequency and growth rate of a published combustor are reproduced | OSCILOS [@li_oscilos_2017] on the EM2C combustor [@palies_2011] | `test_dominant_mode_matches_oscilos`, `test_mean_flow_matches_the_reported_operating_point` |
 | A shed entropy wave is inert at a pressure-release outlet | no entropy-to-acoustic conversion without acceleration | `test_the_entropy_wave_is_a_spectator_at_an_open_end` |

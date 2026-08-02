@@ -9,7 +9,7 @@ conserved), then a momentum-conserving Borda jump ``Aj->A2`` (their Eq. 5/6) who
 loss is set by ``beta = Aj/A2`` (``beta_min = AT/A2`` -> orifice plate; ``beta = 1``
 -> isentropic nozzle).  We build these from ``isentropic_area_change`` +
 ``sudden_area_change`` and check the assembled compact scattering matrix in the
-De Domenico ``(P+, P-, sigma)`` flavor (== our ``riemann`` basis, Eqs. 9-11)
+De Domenico ``(P+, P-, sigma)`` set (== our ``riemann`` basis, Eqs. 9-11)
 against an **independent** composition of the analytic jumps.
 
 The sudden element is a smooth Borda<->isentropic switch; its mean flow is exact
@@ -129,7 +129,7 @@ def _riemann_scattering(prob, res, a, b):
 
 
 def _to_riemann(T_char, est, a, b):
-    """Convert a characteristic transfer matrix to the (P+, P-, sigma) flavor."""
+    """Convert a characteristic transfer matrix to the (P+, P-, sigma) basis."""
     Ba = basis_matrix("riemann", est[ES_RHO, a], est[ES_C, a], est[ES_U, a], 1.0)
     Bb = basis_matrix("riemann", est[ES_RHO, b], est[ES_C, b], est[ES_U, b], 1.0)
     return Bb @ T_char @ np.linalg.inv(Ba)
@@ -202,7 +202,7 @@ def test_isentropic_nozzle_unit_transmission_zero_reflection():
     assert abs(T_plus - 1.0) < 1e-6
 
 
-# -- 4. the De Domenico (P+, P-, sigma) flavor == our riemann basis -----------
+# -- 4. the De Domenico (P+, P-, sigma) set == our riemann basis -----------
 
 
 def test_scattering_riemann_equals_dedomenico_normalisation():

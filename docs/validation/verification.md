@@ -56,7 +56,7 @@ The kinetic-energy-coupled recovery, the outer root that returns the exact stati
 ## Forward and inverse consistency {#sec-verif-forward-inverse}
 
 The acoustic layer is verified by checking that operations which should undo each other do.
-The transfer-matrix and scattering-matrix representations of a two-port are converted back and forth, and across the several variable bases, with the requirement that the result returns to the original to tolerance (tests: `test_transfer_scattering_round_trip`, `test_flavor_round_trip`).
+The transfer-matrix and scattering-matrix representations of a two-port are converted back and forth, and across the several variable bases, with the requirement that the result returns to the original to tolerance (tests: `test_transfer_scattering_round_trip`, `test_basis_round_trip`).
 Strongest of all is the identification round-trip.
 A known element is placed in a network, its acoustic response is computed forward, and identification is then asked to recover the element from that response, given a model of the rest.
 The recovered transfer matrix or flame transfer function must match the element it was measured from (tests: `test_identify_transfer_matrix_cascade`, `test_identify_single_input_ftf`).

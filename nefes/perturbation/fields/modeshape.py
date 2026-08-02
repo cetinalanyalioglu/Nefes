@@ -56,8 +56,8 @@ def resolve_specs(variable=None, basis=None):
     Returns
     -------
     list of tuple
-        ``(label, basis_flavor, component)`` triples, one per requested quantity, where
-        ``label`` is the LaTeX fragment and ``(basis_flavor, component)`` feeds
+        ``(label, basis, component)`` triples, one per requested quantity, where
+        ``label`` is the LaTeX fragment and ``(basis, component)`` feeds
         :func:`reconstruct_field` via its ``spec`` argument.
 
     Raises
@@ -75,8 +75,8 @@ def resolve_specs(variable=None, basis=None):
     for name in names:
         if name not in VARIABLE_SPEC:
             raise ValueError(f"unknown variable {name!r}; choose from {sorted(VARIABLE_SPEC)}")
-        flavor, component = VARIABLE_SPEC[name]
-        specs.append((BASIS_LABELS[flavor][component], flavor, component))
+        basis, component = VARIABLE_SPEC[name]
+        specs.append((BASIS_LABELS[basis][component], basis, component))
     return specs
 
 
@@ -314,7 +314,7 @@ def reconstruct_field(
         ``"rho"``, ``"mdot"``, or a raw wave ``"f"``/``"g"``/``"h"``.  Ignored when
         ``spec`` is given.
     spec : tuple, optional
-        A ``(basis_flavor, component)`` pair (e.g. from :func:`resolve_specs`) selecting
+        A ``(basis, component)`` pair (e.g. from :func:`resolve_specs`) selecting
         any basis component directly; overrides ``variable``.
     root : int, optional
         Developed-length origin element (default: a mean-flow inlet, else the

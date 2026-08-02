@@ -118,7 +118,7 @@ class FreqMatrix:
         if f.size > 1 and np.any(np.diff(f) <= 0.0):
             raise ValueError("freqs must be strictly increasing")
         if basis not in BASIS_LABELS:
-            raise ValueError(f"unknown basis/flavor {basis!r}; choose from {sorted(BASIS_LABELS)}")
+            raise ValueError(f"unknown basis {basis!r}; choose from {sorted(BASIS_LABELS)}")
         self.freqs = f
         self.data = d
         self.basis = basis
@@ -331,8 +331,8 @@ class TransferMatrix(FreqMatrix):
         if basis == self.basis:
             return self
         if basis not in BASIS_LABELS:
-            raise ValueError(f"unknown flavor {basis!r}; choose from {sorted(BASIS_LABELS)}")
-        pa, pb = self._require_ports("changing flavor")
+            raise ValueError(f"unknown basis {basis!r}; choose from {sorted(BASIS_LABELS)}")
+        pa, pb = self._require_ports("changing basis")
         T_char = self._to_char_data()
         if self.n == 2:
             data = _tm2_char_to_basis(T_char, basis)
@@ -346,7 +346,7 @@ class TransferMatrix(FreqMatrix):
         """This TM's samples re-expressed in the characteristic basis (n_f, N, N)."""
         if self.basis == "char":
             return self.data
-        pa, pb = self._require_ports("changing flavor")
+        pa, pb = self._require_ports("changing basis")
         if self.n == 2:
             return _tm2_basis_to_char(self.data, self.basis)
         Ba = pa.basis_block(self.basis)
@@ -443,7 +443,7 @@ def _tm2_char_to_basis(T_fg, basis):
         return T_fg
     if basis in ("primitive", "pu_rho", "pu_entropy"):  # all share the (p'/(rho c), u') acoustic block
         return mat.tm_fg_to_pu(T_fg)
-    raise ValueError(f"2x2 acoustic transfer matrix supports flavors 'char' or 'primitive'/'pu_*'; got {basis!r}")
+    raise ValueError(f"2x2 acoustic transfer matrix supports bases 'char' or 'primitive'/'pu_*'; got {basis!r}")
 
 
 def _tm2_basis_to_char(T_basis, basis):
@@ -451,7 +451,7 @@ def _tm2_basis_to_char(T_basis, basis):
         return T_basis
     if basis in ("primitive", "pu_rho", "pu_entropy"):
         return mat.tm_pu_to_fg(T_basis)
-    raise ValueError(f"2x2 acoustic transfer matrix supports flavors 'char' or 'primitive'/'pu_*'; got {basis!r}")
+    raise ValueError(f"2x2 acoustic transfer matrix supports bases 'char' or 'primitive'/'pu_*'; got {basis!r}")
 
 
 def _sm2_to_tm_fg(S):

@@ -621,9 +621,9 @@ def _winding_certifiable(cert_info: Any) -> bool:
     The winding is a sum of per-step det-phase increments, each wrapped into ``(-pi, pi]``.  Once
     the true rotation between two adjacent counting nodes reaches ``pi`` the wrap picks the wrong
     branch and the sum aliases -- landing on a spurious integer (often zero), *cleanly*, so the
-    distance-to-integer test (``round_error``) cannot flag it.  The only tell is a per-step jump
+    distance-to-integer test (``round_error``) cannot flag it.  The only usable sign is a per-step jump
     near ``pi``: above :data:`_COUNT_MAX_JUMP_FRAC` of it the count is untrustworthy and may not
-    certify.  A dense convected/entropy spectrum at low mean-flow Mach is where this bites.
+    certify.  A dense convected/entropy spectrum at low mean-flow Mach is where this occurs.
 
     Parameters
     ----------
@@ -1405,7 +1405,7 @@ class EigenmodeResult:
             Plotted quantity (``"p"``, ``"u"``, ``"rho"``, ``"mdot"``, ``"f"``,
             ``"g"``, ``"h"``); default ``"p"``.  Ignored when ``spec`` is given.
         spec : tuple, optional
-            A ``(basis_flavor, component)`` pair (e.g. from
+            A ``(basis, component)`` pair (e.g. from
             :func:`nefes.perturbation.fields.modeshape.resolve_specs`) selecting any basis
             component directly; overrides ``variable``.
         root : int, optional
@@ -1549,8 +1549,8 @@ class EigenmodeResult:
         series = []
         for m in modes:
             ratio = float(self.freqs[m]) / denom
-            for label, flavor, comp in specs:
-                fields = self.field_along_network(m, spec=(flavor, comp), root=root, n_x=n_x)
+            for label, basis, comp in specs:
+                fields = self.field_along_network(m, spec=(basis, comp), root=root, n_x=n_x)
                 parts = []
                 if multi_mode:
                     parts.append(rf"\text{{mode }}{m}")

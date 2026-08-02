@@ -148,7 +148,7 @@ BASIS_LABELS = {
 
 # Friendly single-variable names -> (basis, component) into ``BASIS_LABELS``, for
 # selecting one quantity across bases (e.g. ``"p"``, ``"u"``, ``"rho"``).  Its display
-# symbol is ``BASIS_LABELS[flavor][component]``.
+# symbol is ``BASIS_LABELS[basis][component]``.
 VARIABLE_SPEC = {
     "p": ("network", 1),
     "u": ("primitive", 1),
@@ -174,7 +174,7 @@ def basis_matrix(basis, rho, c, u, area, cal=None):
         return np.array([[1.0, 1.0, 0.0], [1.0, -1.0, 0.0], [1.0, 1.0, c / rho]])
     if basis == "network":  # (d_mdot, d_p, d_h_t)
         if cal is None:
-            raise ValueError("the 'network' flavor needs the caloric row (a, u, b); pass cal or a caloric est column")
+            raise ValueError("the 'network' basis needs the caloric row (a, u, b); pass cal or a caloric est column")
         return char_to_dx(rho, c, u, area, cal)
     if basis == "riemann":  # (P+, P-, sigma) = (f/c, g/c, -h/rho)
         return np.array([[1.0 / c, 0.0, 0.0], [0.0, 1.0 / c, 0.0], [0.0, 0.0, -1.0 / rho]])
@@ -182,7 +182,7 @@ def basis_matrix(basis, rho, c, u, area, cal=None):
         return np.array([[1.0, 1.0, 0.0], [1.0, -1.0, 0.0], [0.0, 0.0, -1.0 / rho]])
     if basis == "pu_rho":  # (p'/(rho c), u', rho')
         return np.array([[1.0, 1.0, 0.0], [1.0, -1.0, 0.0], [rho / c, rho / c, 1.0]])
-    raise ValueError(f"unknown perturbation-variable flavor {basis!r}; choose from {sorted(BASIS_LABELS)}")
+    raise ValueError(f"unknown perturbation-variable basis {basis!r}; choose from {sorted(BASIS_LABELS)}")
 
 
 def basis_block_from_state(basis, est_col, cal=None):

@@ -893,13 +893,17 @@ class Network:
         ------------------
         x0 : ndarray, optional
             Initial state, shape ``(n_solve, E)``, rows ``(mdot, p, h_t[, z..., marker])``
-        (default: a uniform co-directional guess).
+            (default: a uniform co-directional guess).
         tol : float, optional
             Convergence tolerance on the scaled residual 2-norm (default ``1e-10``).
         max_iter : int, optional
             Maximum Newton iterations per continuation stage (default ``80``).
-        kappa_stages : sequence of float, optional
-            Artificial-resistance continuation schedule, warm-started in order (default ``(0.1, 0.01, 0.0)``).
+        kappa_stages : sequence, optional
+            Continuation schedule, warm-started in order.  Each rung is either a bare
+            artificial resistance ``kappa`` or a ``(kappa, eps_coefficient)`` pair fixing the
+            smoothing width as a multiple of ``mdot_ref``; the default is the resistance-free
+            width ladder ``((0.0, 3e-2), (0.0, 3e-3), (0.0, 1e-4), (0.0, 1e-6), (0.0, 1e-8))``
+            (see :data:`nefes.solver.control.KAPPA_STAGES`).
         verbose : int or bool, optional
             Progress verbosity (default ``0``). ``0``/``False`` is silent; ``1``/``True`` prints a one-line
             gross-residual summary per continuation stage; ``2`` additionally prints the scaled residual broken down by

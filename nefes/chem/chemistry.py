@@ -201,9 +201,9 @@ def stream_mass_fractions_for(prob, x, species_set):  # pragma: no cover - conve
 def _product_views(tf, ti):
     """The product blocks of a packed bundle as arrays: ``(coeffs, Tint, A, weights)``.
 
-    Read here rather than in the kernel.  This module is ordinary Python and reshaping an
-    array is free; a compiled routine handing the four views back in a tuple would make a
-    Python object of each, on a path the kernels themselves no longer take.
+    Read here rather than in the kernel.  This module is ordinary Python, where reshaping an
+    array costs nothing, whereas a compiled routine handing the four views back in a tuple
+    would box each into a Python object.
     """
     Ne, MI, MIm1, Np = int(ti[0]), int(ti[2]), int(ti[3]), int(ti[6])
     o_w = int(_weights_at(ti))

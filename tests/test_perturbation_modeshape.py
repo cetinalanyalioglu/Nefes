@@ -224,13 +224,13 @@ def _closed_duct_modes(fmax_factor=1.5):
 
 
 def test_resolve_specs_variable_and_basis():
-    # a friendly variable list resolves one-to-one to (label, flavor, component)
+    # a friendly variable list resolves one-to-one to (label, basis, component)
     specs = resolve_specs(["p", "u"])
     assert [s[0] for s in specs] == [BASIS_LABELS[f][c] for f, c in (VARIABLE_SPEC["p"], VARIABLE_SPEC["u"])]
     # a basis expands to its three components, in order
     specs_b = resolve_specs(basis="primitive")
     assert len(specs_b) == 3
-    assert all(flavor == "primitive" for (_lab, flavor, _c) in specs_b)
+    assert all(basis == "primitive" for (_lab, basis, _c) in specs_b)
     assert [c for (_l, _f, c) in specs_b] == [0, 1, 2]
     with pytest.raises(ValueError, match="unknown variable"):
         resolve_specs("pressure")
@@ -254,7 +254,7 @@ def test_animate_multiple_variables():
 def test_animate_basis_expands_to_three_components():
     res, _ = _closed_duct_modes()
     fig = res.animate_mode(0, basis="primitive", n_x=40, n_frames=6)
-    assert len(_anim_lines(fig)) == 3  # one line per flavor component
+    assert len(_anim_lines(fig)) == 3  # one line per basis component
 
 
 def test_animate_envelope_toggle():

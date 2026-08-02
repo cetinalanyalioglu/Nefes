@@ -1,6 +1,6 @@
 """Frequency-domain complex-matrix descriptors: TransferMatrix / ScatteringMatrix.
 
-Round-trips of the transfer<->scattering and flavor conversions (machine precision),
+Round-trips of the transfer<->scattering and basis conversions (machine precision),
 plus real-grid evaluation and the rational continuation that makes a table analytic.
 """
 
@@ -33,7 +33,7 @@ def test_transfer_scattering_round_trip(N):
 
 
 @pytest.mark.parametrize("N", [2, 3])
-def test_flavor_round_trip(N):
+def test_basis_round_trip(N):
     T = TransferMatrix(FREQS, _rand_tm(N), basis="char", ports=(PA, PB))
     assert _rel(T.to_basis("primitive").to_basis("char").data, T.data) < 1e-9
 

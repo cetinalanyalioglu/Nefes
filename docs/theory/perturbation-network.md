@@ -191,7 +191,7 @@ $r_{+}$ reflects the downstream-incoming wave $\widehat{f}_a$ back into $\wideha
 The classic duct-acoustics ordering, which places the transmitted wave $\widehat{f}_b$ in the first row and takes incoming $(\widehat{f}_a, \widehat{g}_b)$ to outgoing $(\widehat{f}_b, \widehat{g}_a)$, is kept only for round-trips with external two-port data and is not the default.
 
 An important remark is that a transfer matrix is a frequency-domain constraint between the two stations and **should not be interpreted as a causal input–output law**; it relates the linearized states at a frequency, nothing more.
-These two-port views are what the transfer-matrix element embeds (see [elements](elements.md#sec-elements-transfer-matrix)) and what the identification procedure recovers from data (tests: `test_transfer_scattering_round_trip`, `test_flavor_round_trip`, `test_quiescent_scattering_unitary`).
+These two-port views are what the transfer-matrix element embeds (see [elements](elements.md#sec-elements-transfer-matrix)) and what the identification procedure recovers from data (tests: `test_transfer_scattering_round_trip`, `test_basis_round_trip`, `test_quiescent_scattering_unitary`).
 
 With the operator $\mathbf{A}(\omega)$ assembled, every acoustic question becomes a statement about it: its resonances are the frequencies where it is singular, a forcing drives $\mathbf{A}(\omega)\,\widehat{\mathbf{x}} = \widehat{\mathbf{b}}$, and its stability is read from where its determinant crosses the origin.
 These are the [analyses](analyses.qmd), fed by the source models of [dynamic sources](dynamic-sources.qmd) and, when an element is unknown, by the [identification](identification.md#sec-ident-two-port) of its two-port from data.

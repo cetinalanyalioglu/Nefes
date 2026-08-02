@@ -46,7 +46,7 @@ def test_characteristic_amplitude_relations():
 
 
 def test_primitive_basis_is_velocity_normalized():
-    # primitive flavor is (p'/(rho c), u', rho' c/rho) -- all in velocity units.
+    # primitive basis is (p'/(rho c), u', rho' c/rho) -- all in velocity units.
     rho, c, u, area = 1.2, 340.0, 50.0, 0.10
     B = basis_matrix("primitive", rho, c, u, area)
     R = char_to_dq(rho, c)  # (rho', u', p') from (f, g, h)

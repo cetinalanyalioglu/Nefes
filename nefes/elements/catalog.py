@@ -1340,8 +1340,8 @@ def sudden_contraction(
 def helmholtz_resonator(volume: float, neck_length: float, neck_area: float, name: str = "hr") -> CompositeElementSpec:
     """Side-branch Helmholtz resonator: a tee, a neck duct, and a backing cavity.
 
-    The "first user" of the composite mechanism (TODO item 3): a single element wrapping
-    the ``junction`` + ``duct`` (neck) + ``cavity`` build that is otherwise placed manually.
+    A single element wrapping the ``junction`` + ``duct`` (neck) + ``cavity`` build that is
+    otherwise placed manually.
     The main line passes straight through the tee (the two external edges both attach to
     it); the neck duct and cavity hang off as an internal side branch.  Resonates at the
     lumped Helmholtz frequency ``f0 = c * sqrt(neck_area / (volume * neck_length)) / 2pi``,

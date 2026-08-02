@@ -895,7 +895,7 @@ class PerturbationResponse:
             return T
         if self.n < self._n_acoustic and basis not in self._DIAGONAL_BASES:
             raise ValueError(
-                f"flavor {basis!r} mixes characteristics, so it needs the full response; "
+                f"basis {basis!r} mixes characteristics, so it needs the full response; "
                 f"re-run with excite=('acoustic', 'entropy', ...) or use 'char'/'riemann'"
             )
         Ba = basis_block_from_state(basis, self.est[:, a])[np.ix_(ci, ci)]
@@ -1358,7 +1358,7 @@ class PerturbationResponse:
             Plotted quantity (``"p"``, ``"u"``, ``"rho"``, ``"mdot"``, ``"f"``, ``"g"``,
             ``"h"``); default ``"p"``.  Ignored when ``spec`` is given.
         spec : tuple, optional
-            A ``(basis_flavor, component)`` pair (e.g. from
+            A ``(basis, component)`` pair (e.g. from
             :func:`nefes.perturbation.fields.modeshape.resolve_specs`) selecting any basis
             component directly; overrides ``variable``.
         root : int, optional
@@ -1517,8 +1517,8 @@ class PerturbationResponse:
         multi_quantity = len(specs) > 1
 
         series = []
-        for label, flavor, comp in specs:
-            fields = self.field_along_network(freq, incoming=incoming, spec=(flavor, comp), root=root, n_x=n_x)
+        for label, basis, comp in specs:
+            fields = self.field_along_network(freq, incoming=incoming, spec=(basis, comp), root=root, n_x=n_x)
             series.append(AnimSeries(path_fields=fields, label=label if multi_quantity else ""))
 
         norm_note = ", normalized" if normalize else ""

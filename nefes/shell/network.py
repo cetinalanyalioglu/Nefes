@@ -248,6 +248,14 @@ class Network:
         frozen/equilibrium closure); leave it `None` to use the gas config's default model -- a reacting
         network gates the frozen/equilibrium split automatically off the transported burnt marker.
         """
+        n = len(self._elements)
+        for label, end in (("tail", tail), ("head", head)):
+            if not 0 <= int(end) < n:
+                raise ValueError(
+                    f"connect: {label} node index {end} is out of range for a network of {n} "
+                    f"element(s); node indices are the values returned by add(), 0 to {n - 1}"
+                    + (" (negative indices are not accepted)" if int(end) < 0 else "")
+                )
         idx = len(self._edges)
         self._edges.append((tail, head, float(area)))
         self._ports.append((tail_port, head_port))

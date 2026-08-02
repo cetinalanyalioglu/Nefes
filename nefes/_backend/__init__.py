@@ -30,7 +30,8 @@ Report what is running, and force the plain-Python reference::
     'numba'
     >>> import os; os.environ["NEFES_BACKEND"] = "python"  # before importing nefes
 
-Public: :data:`BACKEND`, :func:`backend`, :func:`available`, :func:`njit`.
+Public: :data:`BACKEND`, :func:`backend`, :func:`available`, :func:`coverage`,
+:func:`backend_report`, :func:`njit`.
 """
 
 import importlib.util

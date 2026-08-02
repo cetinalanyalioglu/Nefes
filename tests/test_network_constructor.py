@@ -224,3 +224,19 @@ def test_kind_aware_ports_put_inflow_on_port_zero():
         base = int(prob.row_ptr[1])  # the duct node
         assert int(prob.orient[base]) == -1  # port 0 points into the duct
         assert int(prob.orient[base + 1]) == +1  # port 1 out of it
+
+
+def test_connect_rejects_out_of_range_nodes():
+    nodes, _edges = _nodes_edges()
+    net = Network(gas=CFG)
+    for n in nodes:
+        net.add(n)
+    with pytest.raises(ValueError, match="out of range"):
+        net.connect(0, 7, 0.1)
+    # A negative index would wrap in the compiled kernels but not in the Python-side
+    # bookkeeping, wiring the network inconsistently, so it is rejected outright.
+    with pytest.raises(ValueError, match="negative"):
+        net.connect(0, -1, 0.1)
+    # The one-shot constructor funnels through connect, so it is guarded too.
+    with pytest.raises(ValueError, match="out of range"):
+        Network(gas=CFG, nodes=nodes, edges=[(0, 5, 0.1)])

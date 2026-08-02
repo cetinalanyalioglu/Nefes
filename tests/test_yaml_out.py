@@ -669,3 +669,100 @@ def test_nyquist_summary_dataset():
     assert info["f_max"]["value"] == 500.0 and info["f_max"]["unit"] == "Hz"
     assert info["crossings"]["value"] == "none"
     assert info["sources"]["value"] == "flame"
+
+
+# --------------------------------------------------------------------------
+# 6. Round trips that must preserve the physics, not only the topology.
+# --------------------------------------------------------------------------
+def test_junction_per_branch_recovery_binds_after_roundtrip(tmp_path):
+    """Per-branch junction factors follow their branches through the save's port renumbering.
+
+    The factors bind by local port, which the Python build assigns in edge-attachment order,
+    while a synthesized save numbers a junction's target ports before its source ports.  With
+    the outflow edge attached first the two orders differ, so a writer that copied the list
+    verbatim rebound each factor to a different branch and the reloaded network solved to
+    different physics.
+    """
+
+    def build():
+        net = Network(CFG, p_ref=101325.0, T_ref=300.0, mdot_ref=5.0)
+        net.add(cat.mass_flow_inlet(2.0, 300.0, name="in-a"))
+        net.add(cat.mass_flow_inlet(3.0, 300.0, name="in-b"))
+        net.add(cat.junction(recovery=[0.2, 0.9, 0.5], name="manifold"))
+        net.add(cat.pressure_outlet(101325.0, 300.0, name="out"))
+        # Outflow first: the junction's local port 0 is the outflow branch, so the first
+        # factor (0.2) belongs to it, whatever numbering the saved document uses.
+        net.connect(2, 3, 0.05)
+        net.connect(0, 2, 0.03)
+        net.connect(1, 2, 0.03)
+        return net
+
+    net = build()
+    sol = net.solve()
+    assert sol.converged
+    p = os.path.join(str(tmp_path), "jrec.yaml")
+    save_case(net, p)
+    net2 = load_case(p)
+    sol2 = net2.solve()
+    assert sol2.converged
+    # The two solves take different port assignments to the same physics, so they agree to
+    # solver tolerance, not bit-for-bit; a rebound factor would show up at the percent level.
+    np.testing.assert_allclose(sol2.x, sol.x, rtol=1e-6)
+
+
+def test_loss_ref_port_roundtrips(tmp_path):
+    """``loss(K, ref_port=1)`` keeps its reference port through a save -> load."""
+    net = Network(CFG, p_ref=101325.0, T_ref=300.0, mdot_ref=5.0)
+    net.add(cat.total_pressure_inlet(1.6e5, 300.0, name="res"))
+    net.add(cat.loss(2.0, ref_port=1, name="screen"))
+    net.add(cat.pressure_outlet(101325.0, 300.0, name="back"))
+    net.connect(0, 1, 0.02)
+    # A different downstream area is the case where the reference head matters.
+    net.connect(1, 2, 0.01)
+    sol = net.solve()
+    assert sol.converged
+    p = os.path.join(str(tmp_path), "loss.yaml")
+    save_case(net, p)
+    net2 = load_case(p)
+    assert float(net2._elements[1].fparams[1]) == 1.0
+    sol2 = net2.solve()
+    assert sol2.converged
+    np.testing.assert_allclose(sol2.x, sol.x, rtol=1e-10)
+
+
+def test_append_solution_keeps_full_state(tmp_path):
+    """Appending a dataset keeps the full-state block a composite network reloads from."""
+    from nefes.io import load_solution
+
+    net = Network(CFG, p_ref=101325.0, T_ref=300.0, mdot_ref=5.0)
+    net.add(cat.total_pressure_inlet(1.2e5, 300.0, name="res"))
+    net.add(cat.orifice(1.2e-3, name="orf"))
+    net.add(cat.pressure_outlet(1.0e5, 300.0, name="back"))
+    net.connect(0, 1, 0.01)
+    net.connect(1, 2, 0.01)
+    sol = net.solve()
+    assert sol.converged
+    p = os.path.join(str(tmp_path), "multi.yaml")
+    sol.to_yaml(p, dataset="point A")
+    sol.to_yaml(p, dataset="point B")
+    for name in ("point A", "point B"):
+        restored = load_solution(p, dataset=name)
+        assert restored.converged
+        np.testing.assert_allclose(restored.x, sol.x, rtol=1e-8)
+
+
+def test_fractional_marker_roundtrips(tmp_path):
+    """A partially burnt feed's marker survives a save -> load with its value."""
+    from nefes.thermo import equilibrium
+
+    net = Network(gas=equilibrium())
+    net.add(cat.mass_flow_inlet(0.05, 300.0, composition={"H2": 1.0, "O2": 0.5, "N2": 1.88}, marker=0.5))
+    net.add(cat.duct(0.2))
+    net.add(cat.pressure_outlet(101325.0))
+    net.connect(0, 1, 0.01)
+    net.connect(1, 2, 0.01)
+    p = os.path.join(str(tmp_path), "marker.yaml")
+    save_case(net, p)
+    doc = yaml.safe_load(open(p).read())
+    assert doc["model"]["nodes"][0]["attributes"]["marker"] == 0.5
+    assert float(load_case(p)._elements[0].marker) == 0.5

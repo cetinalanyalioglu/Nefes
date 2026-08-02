@@ -104,6 +104,25 @@ def _branch_reaches_unpinned_source(net, manifold: int, edge: int) -> bool:
         return False
 
 
+def _edges_in_port_order(net, node) -> List[int]:
+    """The node's incident edge ids ordered by its local ports.
+
+    Per-branch junction lists bind by local port, not by edge id.  With explicit ports the
+    stored values are the assignment; otherwise a junction's ports (all bidirectional) are
+    claimed lowest free first in edge order, which the counter replicates.
+    """
+    explicit = bool(net._edges) and all(tp is not None and hp is not None for (tp, hp) in net._ports)
+    claim = 0
+    by_port = {}
+    for ei, (t, h, _a) in enumerate(net._edges):
+        for end, stored in ((t, net._ports[ei][0]), (h, net._ports[ei][1])):
+            if end != node:
+                continue
+            by_port[claim if not explicit or stored is None else int(stored)] = ei
+            claim += 1
+    return [by_port[p] for p in sorted(by_port)]
+
+
 def diagnose_junctions(net) -> List[str]:
     """Warning messages for junctions whose flow split is left under-determined.
 
@@ -128,9 +147,10 @@ def diagnose_junctions(net) -> List[str]:
         if _rid(net, node) != JUNCTION:
             continue
         sel = float(spec.fparams[1])
-        edges = net.edges_of(node)
+        edges = _edges_in_port_order(net, node)
         if sel < -2.5:
-            # per-branch recovery: only the branches whose own factor is near 1 go unpinned
+            # per-branch recovery: only the branches whose own factor is near 1 go unpinned;
+            # the factors bind by local port, which is the order ``edges`` carries
             sigmas = [float(s) for s in spec.fparams[2:]]
             candidates = [e for e, s in zip(edges, sigmas) if s >= SIGMA_PIN_WARN]
             shown = "recovery=[" + ", ".join(f"{s:g}" for s in sigmas) + "]"

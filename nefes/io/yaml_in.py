@@ -103,7 +103,7 @@ _UI_NODE_BUILDERS = {
     # (acoustically an isentropic area change) and is attached in Python afterwards.
     "TransferMatrix": lambda a: cat.transfer_matrix_element(),
     "SuddenAreaChange": lambda a: cat.sudden_area_change(cc=a.get("contractionCoefficient", 1.0), **_lengths(a)),
-    "LossElement": lambda a: cat.loss(a["lossCoefficient"], **_lengths(a)),
+    "LossElement": lambda a: cat.loss(a["lossCoefficient"], ref_port=int(a.get("refPort", 0)), **_lengths(a)),
     "LinearResistance": lambda a: cat.linear_resistance(a["resistance"], **_lengths(a)),
     "Duct": lambda a: cat.duct(a.get("length", 0.0)),
     "Pipe": lambda a: cat.pipe(
@@ -444,9 +444,6 @@ def _resolve_edge_models(reacting, specs, parsed, edge_tokens):
 
     # all-auto: defer to the marker-gated closure (orientation-robust; build_problem marker-gates).
     if all(edge_tokens[ei] == "auto" for ei in range(n_edges)):
-        for tok in edge_tokens:
-            if tok != "auto":  # defensive: only reachable if a token is malformed
-                raise ValueError(f"unknown edge closure {tok!r}; choose 'auto', 'frozen' or 'equilibrium'")
         return [None] * n_edges
 
     flame_nodes = {i for i, sp in enumerate(specs) if sp.residual_id == FLAME_EQUILIBRIUM}

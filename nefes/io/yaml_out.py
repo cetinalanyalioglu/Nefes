@@ -517,6 +517,12 @@ def save_solution(network, solution, path: str, *, dataset: str = "Mean flow", *
         for j, item in enumerate(d.get("items", [])):
             item["id"] = f"{d['id']}-item-{j}"
     existing.extend(new_datasets)
+    # The full-state block travels beside the datasets (see ``case_to_dict``), one entry per
+    # dataset name, and reloading the appended solution needs its entry as much as a fresh
+    # save does; an append that kept only the datasets would strand the new state.
+    fresh_states = (fresh.get("solverState") or {}).get("states", [])
+    if fresh_states:
+        doc.setdefault("solverState", {}).setdefault("states", []).extend(fresh_states)
     with open(path, "w") as fh:
         fh.write(_yaml_dump(doc))
 
@@ -1051,7 +1057,7 @@ def _build_model(network, prov):
     ids = _node_ids(network, prov)
     prov_nodes = {n["id"]: n for n in prov.doc["model"].get("nodes", [])} if prov else {}
     prov_edges = {e["id"]: e for e in prov.doc["model"].get("edges", [])} if prov else {}
-    src_ord, tgt_ord, port_attrs = (None, None, None) if prov else _assign_ports(network)
+    src_ord, tgt_ord, port_attrs, junction_perms = (None, None, None, None) if prov else _assign_ports(network)
 
     nodes = []
     for i, spec in enumerate(elements):
@@ -1065,11 +1071,23 @@ def _build_model(network, prov):
         if reacting and rid in STREAM_INTRODUCING:
             attrs.update(_composition_to_ui(spec))
         if reacting and float(getattr(spec, "marker", 0.0)) != 0.0:
-            # Burnt-gas feed flag: the UI marker is a boolean, so emit a bool (True = burnt).
-            # Omitted entirely when fresh (marker 0, the default) -> the UI's default false.
-            attrs["marker"] = True
+            # Burnt-gas feed flag: the UI marker is a boolean, so a fully burnt feed emits
+            # ``True`` and a fresh one (marker 0, the default) is omitted -> the UI's default
+            # false.  A fractional marker (a partially burnt feed) has no boolean form, so the
+            # value itself is written; the loader reads either form back as a float.
+            m = float(spec.marker)
+            attrs["marker"] = True if m == 1.0 else m
         if not prov:
             attrs.update(port_attrs.get(i, {}))
+            # A junction's per-branch closure lists bind by local port, and the synthesized
+            # save renumbers the ports (targets first); the entries must move with them or a
+            # reload would bind each factor to a different branch.
+            perm = junction_perms.get(i)
+            if perm:
+                for key in ("recovery", "K"):
+                    v = attrs.get(key)
+                    if isinstance(v, list) and len(v) == len(perm):
+                        attrs[key] = [v[p] for p in perm]
         attrs["index"] = i
         nodes.append({"id": ids[i], "type": ui_type, "attributes": attrs})
 
@@ -1374,7 +1392,12 @@ def _spec_to_ui(spec):
     if rid == SUDDEN_AREA_CHANGE:
         return "SuddenAreaChange", {"contractionCoefficient": float(fp[0]), **_length_attrs(fp, 1)}
     if rid == LOSS:
-        return "LossElement", {"lossCoefficient": float(fp[0]), **_length_attrs(fp, 2)}
+        attrs = {"lossCoefficient": float(fp[0]), **_length_attrs(fp, 2)}
+        # The reference-head port (fparams slot 1) only matters when the ports carry different
+        # areas; the default 0 is omitted so an ordinary loss round-trips unchanged.
+        if int(fp[1]) != 0:
+            attrs["refPort"] = int(fp[1])
+        return "LossElement", attrs
     if rid == LINEAR_RESISTANCE:
         return "LinearResistance", {"resistance": float(fp[0]), **_length_attrs(fp, 1)}
     if rid == JUNCTION:
@@ -1462,17 +1485,31 @@ def _assign_ports(network):
 
     Mirrors the UI's port numbering (``utils/ports.ts``): a node's target
     (incoming) ports are ``0..T-1`` and its source (outgoing) ports ``T..T+S-1``.
-    Returns ``(src_ord, tgt_ord, port_attrs)`` where ``port_attrs`` carries the
-    dynamic-port count parameters for junctions/splitters.
+    Returns ``(src_ord, tgt_ord, port_attrs, junction_perms)``: ``port_attrs``
+    carries the dynamic-port count parameters for junctions/splitters, and
+    ``junction_perms`` maps a junction's node index to the compiled local port
+    behind each written ordinal, so its per-branch closure lists can be carried
+    through the renumbering (see ``build_payload``).
     """
     elements = network._elements
     incoming = [[] for _ in elements]
     outgoing = [[] for _ in elements]
+    # The compiled local port of each edge endpoint.  With explicit ports the stored values
+    # are the assignment; otherwise a junction's ports (all bidirectional) are claimed lowest
+    # free first in edge order, which this counter replicates.  Other node kinds never read it.
+    explicit = bool(network._edges) and all(tp is not None and hp is not None for (tp, hp) in network._ports)
+    claim = [0] * len(elements)
+    local = {}
     for ei, (t, h, _a) in enumerate(network._edges):
         outgoing[t].append(ei)
         incoming[h].append(ei)
+        tp, hp = network._ports[ei] if explicit else (None, None)
+        local[(t, ei)] = claim[t] if tp is None else int(tp)
+        claim[t] += 1
+        local[(h, ei)] = claim[h] if hp is None else int(hp)
+        claim[h] += 1
 
-    src_ord, tgt_ord, port_attrs = {}, {}, {}
+    src_ord, tgt_ord, port_attrs, junction_perms = {}, {}, {}, {}
     for nd, spec in enumerate(elements):
         rid = getattr(spec, "residual_id", None)  # None for a composite (fixed 2-port in the UI)
         inc, out = incoming[nd], outgoing[nd]
@@ -1482,9 +1519,10 @@ def _assign_ports(network):
             src_ord[ei] = len(inc) + k
         if rid == JUNCTION:
             port_attrs[nd] = {"leftPorts": len(inc), "rightPorts": len(out)}
+            junction_perms[nd] = [local[(nd, ei)] for ei in inc + out]
         elif rid == FORCED_SPLITTER:
             port_attrs[nd] = {"rightPorts": len(out)}
-    return src_ord, tgt_ord, port_attrs
+    return src_ord, tgt_ord, port_attrs, junction_perms
 
 
 def _layout(network):

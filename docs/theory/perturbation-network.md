@@ -36,6 +36,11 @@ $$
 $$
 
 which the assembly satisfies to the last bit (test: `test_zero_frequency_operator_equals_jacobian`).
+
+That $\overline{\mathbf{J}}$ is the Jacobian of the *smoothed* residuals, whose switches carry the continuation's smoothing width (see [derivatives](derivatives.qmd#sec-smooth-error)).
+A converged state satisfies those residuals at the width its solve closed on and at no other, so the operator is built at the width recorded on the solution, and the identity above is one between the operator and that state's own Jacobian.
+Handed a state without a recorded width, the operator falls back to the width a default solve closes on.
+
 One qualification applies: the identity holds for the *passive* network.
 An active flame contributes a nonzero gain at zero frequency, $\mathbf{S}(0) \neq 0$, since the flame still responds to a steady perturbation.
 With a source present, therefore, $\mathbf{A}(0) = \overline{\mathbf{J}} + \mathbf{S}(0)$, and only the passive blocks reduce to the bare Jacobian at $\omega = 0$.

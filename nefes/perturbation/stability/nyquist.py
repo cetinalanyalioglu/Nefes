@@ -90,6 +90,7 @@ import scipy.sparse.linalg as spla
 
 from ...annotations import Frequencies
 from ...elements.dynamic_source import TransferFunction
+from ...solver.control import EPS_FB
 from .._meanstate import accepts_solution
 from ..operator.operator import assemble_acoustic, build_acoustic_blocks
 
@@ -176,7 +177,7 @@ def open_loop_response(
     isentropic: bool = False,
     convected: Optional[str] = None,
     eps: Optional[float] = None,
-    eps_fb: float = 1e-6,
+    eps_fb: float = EPS_FB,
     u_floor: float = 1e-8,
     refine: bool = True,
 ) -> "NyquistResponse":
@@ -1066,7 +1067,7 @@ def nyquist_stability_map(
     isentropic: bool = False,
     convected: Optional[str] = None,
     eps: Optional[float] = None,
-    eps_fb: float = 1e-6,
+    eps_fb: float = EPS_FB,
     u_floor: float = 1e-8,
     refine: bool = True,
     warm_start: bool = True,

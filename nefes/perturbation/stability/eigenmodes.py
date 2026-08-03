@@ -64,6 +64,7 @@ import scipy.sparse as sp
 import scipy.sparse.linalg as spla
 
 from ...assembly.recover import ES_C
+from ...solver.control import EPS_FB
 from ...solver.report import states_table
 from .._meanstate import accepts_solution
 from ..fields.modeshape import NetworkGeometry, build_geometry, reconstruct_field
@@ -173,7 +174,7 @@ def build_operator(
     x_bar: np.ndarray,
     *,
     eps: Optional[float] = None,
-    eps_fb: float = 1e-6,
+    eps_fb: float = EPS_FB,
     u_floor: float = 1e-8,
     isentropic: bool = False,
     convected: Optional[str] = None,
@@ -649,7 +650,7 @@ def eigenmodes(
     n_nodes: int = 128,
     n_probe: Optional[int] = None,
     eps: Optional[float] = None,
-    eps_fb: float = 1e-6,
+    eps_fb: float = EPS_FB,
     u_floor: float = 1e-8,
     isentropic: bool = False,
     convected: Optional[str] = None,

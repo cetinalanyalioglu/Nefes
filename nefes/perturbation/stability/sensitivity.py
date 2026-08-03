@@ -34,6 +34,7 @@ import scipy.sparse as sp
 import scipy.sparse.linalg as spla
 
 from ...assembly.assemble import jacobian, residual
+from ...solver.control import EPS_FB, converged_eps
 from ...solver.linear import unflatten
 from ..operator.operator import assemble_acoustic, build_acoustic_blocks
 
@@ -151,7 +152,7 @@ def eigenvalue_sensitivities(
     scheme="forward",
     chain=True,
     eps=None,
-    eps_fb=1e-6,
+    eps_fb=EPS_FB,
     u_floor=1e-8,
     isentropic=False,
     convected=None,
@@ -243,7 +244,10 @@ def eigenvalue_sensitivities(
     x0 = np.ascontiguousarray(solution.x)
     rng = np.random.default_rng(0) if rng is None else rng
     if eps is None:
-        eps = 1e-4 * prob0.var_scale[0]
+        # The width the mean converged at, so the operator linearizes the equations the state
+        # solves.  One width serves the base and every stepped build below: were it to follow each
+        # step, the derivative would pick up the regularization's own parameter dependence.
+        eps = float(solution.eps) if np.isfinite(solution.eps) else converged_eps(prob0)
 
     inventory = network.parameters()
     rows = _select_addresses(inventory, params, include, exclude, layer)

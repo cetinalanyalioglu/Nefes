@@ -20,7 +20,9 @@ import numpy as np
 import scipy.sparse as sp
 
 from ...assembly.assemble import jacobian
+from ...solver.control import EPS_FB, converged_eps
 from ...solver.report import states_table
+from .._meanstate import accepts_solution
 from .stamps import (
     DuctStamp,
     _terminal_closure,
@@ -118,7 +120,8 @@ class AcousticBlocks:
         return bool(self.source_stamps)
 
 
-def build_acoustic_blocks(prob, x_bar, eps=None, eps_fb=1e-6, u_floor=1e-8, isentropic=False, convected=None):
+@accepts_solution
+def build_acoustic_blocks(prob, x_bar, eps=None, eps_fb=EPS_FB, u_floor=1e-8, isentropic=False, convected=None):
     """Build the frozen blocks at the mean state ``x_bar``.
 
     ``J_alg`` is assembled with the regularizations turned down (``kappa = 0``).  ``M``
@@ -132,7 +135,12 @@ def build_acoustic_blocks(prob, x_bar, eps=None, eps_fb=1e-6, u_floor=1e-8, isen
     x_bar : ndarray
         Converged mean-flow state, shape ``(n_solve, E)``.
     eps, eps_fb : float, optional
-        Complex-step and feedback step sizes for the Jacobian assembly.
+        Smoothing widths the mean-flow equations are linearized at: ``eps`` the width of the
+        regularized switches, in mass-flow units, and ``eps_fb`` that of the choking
+        complementarity.  A state satisfies the equations only at the width it converged at,
+        so linearizing elsewhere returns the Jacobian of equations the state does not solve.
+        The defaults are the widths a solve closes on; passing a ``Solution`` in place of
+        ``(prob, x_bar)`` takes the width recorded on it instead.
     u_floor : float, optional
         Speed below which a station is treated as quiescent.
     isentropic : bool, optional
@@ -155,7 +163,7 @@ def build_acoustic_blocks(prob, x_bar, eps=None, eps_fb=1e-6, u_floor=1e-8, isen
     pin_entropy, freeze_composition = resolve_convected(isentropic, convected)
     isentropic = pin_entropy
     if eps is None:
-        eps = 1e-4 * prob.var_scale[0]
+        eps = converged_eps(prob)
     x_bar = np.ascontiguousarray(x_bar)
     J = jacobian(prob, x_bar, eps, eps_fb, 0.0).astype(np.complex128)
     n = J.shape[0]

@@ -125,8 +125,9 @@ Every residual switch in the framework is built from these, so the whole assembl
 
 Regularizing a switch is not free: it biases the solution by pinning the inactive side of a switch to a small nonzero value rather than exactly zero.
 The bias is *quadratically* small in the smoothing width relative to the state, of order $\mathcal{O}(\delta^2/x^2)$ at a converged state with $|x| \gg \delta$, where $\delta$ is the regularization width and $x$ the relevant flow scale.
-The default widths are a smoothing of order $10^{-4}$ of a reference mass flow, and a fixed complementarity smoothing of order $10^{-5}$.
-At those widths the imprint on the solution lies near the $10^{-8}$ relative level, far below any engineering tolerance, and below the Newton convergence tolerance itself.
+The continuation opens at a smoothing of order $10^{-4}$ of a reference mass flow and closes at $10^{-8}$ of it, against a fixed complementarity smoothing of order $10^{-5}$ (see [the solver](solver.md#sec-solver-continuation)).
+Even at the widest of those the imprint on the solution lies near the $10^{-8}$ relative level, far below any engineering tolerance, and below the Newton convergence tolerance itself; the closing rungs remove what remains of it.
+A converged state satisfies the equations at the width its last rung reached, and nowhere else, so that is also the width to linearize it at: the perturbation operator reads the width recorded on the solution (see [the perturbation network](perturbation-network.md)).
 One discipline follows for the choking complementarity: its smoothing must stay small and fixed rather than being relaxed as the solver approaches the friction-free equations (see [the solver](solver.md#sec-solver-continuation)).
 
 ## Verification {#sec-cs-validation}

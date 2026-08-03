@@ -41,6 +41,7 @@ from typing import List
 import numpy as np
 
 from ...elements.dynamic_source import Constant, DynamicResponseTerm, DynamicSource, Tabulated, TransferFunction
+from ...solver.control import EPS_FB
 from .._meanstate import accepts_solution
 from ..continuation import RationalFit
 from ..matrix import TransferMatrix
@@ -162,7 +163,7 @@ def identify_transfer_matrix(
     freeze=(),
     continue_=True,
     eps=None,
-    eps_fb=1e-6,
+    eps_fb=EPS_FB,
     u_floor=1e-8,
     **fit_kwargs,
 ):
@@ -333,7 +334,7 @@ def identify_transfer_function(
     freeze=(),
     continue_=True,
     eps=None,
-    eps_fb=1e-6,
+    eps_fb=EPS_FB,
     u_floor=1e-8,
     **fit_kwargs,
 ):

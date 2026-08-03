@@ -12,6 +12,8 @@ This module exports :func:`accepts_solution`.
 from __future__ import annotations
 
 import functools
+import inspect
+import math
 from typing import Callable
 
 
@@ -26,6 +28,20 @@ def _is_solution(obj) -> bool:
     return hasattr(obj, "problem") and hasattr(obj, "x")
 
 
+def _carries_eps(fn: Callable) -> bool:
+    """Whether ``fn`` takes the smoothing width, so a solution's own width can be handed to it.
+
+    Several wrapped routines (terminal discovery, the preconditions check) read only the mean
+    state and never linearize, so they have no such parameter.  A routine that collects free
+    keywords counts as taking it, since those wrap one that does.
+    """
+    try:
+        params = inspect.signature(fn).parameters
+    except (TypeError, ValueError):  # pragma: no cover -- a callable that hides its signature
+        return False
+    return "eps" in params or any(p.kind is inspect.Parameter.VAR_KEYWORD for p in params.values())
+
+
 def accepts_solution(fn: Callable) -> Callable:
     """Wrap ``fn(prob, x_bar, ...)`` so its first argument may instead be a ``Solution``.
 
@@ -33,6 +49,12 @@ def accepts_solution(fn: Callable) -> Callable:
     ``fn(sol.problem, sol.x, ...)``; a ``CompiledProblem`` with an explicit mean state is
     forwarded unchanged.  Pass either the solution or the ``(problem, mean state)`` pair,
     never both.
+
+    The solution also carries the smoothing width its state converged at, and a routine that
+    linearizes there is handed that width unless the caller named one.  A state satisfies the
+    equations only at its own width, so this is what keeps the linearization and the mean flow
+    describing the same network.  A state restored from a case file records no width, and then
+    the routine falls back to its own default.
 
     Parameters
     ----------
@@ -45,10 +67,15 @@ def accepts_solution(fn: Callable) -> Callable:
     callable
         The wrapped routine, additionally accepting a ``Solution`` as its first argument.
     """
+    takes_eps = _carries_eps(fn)
 
     @functools.wraps(fn)
     def wrapper(state, *args, **kwargs):
         if _is_solution(state):
+            if takes_eps and kwargs.get("eps") is None:
+                eps = getattr(state, "eps", None)
+                if eps is not None and math.isfinite(float(eps)):
+                    kwargs["eps"] = float(eps)
             return fn(state.problem, state.x, *args, **kwargs)
         return fn(state, *args, **kwargs)
 

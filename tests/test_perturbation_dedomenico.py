@@ -228,15 +228,17 @@ def test_scattering_riemann_equals_dedomenico_normalisation():
     assert np.allclose(S_riemann, (dout[:, None] * S_char) / din[None, :], atol=1e-9)
 
 
-# -- 5. per-element eps sharpens the raw TM; the scattering is eps-robust -----
+# -- 5. the raw TM carries the switch width; the scattering is eps-robust -----
 
 
-def test_sudden_eps_sharpens_tm_but_scattering_is_robust():
-    # The smooth momentum<->isentropic switch biases the *raw* transfer matrix by
-    # O(eps) (in the large entropy-coupling entries); a sharp per-element eps
-    # removes it.  The physical *scattering* coefficients (R+, T+, S_R, S_T) are
-    # eps-robust to ~1e-6 either way -- so the De Domenico validation holds at the
-    # default smoothing; the sharp eps is a refinement, not a requirement.
+def test_sudden_switch_width_biases_the_tm_but_not_the_scattering():
+    # The smooth momentum<->contraction switch biases the *raw* transfer matrix by O(eps) in
+    # its large entropy-coupling entries, so the raw jump is only as sharp as the width it is
+    # linearized at.  At the width a solve converges to, the transfer matrix reproduces the
+    # closed-form Borda-Carnot jump to ~1e-11; widening this element's own switch puts the
+    # bias back in proportion.  The physical *scattering* coefficients (R+, T+, S_R, S_T)
+    # carry the width either way, which is what makes the De Domenico comparison independent
+    # of the smoothing.
     D1, DT = 0.0426, 0.0066  # Cambridge geometry, A1/AT ~ 42 (a strong, high-loss orifice)
     A1 = A2 = np.pi / 4 * D1**2
     AT = np.pi / 4 * DT**2
@@ -262,7 +264,7 @@ def test_sudden_eps_sharpens_tm_but_scattering_is_robust():
         return tm_dev, resp.scattering_matrix(0, 2, basis="riemann")[0]
 
     tm_default, S_default = extract(None)
-    tm_sharp, S_sharp = extract(1e-7)  # absolute eps in mdot units (mdot_throat ~ 0.3 >> 1e-7)
-    assert tm_default > 1e-5  # the raw TM carries a real O(eps) switch bias
-    assert tm_sharp < tm_default / 50.0  # the per-element eps sharpens it away
-    assert np.max(np.abs(S_default - S_sharp)) < 1e-4  # scattering coefficients are eps-robust
+    tm_wide, S_wide = extract(1e-7)  # absolute eps in mdot units, wider than the converged width
+    assert tm_default < 1e-9  # linearized at the width the state converged at, the jump is exact
+    assert tm_wide > 20.0 * tm_default  # a wider switch puts the O(eps) bias back
+    assert np.max(np.abs(S_default - S_wide)) < 1e-4  # scattering coefficients are eps-robust

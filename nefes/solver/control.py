@@ -94,6 +94,11 @@ EPS_FB = 1e-5
 # answer: the floor decides which states the iteration may stand on, never what it converges to.
 MIN_STATIC_ENTHALPY_FRACTION = 1e-3
 
+# Smoothing width, as a multiple of mdot_ref, that both schedules below close on.  A converged state
+# satisfies the equations at this width, so it is also the width to linearize at: see
+# :func:`converged_eps`.
+EPS_CONVERGED_COEFFICIENT = 1e-8
+
 # Default continuation schedule: (artificial resistance, smoothing width), warm-started in order,
 # the width a multiple of mdot_ref.  The opening rung is wide enough for a reversing branch to find
 # its direction, which it cannot do below about 3e-2, and the rungs below the 1e-4 floor remove the
@@ -101,13 +106,13 @@ MIN_STATIC_ENTHALPY_FRACTION = 1e-3
 # 1e-6.  Those last rungs cost one iteration or none, since a state converged at one width already
 # satisfies the sharper equations to tolerance.  No rung carries an artificial resistance: measured
 # across the example models and the robustness battery, opening with one converges nothing extra.
-KAPPA_STAGES = ((0.0, 3e-2), (0.0, 3e-3), (0.0, 1e-4), (0.0, 1e-6), (0.0, 1e-8))
+KAPPA_STAGES = ((0.0, 3e-2), (0.0, 3e-3), (0.0, 1e-4), (0.0, 1e-6), (0.0, EPS_CONVERGED_COEFFICIENT))
 
 # Tried only after a solve has already failed on the default.  It opens the artificial resistance an
 # order of magnitude wider than the default's widest rung and closes it in smaller steps.  Its last
 # two rungs sharpen the width the way the default's do, so a state reached by a recovery carries no
 # more of the width than one reached directly.
-LONG_KAPPA_STAGES = (1.0, 0.3, 0.1, 0.03, 0.01, 0.003, 0.0, (0.0, 1e-6), (0.0, 1e-8))
+LONG_KAPPA_STAGES = (1.0, 0.3, 0.1, 0.03, 0.01, 0.003, 0.0, (0.0, 1e-6), (0.0, EPS_CONVERGED_COEFFICIENT))
 
 # Fraction of the flow scale a seeded edge carries.  Small enough that the iteration does not start
 # far past what the network can pass, large enough that the first step takes a finite flow
@@ -144,6 +149,31 @@ _LM_INCREASE = 4.0  # damping growth when an LM trial is rejected (shorter, safe
 _LM_DECREASE = 0.5  # damping relaxation after any accepted step (toward Gauss-Newton)
 _LM_MIN = 1e-12  # damping floor
 _LM_MAX = 1e8  # damping ceiling
+
+
+def converged_eps(prob) -> float:
+    """Smoothing width, in mass-flow units, a default solve leaves a converged state at.
+
+    Both continuation schedules close on the same width, so this is the width whose equations
+    a converged state satisfies, and the one to linearize that state at.  A solve given its own
+    ``kappa_stages``, or one rescued by a recovery, may end elsewhere; the width it did reach is
+    recorded on the result (``Solution.eps``) and should be preferred where it is available.
+
+    Parameters
+    ----------
+    prob : CompiledProblem
+        The compiled network, read for its mass-flow scale.
+
+    Returns
+    -------
+    float
+        The width in mass-flow units.
+
+    See also
+    --------
+    nefes.perturbation.build_acoustic_blocks : linearizes at this width by default.
+    """
+    return EPS_CONVERGED_COEFFICIENT * float(prob.var_scale[0])
 
 
 def _stage_eps(mdot_ref, kappa):

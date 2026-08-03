@@ -58,6 +58,7 @@ from typing import Callable, List, Optional, Sequence, Tuple
 import numpy as np
 import scipy.sparse.linalg as spla
 
+from ...solver.control import EPS_FB
 from .eigenmodes import _NEWTON_FD_REL, _RESIDUAL_TOL, EigenmodeResult, build_operator, eigenmodes
 
 
@@ -302,7 +303,7 @@ def eigenvalue_trajectory(
     growth_band=None,
     isentropic=False,
     eps=None,
-    eps_fb=1e-6,
+    eps_fb=EPS_FB,
     u_floor=1e-8,
     residual_tol=_RESIDUAL_TOL,
     max_step_halvings=4,

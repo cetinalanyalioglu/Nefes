@@ -18,6 +18,7 @@ from typing import List, Optional
 import numpy as np
 import scipy.sparse.linalg as spla
 
+from ...solver.control import EPS_FB
 from .._meanstate import accepts_solution
 from ..operator.characteristics import basis_block_from_state, edge_transforms
 from ..operator.operator import assemble_acoustic, build_acoustic_blocks
@@ -63,7 +64,7 @@ def _compositional_noise_gap(prob):
 
 
 @accepts_solution
-def forced_response(prob, x_bar, freqs, *, eps=None, eps_fb=1e-6, u_floor=1e-8, isentropic=False, convected=None):
+def forced_response(prob, x_bar, freqs, *, eps=None, eps_fb=EPS_FB, u_floor=1e-8, isentropic=False, convected=None):
     """Solve the perturbation field under each terminal's declared boundary condition.
 
     The forcing is whatever the terminals' :class:`PerturbationBC`\\ s drive (their

@@ -53,6 +53,7 @@ import scipy.sparse.linalg as spla
 
 from ...annotations import Frequencies
 from ...assembly.recover import ES_AREA, ES_C, ES_MDOT, ES_P, ES_RHO, ES_U  # noqa: F401
+from ...solver.control import EPS_FB
 from ...solver.report import states_table
 from .._meanstate import accepts_solution
 from ..fields.modeshape import NetworkGeometry, build_geometry, reconstruct_field
@@ -522,7 +523,7 @@ def excite_perturbation(
     forcing: Any = None,
     isentropic: bool = False,
     eps: Optional[float] = None,
-    eps_fb: float = 1e-6,
+    eps_fb: float = EPS_FB,
     u_floor: float = 1e-8,
     _context: Optional[_ExcitationContext] = None,
 ) -> "PerturbationField":
@@ -606,7 +607,7 @@ def perturbation_response(
     freeze: Any = (),
     isentropic: bool = False,
     eps: Optional[float] = None,
-    eps_fb: float = 1e-6,
+    eps_fb: float = EPS_FB,
     u_floor: float = 1e-8,
 ) -> "PerturbationResponse":
     """Drive every forced incoming wave and store the perturbation fields.

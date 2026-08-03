@@ -36,7 +36,10 @@ viz = ["plotly>=5.0"]
 # itself comes from the build requirements above, so there is no extra to ask for:
 #   NEFES_BUILD_ACCEL=1 pip install -e .
 jupyter = ["nefes[viz]", "jupyterlab>=4.0", "notebook>=7.0", "ipykernel>=6.0", "nbformat>=5.1", "nbclient>=0.6"]
-test = ["nefes[jupyter]", "pytest>=7.0", "pytest-cov>=5.0", "pytest-timeout>=2.0"]
+# setuptools is a build requirement above, where a build environment of its own supplies it.
+# The packaging tests build a distribution from the running interpreter instead, so they need
+# it installed: Python 3.12 is the first to leave it out of a fresh environment.
+test = ["nefes[jupyter]", "pytest>=7.0", "pytest-cov>=5.0", "pytest-timeout>=2.0", "setuptools>=77"]
 dev = ["nefes[test]", "flake8>=6.0", "black[jupyter]>=24.0", "isort>=5.13", "mypy>=1.8", "pre-commit>=3.5"]
 # The Quarto CLI itself is external and installed separately (https://quarto.org).
 docs = ["nefes[jupyter]", "quartodoc>=0.11", "griffe>=1.5,<2"]

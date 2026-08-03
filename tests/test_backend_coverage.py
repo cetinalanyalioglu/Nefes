@@ -152,7 +152,7 @@ def test_a_source_distribution_carries_the_declarations_the_build_reads(tmp_path
     """
     import tarfile
 
-    from setuptools import build_meta
+    build_meta = pytest.importorskip("setuptools.build_meta")
 
     cwd = os.getcwd()
     os.chdir(ROOT)
@@ -185,6 +185,9 @@ def test_a_wheel_built_from_what_is_tracked_carries_nothing_else(tmp_path):
     builds there, and holds that what comes out is the package and its declared data alone.
     """
     import zipfile
+
+    # The build runs in this interpreter, so the backend has to be importable from it.
+    pytest.importorskip("setuptools")
 
     export = tmp_path / "checkout"
     export.mkdir()
